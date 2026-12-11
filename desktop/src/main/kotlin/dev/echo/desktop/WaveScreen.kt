@@ -40,6 +40,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,14 +64,17 @@ enum class WaveStatus { Idle, Loading, Playing, Paused }
 @Composable
 private fun WaveLines(playing: Boolean, modifier: Modifier = Modifier) {
     var phase by remember { mutableFloatStateOf(0f) }
-    val amplitude by animateFloatAsState(if (playing) 1f else 0.35f, Motion.smooth(), label = "amp")
-    LaunchedEffect(playing) {
-        if (!playing) return@LaunchedEffect
+    // Always alive, like a looping picture: a slow drift at rest, livelier and taller while
+    // music plays. Speed eases between the two instead of jumping.
+    val amplitude by animateFloatAsState(if (playing) 1f else 0.6f, Motion.smooth(), label = "amp")
+    val speed by animateFloatAsState(if (playing) 1.6f else 0.55f, Motion.smooth(), label = "speed")
+    val currentSpeed by rememberUpdatedState(speed)
+    LaunchedEffect(Unit) {
         var last = 0L
         while (true) {
             // Paused under test, like every endless animation.
             withInfiniteAnimationFrameNanos { now ->
-                if (last != 0L) phase += (now - last) / 1_000_000_000f * 1.6f
+                if (last != 0L) phase += (now - last) / 1_000_000_000f * currentSpeed
                 last = now
             }
         }

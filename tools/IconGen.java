@@ -19,8 +19,9 @@ public class IconGen {
         Graphics2D g = img.createGraphics();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
-        // Tiny sizes get a bit less margin so the mark stays readable in the tray.
-        double inset = size <= 32 ? 0 : size * 0.04;
+        // Edge to edge, like the other icons on the taskbar and desktop: any margin made Echo
+        // look smaller than its neighbours.
+        double inset = 0;
         double box = size - 2 * inset;
         g.setColor(new Color(0x0C0C0D));
         g.fill(new RoundRectangle2D.Double(inset, inset, box, box, box * 0.45, box * 0.45));
@@ -30,7 +31,7 @@ public class IconGen {
 
         // In the Android vector (108 units) the mark spans x 35..77.5 and y 25.5..82.5:
         // centre it by those bounds and let it fill most of the box (more at small sizes).
-        double s = box * (size <= 32 ? 0.80 : 0.68) / 57.0;
+        double s = box * (size <= 32 ? 0.80 : 0.70) / 57.0;
         double cx = size / 2.0, cy = size / 2.0;
         double ox = cx - 56.25 * s, oy = cy - 54 * s;
         g.setColor(Color.WHITE);

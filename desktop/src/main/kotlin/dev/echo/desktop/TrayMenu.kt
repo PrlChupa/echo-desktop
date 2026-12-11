@@ -90,11 +90,11 @@ fun EchoTray(
 
     DisposableEffect(icon) {
         val tray = SystemTray.getSystemTray()
-        // One picture per pixel size, so Windows picks a sharp one at 100%, 125%, 150% and 200%.
-        val variants = listOf(16, 20, 24, 32, 40, 48).map { px ->
-            icon.toAwtImage(Density(1f), LayoutDirection.Ltr, Size(px.toFloat(), px.toFloat()))
-        }
-        val image = java.awt.image.BaseMultiResolutionImage(*variants.toTypedArray())
+        // Compose's own image is already multi-resolution: it redraws the vector at whatever
+        // pixel size Windows asks for. Wrapping it in another multi-resolution image made
+        // Windows draw a black box instead.
+        val px = tray.trayIconSize
+        val image = icon.toAwtImage(Density(1f), LayoutDirection.Ltr, Size(px.width.toFloat(), px.height.toFloat()))
         val trayIcon = TrayIcon(image, tooltip).apply {
             isImageAutoSize = true
             addMouseListener(object : MouseAdapter() {

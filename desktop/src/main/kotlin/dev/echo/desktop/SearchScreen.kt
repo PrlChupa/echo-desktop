@@ -170,6 +170,8 @@ class SearchState(private val scope: CoroutineScope, private val historyFile: Fi
     private fun describe(e: Exception): String = when (e) {
         is ReCaptchaException -> "YouTube временно ограничил запросы. Попробуй позже"
         is IOException -> "Нет соединения с YouTube"
+        // YouTube's own "nothing found" (or an age check it won't let us past).
+        is org.schabi.newpipe.extractor.search.SearchExtractor.NothingFoundException -> "Ничего не нашлось"
         else -> "Ошибка поиска: ${e.message ?: e.javaClass.simpleName}"
     }
 
