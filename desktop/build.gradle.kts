@@ -36,7 +36,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Exe)
             packageName = "Echo"
-            packageVersion = "1.0.0"
+            packageVersion = "1.0.1"
             // Latin only: the installer (WiX) uses code page 1252 and fails on Cyrillic.
             description = "Echo music player"
             vendor = "Echo"
