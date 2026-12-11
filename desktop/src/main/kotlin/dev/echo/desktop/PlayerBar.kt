@@ -1,81 +1,352 @@
 package dev.echo.desktop
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.onPointerEvent
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import dev.echo.player.data.Track
 
+/** Height of the bar, so lists can scroll under the glass and still end above it. */
+val PlayerBarHeight = 88.dp
+
+/** Floating glass bar along the bottom of the window. The cover opens the full player. */
 @Composable
 fun PlayerBar(
     state: PlayerState,
     player: Player,
     isFavorite: Boolean,
+    queueOpen: Boolean,
     onToggleFavorite: () -> Unit,
     onAddToPlaylist: () -> Unit,
     onOpenQueue: () -> Unit,
+    onOpenPlayer: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val track = state.current ?: return
-    var dragging by remember { mutableStateOf<Float?>(null) }
-    val length = state.lengthMs.coerceAtLeast(1)
-
-    Column(Modifier.fillMaxWidth().background(Ink.Bar).padding(horizontal = 16.dp, vertical = 8.dp)) {
-        Slider(
-            value = dragging ?: (state.positionMs.toFloat() / length).coerceIn(0f, 1f),
-            onValueChange = { dragging = it },
-            onValueChangeFinished = {
-                dragging?.let { player.seek((it * length).toLong()) }
-                dragging = null
-            },
-            colors = SliderDefaults.colors(
-                thumbColor = Color.White,
-                activeTrackColor = Color.White,
-                inactiveTrackColor = Ink.Line,
-            ),
-        )
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Cover(track.thumbnail, 44)
-            Column(Modifier.weight(1f)) {
-                Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color.White)
-                val wave = if (state.endless) "Моя волна · " else ""
-                val sub = state.error ?: if (state.loading) "${wave}Загрузка…" else
-                    "$wave${track.artist} · ${formatTime(state.positionMs / 1000)} / ${formatTime(state.lengthMs / 1000)}"
-                Text(sub, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color.Gray, fontSize = 13.sp)
+    Row(
+        modifier
+            .fillMaxWidth()
+            .height(PlayerBarHeight)
+            .glass(rim = false)
+            .padding(horizontal = 20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // Left: what plays.
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            // Cover and title together open the full player.
+            Row(
+                Modifier
+                    .weight(1f, fill = false)
+                    .tappable(pressed = 0.97f, onClick = onOpenPlayer)
+                    .semantics(mergeDescendants = false) { contentDescription = "Открыть плеер" },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Artwork(track.thumbnail, 52.dp, corner = 8.dp)
+                Spacer(Modifier.width(12.dp))
+                NowPlayingText(
+                    track,
+                    subtitle = when {
+                        state.error != null -> state.error
+                        state.loading -> if (state.endless) "Моя волна · загрузка" else "Загрузка"
+                        state.endless -> "Моя волна · ${track.artist}"
+                        else -> track.artist
+                    },
+                    big = false,
+                    modifier = Modifier.widthIn(max = 280.dp),
+                )
             }
-            Control("♥", active = isFavorite) { onToggleFavorite() }
-            Control("+") { onAddToPlaylist() }
-            Control("☰") { onOpenQueue() }
+            Spacer(Modifier.width(4.dp))
+            FavoriteButton(isFavorite, onToggleFavorite)
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-            // An endless queue has no order to shuffle and no end to repeat from.
-            if (!state.endless) Control("⇄", active = state.shuffle) { player.toggleShuffle() }
-            Control("⏮") { player.previous() }
-            Control(if (state.playing) "⏸" else "▶", size = 26) { player.toggle() }
-            Control("⏭") { player.next() }
+
+        // Center: transport and the scrubber under it.
+        Column(Modifier.widthIn(min = 360.dp, max = 560.dp).weight(1.3f), horizontalAlignment = Alignment.CenterHorizontally) {
+            Transport(state, player, big = false)
+            TimeScrubber(state, player, compact = true)
+        }
+
+        // Right: where the track goes next.
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+            IconAction(AppIcons.PlaylistAdd, "В плейлист", onClick = onAddToPlaylist)
+            Spacer(Modifier.width(4.dp))
+            IconAction(AppIcons.Queue, "Очередь", tint = if (queueOpen) Ink.Text else Ink.Muted, onClick = onOpenQueue)
+        }
+    }
+}
+
+/** Shuffle, previous, play/pause, next, repeat. An endless queue has no order to shuffle and no end to repeat. */
+@Composable
+fun Transport(state: PlayerState, player: Player, big: Boolean) {
+    val side = if (big) 44.dp else 32.dp
+    val sideIcon = if (big) 22.dp else 18.dp
+    val skip = if (big) 56.dp else 36.dp
+    val skipIcon = if (big) 34.dp else 24.dp
+    val main = if (big) 72.dp else 40.dp
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(if (big) 20.dp else 8.dp)) {
+        Box(Modifier.size(side)) {
             if (!state.endless) {
-                Control(if (state.repeat == Repeat.One) "↻1" else "↻", active = state.repeat != Repeat.Off) { player.cycleRepeat() }
+                IconAction(
+                    AppIcons.Shuffle, "Перемешать", size = side, iconSize = sideIcon,
+                    tint = if (state.shuffle) Ink.Text else Ink.Faint,
+                ) { player.toggleShuffle() }
+            }
+        }
+        IconAction(AppIcons.Previous, "Предыдущий", size = skip, iconSize = skipIcon, tint = Ink.Text) { player.previous() }
+        PlayButton(state, player, main, big)
+        IconAction(AppIcons.Next, "Следующий", size = skip, iconSize = skipIcon, tint = Ink.Text) { player.next() }
+        Box(Modifier.size(side)) {
+            if (!state.endless) {
+                IconAction(
+                    if (state.repeat == Repeat.One) AppIcons.RepeatOne else AppIcons.Repeat,
+                    "Повтор", size = side, iconSize = sideIcon,
+                    tint = if (state.repeat == Repeat.Off) Ink.Faint else Ink.Text,
+                ) { player.cycleRepeat() }
+            }
+        }
+    }
+}
+
+/** A white disc in the bar; in the full player just the glyph, large, like Apple Music. */
+@Composable
+private fun PlayButton(state: PlayerState, player: Player, size: Dp, big: Boolean) {
+    val source = remember { MutableInteractionSource() }
+    val hover by animateFloatAsState(if (source.hovered()) 1.06f else 1f, Motion.quick(), label = "hover")
+    Box(
+        Modifier
+            .size(size)
+            .graphicsLayer { scaleX = hover; scaleY = hover }
+            .tappable(pressed = 0.86f, source = source) { player.toggle() }
+            .then(if (big) Modifier else Modifier.clip(CircleShape).background(Ink.Text)),
+        contentAlignment = Alignment.Center,
+    ) {
+        PlayPauseGlyph(state, if (big) 56.dp else 22.dp, tint = if (big) Ink.Text else Ink.Background)
+    }
+}
+
+/** Play, pause and loading morph into each other instead of blinking. */
+@Composable
+fun PlayPauseGlyph(state: PlayerState, size: Dp, tint: Color) {
+    val mode = when {
+        state.loading && !state.playing -> 2
+        state.playing -> 1
+        else -> 0
+    }
+    AnimatedContent(
+        targetState = mode,
+        transitionSpec = {
+            (fadeIn(Motion.quick()) + scaleIn(Motion.lively(), initialScale = 0.6f)) togetherWith
+                (fadeOut(Motion.quick()) + scaleOut(Motion.quick(), targetScale = 0.6f))
+        },
+        label = "playPause",
+    ) { m ->
+        when (m) {
+            2 -> CircularProgressIndicator(Modifier.size(size * 0.75f), strokeWidth = 2.dp, color = tint)
+            1 -> Icon(AppIcons.Pause, "Пауза", Modifier.size(size), tint = tint)
+            else -> Icon(AppIcons.Play, "Играть", Modifier.size(size), tint = tint)
+        }
+    }
+}
+
+/** Title and subtitle that roll to the next track instead of blinking. */
+@Composable
+fun NowPlayingText(track: Track, subtitle: String, big: Boolean, modifier: Modifier = Modifier) {
+    AnimatedContent(
+        targetState = track,
+        contentKey = { it.id },
+        transitionSpec = {
+            (slideInVertically(Motion.smooth()) { it / 2 } + fadeIn(Motion.smooth())) togetherWith
+                (slideOutVertically(Motion.smooth()) { -it / 2 } + fadeOut(Motion.quick()))
+        },
+        label = "nowPlaying",
+        modifier = modifier,
+    ) { t ->
+        Column {
+            Text(
+                t.title,
+                style = if (big) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.bodyLarge,
+                fontWeight = if (big) FontWeight.SemiBold else FontWeight.Medium,
+                color = Ink.Text,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                subtitle,
+                style = if (big) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
+                color = Ink.Muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+/** The heart springs a little when a track is liked; un-liking is quiet. */
+@Composable
+fun FavoriteButton(isFavorite: Boolean, onToggle: () -> Unit, size: Dp = 36.dp, iconSize: Dp = 20.dp) {
+    var pulse by remember { mutableStateOf(false) }
+    val scale by animateFloatAsState(
+        if (pulse) 1.25f else 1f,
+        Motion.lively(),
+        finishedListener = { pulse = false },
+        label = "heart",
+    )
+    Box(Modifier.graphicsLayer { scaleX = scale; scaleY = scale }) {
+        IconAction(
+            if (isFavorite) AppIcons.Heart else AppIcons.HeartOutline,
+            if (isFavorite) "Убрать из избранного" else "В избранное",
+            size = size,
+            iconSize = iconSize,
+            tint = if (isFavorite) Ink.Text else Ink.Muted,
+        ) {
+            if (!isFavorite) pulse = true
+            onToggle()
+        }
+    }
+}
+
+/** Times on both sides of the scrubber; while dragging they follow the finger, not the player. */
+@Composable
+fun TimeScrubber(state: PlayerState, player: Player, compact: Boolean) {
+    var preview by remember { mutableStateOf<Float?>(null) }
+    val length = state.lengthMs.coerceAtLeast(1)
+    val shown = preview?.let { (it * length).toLong() } ?: state.positionMs
+    val time = MaterialTheme.typography.labelSmall.merge(Figures)
+    if (compact) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            TimeLabel(formatTime(shown / 1000), time, Modifier.width(40.dp), Alignment.CenterEnd)
+            Scrubber(
+                progress = (state.positionMs.toFloat() / length).coerceIn(0f, 1f),
+                onPreview = { preview = it },
+                onSeek = { player.seek((it * length).toLong()) },
+                modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+            )
+            TimeLabel(formatTime(state.lengthMs / 1000), time, Modifier.width(40.dp), Alignment.CenterStart)
+        }
+    } else {
+        Column(Modifier.fillMaxWidth()) {
+            Scrubber(
+                progress = (state.positionMs.toFloat() / length).coerceIn(0f, 1f),
+                onPreview = { preview = it },
+                onSeek = { player.seek((it * length).toLong()) },
+                modifier = Modifier.fillMaxWidth(),
+                thin = 5.dp,
+                thick = 10.dp,
+            )
+            Row(Modifier.fillMaxWidth()) {
+                Text(formatTime(shown / 1000), style = time, color = Ink.Muted)
+                Spacer(Modifier.weight(1f))
+                Text("−" + formatTime(((state.lengthMs - shown) / 1000).coerceAtLeast(0)), style = time, color = Ink.Muted)
             }
         }
     }
 }
 
 @Composable
-private fun Control(symbol: String, active: Boolean = true, size: Int = 20, onClick: () -> Unit) {
-    TextButton(onClick = onClick) { Text(symbol, color = if (active) Ink.Text else Ink.Muted, fontSize = size.sp) }
+private fun TimeLabel(text: String, style: TextStyle, modifier: Modifier, alignment: Alignment) {
+    Box(modifier, contentAlignment = alignment) { Text(text, style = style, color = Ink.Faint) }
+}
+
+/** Apple-style scrubber: no thumb; the bar thickens under the mouse and follows the drag. */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+private fun Scrubber(
+    progress: Float,
+    onPreview: (Float?) -> Unit,
+    onSeek: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+    thin: Dp = 4.dp,
+    thick: Dp = 8.dp,
+) {
+    var drag by remember { mutableStateOf<Float?>(null) }
+    var hover by remember { mutableStateOf(false) }
+    val current by rememberUpdatedState(progress)
+    val thickness by animateDpAsState(if (drag != null || hover) thick else thin, Motion.quick(), label = "scrub")
+    val shown = drag ?: progress
+
+    BoxWithConstraints(
+        modifier
+            .height(20.dp)
+            .onPointerEvent(PointerEventType.Enter) { hover = true }
+            .onPointerEvent(PointerEventType.Exit) { hover = false }
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onDragStart = { start ->
+                        drag = (start.x / size.width).coerceIn(0f, 1f)
+                        onPreview(drag)
+                    },
+                    onDragEnd = { drag?.let(onSeek); drag = null; onPreview(null) },
+                    onDragCancel = { drag = null; onPreview(null) },
+                ) { change, dx ->
+                    change.consume()
+                    drag = ((drag ?: current) + dx / size.width).coerceIn(0f, 1f)
+                    onPreview(drag)
+                }
+            }
+            .pointerInput(Unit) { detectTapGestures { onSeek((it.x / size.width).coerceIn(0f, 1f)) } },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.fillMaxWidth().height(thickness)) {
+            val r = CornerRadius(size.height / 2)
+            drawRoundRect(Color.White.copy(alpha = 0.16f), cornerRadius = r)
+            drawRoundRect(
+                Color.White.copy(alpha = if (drag != null || hover) 1f else 0.8f),
+                topLeft = Offset.Zero,
+                size = Size(size.width * shown, size.height),
+                cornerRadius = r,
+            )
+        }
+    }
 }

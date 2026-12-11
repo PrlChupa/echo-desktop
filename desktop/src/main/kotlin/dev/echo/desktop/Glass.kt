@@ -1,0 +1,47 @@
+package dev.echo.desktop
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.HazeColorEffect
+import dev.chrisbanes.haze.blur.hazeBlur
+
+/** The content layer that glass surfaces blur. */
+val LocalHaze = staticCompositionLocalOf<HazeState?> { null }
+
+private val GlassStyle = HazeBlurStyle {
+    blurRadius(36.dp)
+    backgroundColor(Ink.Background)
+    colorEffects(listOf(HazeColorEffect.tint(Color(0xFF141416).copy(alpha = 0.62f))))
+    noiseFactor(0.04f)
+}
+
+/** Light catching the top edge of the material, fading toward the bottom. */
+private val Rim = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.03f)))
+
+/**
+ * Frosted glass over whatever scrolls underneath. Without a haze source (tests, previews)
+ * it falls back to a dense tint. [rim] draws the bright edge; bars that touch the window edge skip it.
+ */
+@Composable
+fun Modifier.glass(shape: Shape = RectangleShape, rim: Boolean = true): Modifier {
+    val haze = LocalHaze.current
+    val clipped = clip(shape)
+    val material = if (haze != null) {
+        clipped.hazeBlur(input = HazeInput.Sources(haze), style = GlassStyle)
+    } else {
+        clipped.background(Color(0xEB121214))
+    }
+    return if (rim) material.border(0.75.dp, Rim, shape) else material
+}

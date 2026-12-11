@@ -2,9 +2,15 @@ package dev.echo.desktop
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
@@ -41,7 +47,7 @@ class AppTest {
         onNodeWithText("Песня a").assertIsDisplayed()
 
         // Newest first, so "b" is the first row.
-        onAllNodesWithText("⋯")[0].performClick()
+        onAllNodesWithContentDescription("Ещё")[0].performClick()
         onNodeWithText("Убрать из избранного").performClick()
         onNodeWithText("Песня b").assertDoesNotExist()
         assertEquals(listOf("a"), library.favorites.value.map { it.id })
@@ -54,29 +60,29 @@ class AppTest {
 
         // Create an empty playlist.
         onNodeWithText("Моё").performClick()
-        onNodeWithText("+ Новый плейлист").performClick()
+        onNodeWithText("Новый плейлист").performClick()
         onNode(hasSetTextAction()).performTextInput("Ночь")
         onNodeWithText("Создать").performClick()
         onNodeWithText("Ночь").assertIsDisplayed()
 
         // Add a favorite to it through the track menu.
         onNodeWithText("Избранное").performClick()
-        onNodeWithText("⋯").performClick()
+        onAllNodesWithContentDescription("Ещё")[0].performClick()
         onNodeWithText("В плейлист…").performClick()
         onNodeWithText("Ночь · 0 треков").performClick()
         onNodeWithText("Добавлено в «Ночь»").assertIsDisplayed()
         assertEquals(listOf("a"), library.playlists.value.single().tracks.map { it.id })
 
         // Open it, remove the track.
-        onNodeWithText("← Назад").performClick()
+        onNodeWithContentDescription("Назад").performClick()
         onNodeWithText("Ночь").performClick()
         onNodeWithText("Песня a").assertIsDisplayed()
-        onAllNodesWithText("⋯")[1].performClick() // [0] is the playlist's own menu
+        onAllNodesWithContentDescription("Ещё")[1].performClick() // [0] is the playlist's own menu
         onNodeWithText("Убрать из плейлиста").performClick()
         onNodeWithText("Пока пусто").assertIsDisplayed()
 
         // Rename.
-        onAllNodesWithText("⋯")[0].performClick()
+        onAllNodesWithContentDescription("Ещё")[0].performClick()
         onNodeWithText("Переименовать").performClick()
         onNode(hasSetTextAction()).performTextClearance()
         onNode(hasSetTextAction()).performTextInput("Город")
@@ -84,10 +90,10 @@ class AppTest {
         onNodeWithText("Город").assertIsDisplayed()
 
         // Delete: back to "Моё", and the playlist is gone.
-        onAllNodesWithText("⋯")[0].performClick()
+        onAllNodesWithContentDescription("Ещё")[0].performClick()
         onNodeWithText("Удалить плейлист").performClick()
         onNodeWithText("Удалить").performClick()
-        onNodeWithText("+ Новый плейлист").assertIsDisplayed()
+        onNodeWithText("Новый плейлист").assertIsDisplayed()
         onNodeWithText("Город").assertDoesNotExist()
         assertEquals(emptyList<Any>(), library.playlists.value)
     }
@@ -96,7 +102,7 @@ class AppTest {
     fun waveExplainsWhatItNeeds() = runComposeUiTest {
         setContent { App(library, player, Wave(library)) }
 
-        onNodeWithText("▶  Слушать").performClick()
+        onNodeWithText("Слушать").performClick()
         onNodeWithText("Добавь пару треков в избранное или послушай что-нибудь — волна подстроится").assertIsDisplayed()
     }
 
@@ -108,18 +114,20 @@ class AppTest {
 
         onNodeWithText("Моё").performClick()
         onNodeWithText("Избранное").performClick()
-        onAllNodesWithText("⋯")[1].performClick()
+        onAllNodesWithContentDescription("Ещё")[1].performClick()
         onNodeWithText("В очередь").performClick() // empty queue: "a" starts
-        onAllNodesWithText("⋯")[0].performClick()
+        onAllNodesWithContentDescription("Ещё")[0].performClick()
         onNodeWithText("Играть следующим").performClick()
         assertEquals(listOf("a", "b"), player.state.value.queue.map { it.id })
 
-        onNodeWithText("☰").performClick()
+        onNodeWithContentDescription("Очередь").performClick()
+        // The panel lies over the favorites page, which has its own "2 трека" and menus.
+        val inQueue = hasAnyAncestor(hasTestTag("queue"))
         onNodeWithText("Очередь").assertIsDisplayed()
-        onNodeWithText("2 трека").assertIsDisplayed()
-        onAllNodesWithText("⋯")[1].performClick()
+        onNode(hasText("2 трека") and inQueue).assertIsDisplayed()
+        onAllNodes(hasContentDescription("Ещё") and inQueue)[1].performClick()
         onNodeWithText("Убрать из очереди").performClick()
-        onNodeWithText("1 трек").assertIsDisplayed()
+        onNode(hasText("1 трек") and inQueue).assertIsDisplayed()
         onNodeWithText("Очистить").performClick()
         onNodeWithText("Пока пусто").assertIsDisplayed()
         assertEquals(emptyList<Track>(), player.state.value.queue)

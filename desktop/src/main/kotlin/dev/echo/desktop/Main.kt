@@ -10,6 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import dev.echo.player.data.Library
@@ -60,6 +61,32 @@ private suspend fun systemMediaControls(window: java.awt.Window, player: Player)
     }
 }
 
+/** About the size of a browser window: most of the screen, leaving the desktop visible at the sides. */
+private fun startSize(): DpSize {
+    val bounds = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
+    val width = (bounds.width * 0.73f).coerceIn(960f, 1600f)
+    val height = (bounds.height * 0.94f).coerceIn(640f, 1100f)
+    return DpSize(width.dp, height.dp)
+}
+
+private interface Dwm : com.sun.jna.Library {
+    fun DwmSetWindowAttribute(hwnd: com.sun.jna.Pointer, attribute: Int, value: com.sun.jna.ptr.IntByReference, size: Int): Int
+}
+
+/** Asks Windows for a black title bar (Windows 11) or at least a dark one (Windows 10). */
+private fun darkTitleBar(window: java.awt.Window) {
+    if (!com.sun.jna.Platform.isWindows()) return
+    runCatching {
+        val dwm = Native.load("dwmapi", Dwm::class.java)
+        val hwnd = com.sun.jna.Pointer(Native.getComponentID(window))
+        fun set(attribute: Int, value: Int) = dwm.DwmSetWindowAttribute(hwnd, attribute, com.sun.jna.ptr.IntByReference(value), 4)
+        set(20, 1) // DWMWA_USE_IMMERSIVE_DARK_MODE
+        set(35, 0x00000000) // DWMWA_CAPTION_COLOR: black (COLORREF is 0x00BBGGRR)
+        set(36, 0x00F7F5F5) // DWMWA_TEXT_COLOR
+        set(34, 0x00000000) // DWMWA_BORDER_COLOR
+    }
+}
+
 fun main() {
     YouTube.init(OkHttpDownloader(http))
     val library = Library(File(dataDir(), "library.json"))
@@ -73,8 +100,10 @@ fun main() {
     )
     val server = AudioServer(cache)
     val player = Player.create(resolve = server::url)
+    val shortcuts = Shortcuts()
     application {
         Window(
+            onKeyEvent = { shortcuts.handle(it) },
             onCloseRequest = {
                 player?.reportCurrent()
                 library.flush()
@@ -83,14 +112,19 @@ fun main() {
                 exitApplication()
             },
             title = "Echo",
-            state = rememberWindowState(size = DpSize(520.dp, 800.dp)),
+            state = rememberWindowState(position = WindowPosition(Alignment.Center), size = startSize()),
         ) {
+            LaunchedEffect(Unit) {
+                window.minimumSize = java.awt.Dimension(960, 640)
+                window.background = java.awt.Color.BLACK
+                darkTitleBar(window)
+            }
             if (player == null) {
                 Box(Modifier.fillMaxSize().background(Ink.Background).padding(24.dp), Alignment.Center) {
                     Text("Для воспроизведения нужен VLC 3 (64-bit): videolan.org", color = Ink.Text)
                 }
             } else {
-                App(library, player, wave, File(dataDir(), "search-history.txt"))
+                App(library, player, wave, File(dataDir(), "search-history.txt"), shortcuts)
                 LaunchedEffect(Unit) { systemMediaControls(window, player) }
             }
         }

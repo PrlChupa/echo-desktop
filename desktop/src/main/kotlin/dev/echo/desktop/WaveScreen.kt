@@ -1,36 +1,98 @@
 package dev.echo.desktop
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.text.style.TextOverflow
-import dev.echo.player.data.Track
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import dev.echo.player.data.Track
+import kotlin.math.PI
+import kotlin.math.sin
 
 /** What the "My wave" card shows. */
 enum class WaveStatus { Idle, Loading, Playing, Paused }
+
+/** Lines of light that only move while the wave is actually playing. */
+@Composable
+private fun WaveLines(playing: Boolean, modifier: Modifier = Modifier) {
+    var phase by remember { mutableFloatStateOf(0f) }
+    val amplitude by animateFloatAsState(if (playing) 1f else 0.35f, Motion.smooth(), label = "amp")
+    LaunchedEffect(playing) {
+        if (!playing) return@LaunchedEffect
+        var last = 0L
+        while (true) {
+            // Paused under test, like every endless animation.
+            withInfiniteAnimationFrameNanos { now ->
+                if (last != 0L) phase += (now - last) / 1_000_000_000f * 1.6f
+                last = now
+            }
+        }
+    }
+    Canvas(modifier) {
+        val mid = size.height / 2
+        val alphas = listOf(1f, 0.5f, 0.28f, 0.16f, 0.08f)
+        alphas.forEachIndexed { i, alpha ->
+            val path = Path()
+            val steps = 160
+            for (s in 0..steps) {
+                val t = s / steps.toFloat()
+                val envelope = sin(PI * t).toFloat()
+                val y = mid + size.height * 0.34f * amplitude * envelope *
+                    sin(t * 2 * PI.toFloat() * (2.2f + i * 0.22f) + phase * (1f + i * 0.22f) + i * 0.7f)
+                val x = t * size.width
+                if (s == 0) path.moveTo(x, y) else path.lineTo(x, y)
+            }
+            drawPath(path, Color.White.copy(alpha = alpha), style = Stroke(width = if (i == 0) 2.5f.dp.toPx() else 1.5f.dp.toPx(), cap = StrokeCap.Round))
+        }
+    }
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -42,86 +104,139 @@ fun WaveScreen(
     recent: List<Track>,
     artists: List<String>,
     onPlayRecent: (Track, List<Track>) -> Unit,
+    bottomInset: androidx.compose.ui.unit.Dp = 0.dp,
 ) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
-        Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Ink.Card).padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Text("Моя волна", color = Ink.Text, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-            Text(
-                "Похожее на то, что ты дослушиваешь. Пропущенное сразу больше не попадётся",
-                color = Ink.Muted,
-            )
-            Row(
-                Modifier.padding(top = 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                when (status) {
-                    WaveStatus.Idle -> PillButton("▶  Слушать", onStart)
-                    WaveStatus.Loading -> Text("Подбираю…", color = Ink.Muted, modifier = Modifier.padding(12.dp))
-                    WaveStatus.Playing -> {
-                        PillButton("⏸  Пауза", onToggle)
-                        PillButton("Заново", onStart)
-                    }
-                    WaveStatus.Paused -> {
-                        PillButton("▶  Продолжить", onToggle)
-                        PillButton("Заново", onStart)
-                    }
-                }
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(start = PagePadding, end = PagePadding, bottom = bottomInset + 32.dp),
+    ) {
+        Column(Modifier.widthIn(max = PageMaxWidth)) {
+            Spacer(Modifier.height(32.dp))
+            WaveCard(status, onStart, onToggle)
+            message?.let {
+                Text(it, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, modifier = Modifier.padding(top = 16.dp))
             }
+
         }
-        message?.let { Text(it, color = Ink.Muted, modifier = Modifier.padding(16.dp)) }
 
         if (recent.isNotEmpty()) {
             SectionTitle("Недавно")
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                items(recent, key = { it.id }) { track ->
-                    Column(
-                        Modifier.width(136.dp).clip(RoundedCornerShape(12.dp)).clickable { onPlayRecent(track, recent) },
-                    ) {
-                        Cover(track.thumbnail, 136)
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(20.dp), contentPadding = PaddingValues(end = 8.dp)) {
+                items(recent, key = { it.id }) { track -> RecentTile(track) { onPlayRecent(track, recent) } }
+            }
+        }
+
+        Column(Modifier.widthIn(max = PageMaxWidth)) {
+            if (artists.isNotEmpty()) {
+                SectionTitle("Твои исполнители")
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    artists.forEach {
                         Text(
-                            track.title,
+                            it,
+                            style = MaterialTheme.typography.bodyMedium,
                             color = Ink.Text,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(top = 8.dp),
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(Ink.Surface)
+                                .border(0.75.dp, Ink.Hairline, CircleShape)
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
                         )
-                        Text(track.artist, color = Ink.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
         }
-
-        if (artists.isNotEmpty()) {
-            SectionTitle("Твои исполнители")
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                artists.forEach {
-                    Text(
-                        it,
-                        color = Ink.Text,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(Ink.Card)
-                            .padding(horizontal = 14.dp, vertical = 8.dp),
-                    )
-                }
-            }
-        }
-        Spacer(Modifier.height(24.dp))
     }
 }
 
+/** The hero: lines that breathe with the music, what the wave is, one action. */
 @Composable
-private fun SectionTitle(text: String) {
-    Text(
-        text,
-        color = Ink.Text,
-        fontSize = 20.sp,
-        fontWeight = FontWeight.Bold,
-        modifier = Modifier.padding(top = 28.dp, bottom = 12.dp),
-    )
+private fun WaveCard(status: WaveStatus, onStart: () -> Unit, onToggle: () -> Unit) {
+    val shape = RoundedCornerShape(24.dp)
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Ink.Raised)
+            .border(0.75.dp, Ink.Hairline, shape),
+    ) {
+        WaveLines(
+            playing = status == WaveStatus.Playing,
+            modifier = Modifier.fillMaxWidth().height(200.dp).padding(horizontal = 8.dp),
+        )
+        Column(Modifier.padding(start = 32.dp, end = 32.dp, bottom = 32.dp)) {
+            Text("Моя волна", style = MaterialTheme.typography.headlineLarge, color = Ink.Text)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Похожее на то, что ты дослушиваешь. Пропущенное сразу больше не попадётся",
+                style = MaterialTheme.typography.bodyLarge,
+                color = Ink.Muted,
+                modifier = Modifier.widthIn(max = 640.dp),
+            )
+            Spacer(Modifier.height(24.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                when (status) {
+                    WaveStatus.Idle -> CapsuleButton("Слушать", AppIcons.Play, primary = true, onClick = onStart)
+                    WaveStatus.Loading -> {
+                        CapsuleButton("Подбираю", AppIcons.Play, primary = true, enabled = false) {}
+                        Spacer(Modifier.width(8.dp))
+                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Ink.Muted)
+                    }
+                    WaveStatus.Playing -> {
+                        CapsuleButton("Пауза", AppIcons.Pause, primary = true, onClick = onToggle)
+                        CapsuleButton("Заново", onClick = onStart)
+                    }
+                    WaveStatus.Paused -> {
+                        CapsuleButton("Продолжить", AppIcons.Play, primary = true, onClick = onToggle)
+                        CapsuleButton("Заново", onClick = onStart)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** A cover with its title; under the mouse a play disc rises in the corner. */
+@Composable
+private fun RecentTile(track: Track, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val hovered = source.hovered()
+    Column(Modifier.width(168.dp).tappable(pressed = 0.97f, source = source, onClick = onClick)) {
+        Box {
+            Artwork(track.thumbnail, 168.dp, corner = 12.dp)
+            PlayDisc(hovered, Modifier.align(Alignment.BottomEnd).padding(10.dp))
+        }
+        Spacer(Modifier.height(10.dp))
+        Text(
+            track.title,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium,
+            color = Ink.Text,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            track.artist,
+            style = MaterialTheme.typography.bodySmall,
+            color = Ink.Muted,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** The play disc that rises over a cover under the mouse. */
+@Composable
+private fun PlayDisc(visible: Boolean, modifier: Modifier) {
+    AnimatedVisibility(
+        visible,
+        modifier = modifier,
+        enter = fadeIn(Motion.quick()) + scaleIn(Motion.lively(), initialScale = 0.7f),
+        exit = fadeOut(Motion.quick()) + scaleOut(Motion.quick(), targetScale = 0.7f),
+    ) {
+        Box(Modifier.size(40.dp).clip(CircleShape).background(Ink.Text), contentAlignment = Alignment.Center) {
+            Icon(AppIcons.Play, null, Modifier.size(22.dp), tint = Ink.Background)
+        }
+    }
 }

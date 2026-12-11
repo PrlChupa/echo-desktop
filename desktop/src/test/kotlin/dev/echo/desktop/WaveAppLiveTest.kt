@@ -29,7 +29,7 @@ class WaveAppLiveTest {
         try {
             setContent { App(library, player, Wave(library)) }
 
-            onNodeWithText("▶  Слушать").performClick()
+            onNodeWithText("Слушать").performClick()
             val started = System.currentTimeMillis()
             runCatching { waitUntil(timeoutMillis = 40_000) { player.state.value.playing } }.onFailure {
                 val st = player.state.value
@@ -43,7 +43,7 @@ class WaveAppLiveTest {
             val state = player.state.value
             assertTrue(state.endless)
             assertTrue("в волне ${state.queue.size} треков", state.queue.size >= 5)
-            onNodeWithText("⏸  Пауза").assertIsDisplayed()
+            onNodeWithText("Пауза").assertIsDisplayed()
         } finally {
             player.release()
         }

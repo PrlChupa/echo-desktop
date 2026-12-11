@@ -2,6 +2,10 @@
 
 Простой музыкальный плеер для Windows: поиск треков на YouTube, очередь, избранное, плейлисты и «Моя волна». Без рекламы и аккаунтов. Версия для Android живёт в отдельном репозитории [echo-player](https://github.com/PrlChupa/echo-player).
 
+## Как выглядит
+
+Как Android-версия: чёрно-белая палитра, обложки в оттенках серого, стекло на плеере и очереди, пружинные анимации в духе Apple. Окно открывается почти во весь экран, слева — разделы, внизу — плеер; клик по обложке разворачивает полноэкранный плеер (свернуть — стрелкой, Esc или потянув вниз). Пробел — пауза. Три полоски у играющего трека двигаются, только пока звучит музыка.
+
 ## Что умеет
 
 - Поиск: сначала YouTube Music, а если он недоступен в регионе — обычный YouTube. Клик по треку играет его, а остальная выдача становится очередью.
@@ -30,7 +34,8 @@ desktop/src/main/kotlin/dev/echo/desktop/
     Main.kt — окно; App.kt — вкладки и диалоги; Player.kt — плеер на VLC, очередь;
     AudioCache.kt, AudioServer.kt — кэш и раздача звука для VLC; Home.kt — «Недавно» и исполнители;
     MediaControls.kt — системные медиакнопки Windows (WinRT через JNA);
-    WaveScreen.kt, SearchScreen.kt, MineScreen.kt, QueueScreen.kt, PlayerBar.kt, TrackRow.kt, Dialogs.kt, Theme.kt
+    WaveScreen.kt, SearchScreen.kt, MineScreen.kt, QueueScreen.kt, PlayerBar.kt, FullPlayer.kt, TrackRow.kt, Dialogs.kt
+    Theme.kt — палитра, шрифты, пружины; Components.kt, Glass.kt, Icons.kt — общие детали
 ```
 
 ## Запуск
@@ -54,4 +59,4 @@ $env:JAVA_HOME = "C:\Program Files\Eclipse Adoptium\jdk-21.0.13.10002-hotspot"
 .\gradlew.bat :shared:test :desktop:test
 ```
 
-Прокликивают окно (избранное, плейлисты, очередь, волна), проверяют очередь и кэш без сети, системные медиакнопки Windows (через PowerShell, как их видит панель громкости), а на живом YouTube — поиск с подгрузкой, воспроизведение через кэш и волну. Звук в тестах выключен.
+Прокликивают окно (избранное, плейлисты, очередь, волна), проверяют очередь и кэш без сети, системные медиакнопки Windows (через PowerShell, как их видит панель громкости), а на живом YouTube — поиск с подгрузкой, воспроизведение через кэш и волну. Звук в тестах выключен. `ScreenshotTest` сохраняет снимки главных экранов в `desktop/build/screenshots`.

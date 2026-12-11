@@ -1,0 +1,77 @@
+package dev.echo.desktop
+
+import androidx.compose.ui.graphics.toAwtImage
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.runDesktopComposeUiTest
+import dev.echo.player.data.Library
+import dev.echo.player.data.Track
+import dev.echo.player.data.Wave
+import org.junit.After
+import org.junit.Test
+import java.io.File
+import javax.imageio.ImageIO
+
+/**
+ * Renders the main screens at a browser-like window size into build/screenshots,
+ * so the design can be looked at without clicking through the app. Covers stay empty (no network).
+ */
+@OptIn(ExperimentalTestApi::class)
+class ScreenshotTest {
+    private val dir = File.createTempFile("echo", "").apply { delete(); mkdirs() }
+    private val library = Library(File(dir, "library.json"))
+    private val player = Player.create(muted = true, resolve = { throw java.io.IOException("offline") })!!
+    private val out = File("build/screenshots").apply { mkdirs() }
+
+    private fun t(id: String, title: String, artist: String, sec: Long) = Track(id, title, artist, sec, null)
+
+    private val tracks = listOf(
+        t("1", "Midnight City", "M83", 243),
+        t("2", "Get Lucky", "Daft Punk", 248),
+        t("3", "Кукушка", "Кино", 397),
+        t("4", "Instant Crush", "Daft Punk", 337),
+        t("5", "Wait", "M83", 343),
+        t("6", "Группа крови", "Кино", 285),
+    )
+
+    @After
+    fun tearDown() = player.release()
+
+    private fun SemanticsNodeInteractionsProvider.shot(name: String) {
+        ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(out, "$name.png"))
+    }
+
+    @Test
+    fun screens() = runDesktopComposeUiTest(1400, 960) {
+        tracks.take(4).forEach { library.toggleFavorite(it) }
+        tracks.forEach { library.recordListen(it, completed = true, skipped = false) }
+        library.createPlaylist("Ночь", tracks)
+        library.createPlaylist("Дорога", tracks.take(2))
+        setContent { App(library, player, Wave(library)) }
+        shot("1-wave-idle")
+
+        runOnIdle { player.play(tracks[1], tracks) }
+        shot("2-wave-with-bar")
+
+        onNodeWithText("Моё").performClick()
+        shot("3-mine")
+
+        onNodeWithText("Ночь").performClick()
+        shot("4-playlist")
+
+        onNodeWithContentDescription("Очередь").performClick()
+        shot("5-queue")
+        onNodeWithContentDescription("Закрыть очередь").performClick()
+
+        onNodeWithText("Поиск").performClick()
+        shot("6-search")
+
+        onNodeWithContentDescription("Открыть плеер").performClick()
+        shot("7-full-player")
+    }
+}

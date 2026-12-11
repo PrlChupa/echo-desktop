@@ -1,0 +1,229 @@
+package dev.echo.desktop
+
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
+
+/** Side margins of a page, and how wide its text and cards may grow. */
+val PagePadding = 40.dp
+val PageMaxWidth = 1100.dp
+
+/** A cover in black and white on a quiet surface (the surface shows while it loads). */
+@Composable
+fun Artwork(url: String?, size: Dp, modifier: Modifier = Modifier, corner: Dp = 8.dp) {
+    AsyncImage(
+        model = url,
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        colorFilter = Grayscale,
+        modifier = modifier
+            .size(size)
+            .clip(RoundedCornerShape(corner))
+            .background(Ink.SurfaceHigh),
+    )
+}
+
+private val Resting = listOf(0.45f, 1f, 0.7f)
+
+/** The signature: three bars that move only while sound is actually playing. */
+@Composable
+fun LevelMeter(playing: Boolean, modifier: Modifier = Modifier, color: Color = Ink.Text) {
+    val transition = rememberInfiniteTransition(label = "meter")
+    val phases = listOf(520, 380, 450).mapIndexed { i, period ->
+        transition.animateFloat(
+            initialValue = 0.25f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(period, delayMillis = i * 90, easing = LinearEasing), RepeatMode.Reverse),
+            label = "bar$i",
+        )
+    }
+    Canvas(modifier.size(14.dp, 12.dp)) {
+        val barWidth = size.width / 5
+        phases.forEachIndexed { i, phase ->
+            // At rest the bars keep a shape of their own, so they never read as "⋯".
+            val level = if (playing) phase.value else Resting[i]
+            val h = size.height * level
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(i * barWidth * 2, size.height - h),
+                size = Size(barWidth, h),
+                cornerRadius = CornerRadius(barWidth / 2),
+            )
+        }
+    }
+}
+
+/** The page title, with room on the right for the page's own actions. */
+@Composable
+fun LargeTitle(text: String, subtitle: String? = null, modifier: Modifier = Modifier, trailing: @Composable RowScope.() -> Unit = {}) {
+    Row(modifier.fillMaxWidth().padding(top = 32.dp, bottom = 20.dp), verticalAlignment = Alignment.Bottom) {
+        androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
+            Text(text, style = MaterialTheme.typography.headlineLarge, color = Ink.Text)
+            if (subtitle != null) {
+                Spacer(Modifier.height(4.dp))
+                Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = Ink.Faint)
+            }
+        }
+        trailing()
+    }
+}
+
+@Composable
+fun SectionTitle(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleLarge,
+        color = Ink.Text,
+        modifier = modifier.padding(top = 40.dp, bottom = 16.dp),
+    )
+}
+
+/** Primary (white) and secondary (raised) capsule buttons. */
+@Composable
+fun CapsuleButton(
+    text: String,
+    icon: ImageVector? = null,
+    primary: Boolean = false,
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val source = remember { MutableInteractionSource() }
+    val hovered = source.hovered()
+    val background by animateColorAsState(
+        when {
+            primary -> if (hovered) Color.White else Ink.Text
+            hovered -> Ink.SurfaceHighest
+            else -> Ink.SurfaceHigh
+        },
+        Motion.quick(),
+        label = "capsule",
+    )
+    val content = (if (primary) Ink.Background else Ink.Text).copy(alpha = if (enabled) 1f else 0.4f)
+    Row(
+        modifier
+            .tappable(pressed = 0.95f, source = source, enabled = enabled, onClick = onClick)
+            .clip(CircleShape)
+            .background(background)
+            .height(40.dp)
+            .padding(horizontal = 20.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        if (icon != null) {
+            Icon(icon, null, Modifier.size(18.dp), tint = content)
+            Spacer(Modifier.width(8.dp))
+        }
+        Text(text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, color = content)
+    }
+}
+
+/** A round icon button: the glyph only, with a soft disc under the mouse. */
+@Composable
+fun IconAction(
+    icon: ImageVector,
+    description: String,
+    modifier: Modifier = Modifier,
+    size: Dp = 36.dp,
+    iconSize: Dp = 20.dp,
+    tint: Color = Ink.Muted,
+    pressed: Float = 0.86f,
+    onClick: () -> Unit,
+) {
+    val source = remember { MutableInteractionSource() }
+    val disc by animateColorAsState(if (source.hovered()) Ink.Hover else Color.Transparent, Motion.quick(), label = "disc")
+    Box(
+        modifier
+            .size(size)
+            .tappable(pressed = pressed, source = source, onClick = onClick)
+            .clip(CircleShape)
+            .background(disc),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, description, Modifier.size(iconSize), tint = tint)
+    }
+}
+
+/** "Ещё" button that opens a menu. */
+@Composable
+fun MoreMenu(
+    modifier: Modifier = Modifier,
+    tint: Color = Ink.Muted,
+    content: @Composable ColumnScope.(close: () -> Unit) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        IconAction(AppIcons.MoreHorizontal, "Ещё", tint = tint) { open = true }
+        EchoMenu(open, onDismiss = { open = false }) { content { open = false } }
+    }
+}
+
+/** A dropdown in the app's materials: raised surface, hairline, soft corners. */
+@Composable
+fun EchoMenu(expanded: Boolean, onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(12.dp),
+        containerColor = Ink.SurfaceHigh,
+        border = BorderStroke(0.75.dp, Ink.Hairline),
+        shadowElevation = 16.dp,
+        tonalElevation = 0.dp,
+        content = content,
+    )
+}
+
+@Composable
+fun MenuItem(text: String, color: Color = Ink.Text, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(text, style = MaterialTheme.typography.bodyMedium) },
+        onClick = onClick,
+        colors = MenuDefaults.itemColors(textColor = color),
+        modifier = Modifier.height(36.dp).padding(horizontal = 4.dp).clip(RoundedCornerShape(8.dp)),
+    )
+}

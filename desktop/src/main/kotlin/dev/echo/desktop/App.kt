@@ -1,17 +1,36 @@
 package dev.echo.desktop
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -23,8 +42,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import dev.echo.player.data.Library
 import dev.echo.player.data.Playlist
 import dev.echo.player.data.Track
@@ -35,24 +63,32 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
+/** Keys the window hands to the app when nothing focused took them (space, Esc). */
+class Shortcuts {
+    var handle: (KeyEvent) -> Boolean = { false }
+}
+
 sealed interface Screen {
     data object Wave : Screen
     data object Search : Screen
     data object Mine : Screen
     data object Favorites : Screen
-    data object Queue : Screen
     data class PlaylistScreen(val id: String) : Screen
 }
 
-/** The whole window: tabs on top, the current screen, the player bar at the bottom. */
+/**
+ * The whole window: the sidebar, the page, and over them the glass player bar,
+ * the queue panel and the full-screen player.
+ */
 @Composable
-fun App(library: Library, player: Player, wave: Wave, searchHistory: File? = null) {
+fun App(library: Library, player: Player, wave: Wave, searchHistory: File? = null, shortcuts: Shortcuts? = null) {
     EchoTheme {
         val scope = rememberCoroutineScope()
         val search = remember { SearchState(scope, searchHistory) }
         var screen by remember { mutableStateOf<Screen>(Screen.Wave) }
-        /** Where "Назад" leads from the queue. */
-        var previousScreen by remember { mutableStateOf<Screen>(Screen.Wave) }
+        var queueOpen by remember { mutableStateOf(false) }
+        val sheet = rememberPlayerSheetState()
+        val haze = rememberHazeState()
         var dialog by remember { mutableStateOf<Dialog?>(null) }
         var toast by remember { mutableStateOf<String?>(null) }
         val state by player.state.collectAsState()
@@ -66,6 +102,26 @@ fun App(library: Library, player: Player, wave: Wave, searchHistory: File? = nul
         val waveActive by wave.active.collectAsState()
         var waveLoading by remember { mutableStateOf(false) }
         var waveMessage by remember { mutableStateOf<String?>(null) }
+
+        DisposableEffect(shortcuts) {
+            shortcuts?.handle = handle@{ event ->
+                if (event.type != KeyEventType.KeyDown) return@handle false
+                when (event.key) {
+                    Key.Spacebar -> {
+                        if (player.state.value.current == null) return@handle false
+                        player.toggle()
+                        true
+                    }
+                    Key.Escape -> when {
+                        sheet.isOpen -> { sheet.close(); true }
+                        queueOpen -> { queueOpen = false; true }
+                        else -> false
+                    }
+                    else -> false
+                }
+            }
+            onDispose { shortcuts?.handle = { false } }
+        }
 
         // Every finished or skipped track teaches the library (and the wave, while it plays).
         DisposableEffect(player) {
@@ -141,108 +197,146 @@ fun App(library: Library, player: Player, wave: Wave, searchHistory: File? = nul
             MenuItem("Удалить плейлист", Ink.Error) { close(); dialog = Dialog.Delete(playlist) }
         }
 
-        Box(Modifier.fillMaxSize().background(Ink.Background)) {
-            Column(Modifier.fillMaxSize()) {
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Tab("Волна", screen == Screen.Wave) { screen = Screen.Wave }
-                    Tab("Поиск", screen == Screen.Search) { screen = Screen.Search }
-                    Tab("Моё", screen == Screen.Mine || screen == Screen.Favorites || screen is Screen.PlaylistScreen) {
-                        screen = Screen.Mine
-                    }
-                }
-                Box(Modifier.weight(1f)) {
-                    when (val s = screen) {
-                        Screen.Wave -> WaveScreen(
-                            status = when {
-                                waveLoading -> WaveStatus.Loading
-                                !waveActive || !state.endless -> WaveStatus.Idle
-                                state.playing || state.loading -> WaveStatus.Playing
-                                else -> WaveStatus.Paused
-                            },
-                            message = waveMessage,
-                            onStart = ::startWave,
-                            onToggle = player::toggle,
-                            recent = recent,
-                            artists = artists,
-                            onPlayRecent = play,
-                        )
-                        Screen.Search -> SearchScreen(search, playingId, play, trackMenu(null))
-                        Screen.Mine -> MineScreen(
-                            favorites = favorites,
-                            playlists = playlists,
-                            onOpenFavorites = { screen = Screen.Favorites },
-                            onOpenPlaylist = { screen = Screen.PlaylistScreen(it.id) },
-                            onNewPlaylist = { dialog = Dialog.NewPlaylist() },
-                            playlistMenu = playlistMenu,
-                        )
-                        Screen.Favorites -> CollectionScreen(
-                            title = "Избранное",
-                            tracks = favorites,
-                            playingId = playingId,
-                            onBack = { screen = Screen.Mine },
-                            onPlay = play,
-                            menu = trackMenu(null),
-                        )
-                        Screen.Queue -> QueueScreen(
-                            state = state,
-                            player = player,
-                            onBack = { screen = previousScreen },
-                            onClear = {
-                                wave.stop()
-                                player.clear()
-                            },
-                        )
-                        is Screen.PlaylistScreen -> {
-                            val playlist = playlists.find { it.id == s.id }
-                            if (playlist == null) {
-                                // Deleted while open.
-                                LaunchedEffect(Unit) { screen = Screen.Mine }
-                            } else {
-                                CollectionScreen(
-                                    title = playlist.name,
-                                    tracks = playlist.tracks,
-                                    playingId = playingId,
-                                    onBack = { screen = Screen.Mine },
-                                    onPlay = play,
-                                    menu = trackMenu(playlist),
-                                    headerMenu = { MoreMenu { close -> playlistMenu(playlist, close) } },
-                                )
+        val bottomInset = if (state.current != null) PlayerBarHeight else 0.dp
+        val soundOn = state.playing
+
+        CompositionLocalProvider(LocalHaze provides haze) {
+            Box(Modifier.fillMaxSize().background(Ink.Background)) {
+                Row(Modifier.fillMaxSize().hazeSource(haze)) {
+                    Sidebar(
+                        selected = when (screen) {
+                            Screen.Wave -> Screen.Wave
+                            Screen.Search -> Screen.Search
+                            else -> Screen.Mine
+                        },
+                        onSelect = { screen = it },
+                        bottomInset = bottomInset,
+                        soundOn = soundOn,
+                    )
+                    AnimatedContent(
+                        targetState = screen,
+                        transitionSpec = {
+                            (fadeIn(Motion.smooth()) + slideInVertically(Motion.smooth()) { 24 }) togetherWith
+                                fadeOut(Motion.quick())
+                        },
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        label = "screen",
+                    ) { s ->
+                        when (s) {
+                            Screen.Wave -> WaveScreen(
+                                status = when {
+                                    waveLoading -> WaveStatus.Loading
+                                    !waveActive || !state.endless -> WaveStatus.Idle
+                                    state.playing || state.loading -> WaveStatus.Playing
+                                    else -> WaveStatus.Paused
+                                },
+                                message = waveMessage,
+                                onStart = ::startWave,
+                                onToggle = player::toggle,
+                                recent = recent,
+                                artists = artists,
+                                onPlayRecent = play,
+                                bottomInset = bottomInset,
+                            )
+                            Screen.Search -> SearchScreen(search, playingId, play, trackMenu(null), soundOn, bottomInset)
+                            Screen.Mine -> MineScreen(
+                                favorites = favorites,
+                                playlists = playlists,
+                                onOpenFavorites = { screen = Screen.Favorites },
+                                onOpenPlaylist = { screen = Screen.PlaylistScreen(it.id) },
+                                onNewPlaylist = { dialog = Dialog.NewPlaylist() },
+                                playlistMenu = playlistMenu,
+                                bottomInset = bottomInset,
+                            )
+                            Screen.Favorites -> CollectionScreen(
+                                title = "Избранное",
+                                tracks = favorites,
+                                playingId = playingId,
+                                soundOn = soundOn,
+                                onBack = { screen = Screen.Mine },
+                                onPlay = play,
+                                menu = trackMenu(null),
+                                emptyIcon = AppIcons.Heart,
+                                bottomInset = bottomInset,
+                            )
+                            is Screen.PlaylistScreen -> {
+                                val playlist = playlists.find { it.id == s.id }
+                                if (playlist == null) {
+                                    // Deleted while open.
+                                    LaunchedEffect(Unit) { screen = Screen.Mine }
+                                } else {
+                                    CollectionScreen(
+                                        title = playlist.name,
+                                        tracks = playlist.tracks,
+                                        playingId = playingId,
+                                        soundOn = soundOn,
+                                        onBack = { screen = Screen.Mine },
+                                        onPlay = play,
+                                        menu = trackMenu(playlist),
+                                        headerMenu = { close -> playlistMenu(playlist, close) },
+                                        bottomInset = bottomInset,
+                                    )
+                                }
                             }
                         }
                     }
                 }
+
                 state.current?.let { current ->
                     PlayerBar(
                         state = state,
                         player = player,
                         isFavorite = current.id in favoriteIds,
+                        queueOpen = queueOpen,
                         onToggleFavorite = { library.toggleFavorite(current) },
                         onAddToPlaylist = { dialog = Dialog.AddTo(listOf(current)) },
-                        onOpenQueue = {
-                            if (screen != Screen.Queue) {
-                                previousScreen = screen
-                                screen = Screen.Queue
-                            }
+                        onOpenQueue = { queueOpen = !queueOpen },
+                        onOpenPlayer = { sheet.open() },
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                    )
+                }
+
+                // The queue slides in from the edge it lives at and leaves the same way.
+                AnimatedVisibility(
+                    queueOpen,
+                    modifier = Modifier.align(Alignment.TopEnd),
+                    enter = slideInHorizontally(Motion.sheet()) { it } + fadeIn(Motion.quick()),
+                    exit = slideOutHorizontally(Motion.smooth()) { it } + fadeOut(Motion.quick()),
+                ) {
+                    QueuePanel(
+                        state = state,
+                        player = player,
+                        bottomInset = bottomInset,
+                        onClose = { queueOpen = false },
+                        onClear = {
+                            wave.stop()
+                            player.clear()
                         },
                     )
                 }
-            }
 
-            toast?.let { text ->
-                LaunchedEffect(text) {
-                    delay(2000)
-                    toast = null
+                if (sheet.visible && state.current != null) {
+                    FullPlayer(
+                        state = state,
+                        player = player,
+                        sheet = sheet,
+                        isFavorite = state.current?.id in favoriteIds,
+                        onToggleFavorite = { state.current?.let(library::toggleFavorite) },
+                        onAddToPlaylist = { state.current?.let { dialog = Dialog.AddTo(listOf(it)) } },
+                        onOpenQueue = {
+                            sheet.close()
+                            queueOpen = true
+                        },
+                    )
                 }
-                Text(
-                    text,
-                    color = Ink.Background,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = 12.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(Ink.Text)
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                )
+
+                Toast(toast, Modifier.align(Alignment.TopCenter))
+            }
+        }
+        toast?.let { text ->
+            LaunchedEffect(text) {
+                delay(2000)
+                toast = null
             }
         }
 
@@ -290,13 +384,82 @@ fun App(library: Library, player: Player, wave: Wave, searchHistory: File? = nul
     }
 }
 
+/** Wordmark (its bars move while music plays) and the three places. The selection is a quiet surface step, not a color. */
 @Composable
-private fun Tab(text: String, selected: Boolean, onClick: () -> Unit) {
-    TextButton(onClick = onClick) {
+private fun Sidebar(selected: Screen, onSelect: (Screen) -> Unit, bottomInset: androidx.compose.ui.unit.Dp, soundOn: Boolean) {
+    Column(
+        Modifier
+            .width(232.dp)
+            .fillMaxHeight()
+            .background(Ink.Raised)
+            .padding(start = 12.dp, end = 12.dp, top = 24.dp, bottom = bottomInset + 16.dp),
+    ) {
+        Row(Modifier.padding(start = 12.dp, bottom = 28.dp), verticalAlignment = Alignment.CenterVertically) {
+            LevelMeter(playing = soundOn, color = Ink.Text)
+            Spacer(Modifier.width(10.dp))
+            Text("Echo", style = MaterialTheme.typography.titleLarge, color = Ink.Text)
+        }
+        NavItem("Волна", AppIcons.Wave, selected == Screen.Wave) { onSelect(Screen.Wave) }
+        NavItem("Поиск", AppIcons.Search, selected == Screen.Search) { onSelect(Screen.Search) }
+        NavItem("Моё", AppIcons.Library, selected == Screen.Mine) { onSelect(Screen.Mine) }
+    }
+}
+
+@Composable
+private fun NavItem(text: String, icon: ImageVector, selected: Boolean, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val hovered = source.hovered()
+    val background by animateColorAsState(
+        when {
+            selected -> Ink.SurfaceHigh
+            hovered -> Ink.Hover
+            else -> Color.Transparent
+        },
+        Motion.quick(),
+        label = "nav",
+    )
+    val content by animateColorAsState(if (selected) Ink.Text else Ink.Muted, Motion.quick(), label = "navText")
+    Row(
+        Modifier
+            .padding(vertical = 2.dp)
+            .fillMaxWidth()
+            .height(36.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(background)
+            .tappable(pressed = 0.98f, source = source, onClick = onClick)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, Modifier.size(18.dp), tint = content)
+        Spacer(Modifier.width(12.dp))
         Text(
             text,
-            color = if (selected) Ink.Text else Ink.Muted,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+            color = content,
+        )
+    }
+}
+
+/** A capsule that drops in from the top edge and rises back out. */
+@Composable
+private fun Toast(text: String?, modifier: Modifier) {
+    var last by remember { mutableStateOf("") }
+    if (text != null) last = text
+    AnimatedVisibility(
+        text != null,
+        modifier = modifier.padding(top = 16.dp),
+        enter = slideInVertically(Motion.lively()) { -it * 2 } + fadeIn(Motion.quick()),
+        exit = slideOutVertically(Motion.smooth()) { -it * 2 } + fadeOut(Motion.quick()),
+    ) {
+        Text(
+            last,
+            style = MaterialTheme.typography.titleSmall,
+            color = Ink.Background,
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(Ink.Text)
+                .padding(horizontal = 18.dp, vertical = 10.dp),
         )
     }
 }

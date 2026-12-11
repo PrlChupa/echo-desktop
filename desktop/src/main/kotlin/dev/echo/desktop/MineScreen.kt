@@ -1,36 +1,50 @@
 package dev.echo.desktop
 
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.animation.animateColorAsState
 import dev.echo.player.data.Playlist
 import dev.echo.player.data.Track
 
-/** The "Моё" tab: favorites and, below them, playlists. */
+/** The "Моё" page: favorites, the playlists, and a tile to start a new one. */
 @Composable
 fun MineScreen(
     favorites: List<Track>,
@@ -39,101 +53,147 @@ fun MineScreen(
     onOpenPlaylist: (Playlist) -> Unit,
     onNewPlaylist: () -> Unit,
     playlistMenu: @Composable ColumnScope.(Playlist, close: () -> Unit) -> Unit,
+    bottomInset: Dp = 0.dp,
 ) {
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        item {
-            CollectionRow("Избранное", tracksLabel(favorites.size), favorites.firstOrNull()?.thumbnail, onOpenFavorites)
-        }
-        item {
-            Text(
-                "Плейлисты",
-                color = Ink.Text,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(start = 8.dp, top = 16.dp, bottom = 4.dp),
-            )
-            TextButton(onClick = onNewPlaylist) { Text("+ Новый плейлист", color = Ink.Text) }
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(184.dp),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = PagePadding, end = PagePadding, bottom = bottomInset + 32.dp),
+        horizontalArrangement = Arrangement.spacedBy(24.dp),
+        verticalArrangement = Arrangement.spacedBy(28.dp),
+    ) {
+        item(span = { GridItemSpan(maxLineSpan) }) { LargeTitle("Моё", modifier = Modifier.padding(bottom = 0.dp)) }
+        item(key = "favorites") {
+            CollectionTile("Избранное", tracksLabel(favorites.size), favorites, onOpenFavorites, emptyIcon = AppIcons.Heart)
         }
         items(playlists, key = { it.id }) { playlist ->
-            CollectionRow(
+            CollectionTile(
                 playlist.name,
                 tracksLabel(playlist.tracks.size),
-                playlist.tracks.firstOrNull()?.thumbnail,
+                playlist.tracks,
                 onClick = { onOpenPlaylist(playlist) },
-            ) { MoreMenu { close -> playlistMenu(playlist, close) } }
+                menu = { close -> playlistMenu(playlist, close) },
+            )
+        }
+        item(key = "new") { NewPlaylistTile(onNewPlaylist) }
+    }
+}
+
+/** A square of covers: one, or four in a grid once there are enough. */
+@Composable
+fun Collage(tracks: List<Track>, size: Dp, corner: Dp, emptyIcon: androidx.compose.ui.graphics.vector.ImageVector = AppIcons.Note) {
+    val shape = RoundedCornerShape(corner)
+    val covers = tracks.mapNotNull { it.thumbnail }.distinct()
+    Box(Modifier.size(size).clip(shape).background(Ink.SurfaceHigh), contentAlignment = Alignment.Center) {
+        when {
+            covers.size >= 4 -> Column {
+                for (r in 0..1) Row {
+                    for (c in 0..1) {
+                        AsyncImage(covers[r * 2 + c], null, Modifier.size(size / 2), contentScale = ContentScale.Crop, colorFilter = Grayscale)
+                    }
+                }
+            }
+            covers.isNotEmpty() -> AsyncImage(covers.first(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, colorFilter = Grayscale)
+            else -> Icon(emptyIcon, null, Modifier.size(size / 4), tint = Ink.Faint)
         }
     }
 }
 
-/** "⋯" button that opens a dropdown. */
 @Composable
-fun MoreMenu(content: @Composable ColumnScope.(close: () -> Unit) -> Unit) {
-    var open by remember { mutableStateOf(false) }
-    Box {
-        TextButton(onClick = { open = true }) { Text("⋯", color = Ink.Muted, fontSize = 18.sp) }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) { content { open = false } }
-    }
-}
-
-@Composable
-fun CollectionRow(title: String, subtitle: String, cover: String?, onClick: () -> Unit, trailing: @Composable () -> Unit = {}) {
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Cover(cover, 56)
-        Column(Modifier.weight(1f)) {
-            Text(title, color = Ink.Text, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(subtitle, color = Ink.Muted)
+private fun CollectionTile(
+    title: String,
+    subtitle: String,
+    tracks: List<Track>,
+    onClick: () -> Unit,
+    emptyIcon: androidx.compose.ui.graphics.vector.ImageVector = AppIcons.Note,
+    menu: (@Composable ColumnScope.(close: () -> Unit) -> Unit)? = null,
+) {
+    Column {
+        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().tappable(pressed = 0.97f, onClick = onClick)) {
+            Collage(tracks, maxWidth, 12.dp, emptyIcon)
         }
-        trailing()
+        Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).tappable(pressed = 1f, onClick = onClick)) {
+                Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Ink.Muted)
+            }
+            if (menu != null) MoreMenu(content = menu)
+        }
     }
 }
 
-/** Favorites or one playlist: a header with "Слушать" and "Перемешать", then the tracks. */
+@Composable
+private fun NewPlaylistTile(onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val background by animateColorAsState(if (source.hovered()) Ink.Surface else Ink.Raised, Motion.quick(), label = "new")
+    val shape = RoundedCornerShape(12.dp)
+    Column(Modifier.tappable(pressed = 0.97f, source = source, onClick = onClick)) {
+        Box(
+            Modifier.fillMaxWidth().aspectRatio(1f).clip(shape).background(background).border(0.75.dp, Ink.Hairline, shape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(AppIcons.Add, null, Modifier.size(36.dp), tint = Ink.Muted)
+        }
+        Text(
+            "Новый плейлист",
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = FontWeight.Medium,
+            color = Ink.Muted,
+            modifier = Modifier.padding(top = 10.dp),
+        )
+    }
+}
+
+/** Favorites or one playlist: a header with the collage and actions, then the tracks. */
 @Composable
 fun CollectionScreen(
     title: String,
     tracks: List<Track>,
     playingId: String?,
+    soundOn: Boolean,
     onBack: () -> Unit,
     onPlay: (Track, List<Track>) -> Unit,
     menu: @Composable ColumnScope.(Track, close: () -> Unit) -> Unit,
-    headerMenu: @Composable () -> Unit = {},
+    headerMenu: (@Composable ColumnScope.(close: () -> Unit) -> Unit)? = null,
+    emptyIcon: androidx.compose.ui.graphics.vector.ImageVector = AppIcons.Note,
+    bottomInset: Dp = 0.dp,
 ) {
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text("← Назад", color = Ink.Muted) }
-            Box(Modifier.weight(1f))
-            headerMenu()
-        }
-        Text(title, color = Ink.Text, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 8.dp))
-        Text(tracksLabel(tracks.size), color = Ink.Muted, modifier = Modifier.padding(start = 8.dp, bottom = 8.dp))
-        if (tracks.isEmpty()) {
-            Text("Пока пусто", color = Ink.Muted, modifier = Modifier.padding(8.dp))
-            return@Column
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PillButton("Слушать") { onPlay(tracks.first(), tracks) }
-            PillButton("Перемешать") {
-                val shuffled = tracks.shuffled()
-                onPlay(shuffled.first(), shuffled)
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = PagePadding - 8.dp, end = PagePadding - 8.dp, bottom = bottomInset + 32.dp),
+    ) {
+        item(key = "header") {
+            Column(Modifier.padding(horizontal = 8.dp).widthIn(max = PageMaxWidth)) {
+                IconAction(AppIcons.Back, "Назад", modifier = Modifier.padding(top = 20.dp), tint = Ink.Text, onClick = onBack)
+                Row(Modifier.padding(top = 16.dp, bottom = 28.dp), verticalAlignment = Alignment.Bottom) {
+                    Collage(tracks, 200.dp, 16.dp, emptyIcon)
+                    Spacer(Modifier.width(28.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(title, style = MaterialTheme.typography.displaySmall, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Spacer(Modifier.height(4.dp))
+                        Text(tracksLabel(tracks.size), style = MaterialTheme.typography.bodyMedium, color = Ink.Faint)
+                        Spacer(Modifier.height(20.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (tracks.isNotEmpty()) {
+                                CapsuleButton("Слушать", AppIcons.Play, primary = true) { onPlay(tracks.first(), tracks) }
+                                CapsuleButton("Перемешать", AppIcons.Shuffle) {
+                                    val shuffled = tracks.shuffled()
+                                    onPlay(shuffled.first(), shuffled)
+                                }
+                            }
+                            if (headerMenu != null) MoreMenu(content = headerMenu)
+                        }
+                    }
+                }
+                if (tracks.isEmpty()) {
+                    Text("Пока пусто", style = MaterialTheme.typography.bodyMedium, color = Ink.Faint)
+                }
             }
         }
-        LazyColumn(Modifier.fillMaxSize().padding(top = 8.dp)) {
-            items(tracks, key = { it.id }) { track ->
-                TrackRow(track, track.id == playingId, onClick = { onPlay(track, tracks) }) { close -> menu(track, close) }
+        items(tracks, key = { it.id }) { track ->
+            Box(Modifier.widthIn(max = PageMaxWidth + 16.dp).animateItem(fadeInSpec = null, placementSpec = Motion.smooth())) {
+                TrackRow(track, track.id == playingId, soundOn = soundOn, onClick = { onPlay(track, tracks) }) { close -> menu(track, close) }
             }
         }
     }
-}
-
-@Composable
-fun PillButton(text: String, onClick: () -> Unit) {
-    TextButton(
-        onClick = onClick,
-        modifier = Modifier.clip(RoundedCornerShape(50)),
-        colors = androidx.compose.material3.ButtonDefaults.textButtonColors(containerColor = Ink.Card),
-    ) { Text(text, color = Ink.Text) }
 }
