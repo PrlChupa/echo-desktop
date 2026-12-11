@@ -46,6 +46,7 @@ fun TrackRow(
     menu: @Composable ColumnScope.(close: () -> Unit) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
+    // A right click anywhere on the row opens the same menu as "⋯".
     Row(
         Modifier
             .fillMaxWidth()

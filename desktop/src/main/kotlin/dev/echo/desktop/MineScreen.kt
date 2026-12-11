@@ -12,9 +12,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -22,18 +27,51 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.echo.player.data.Playlist
 import dev.echo.player.data.Track
 
 /** The "Моё" tab: favorites and, below them, playlists. */
 @Composable
 fun MineScreen(
     favorites: List<Track>,
+    playlists: List<Playlist>,
     onOpenFavorites: () -> Unit,
-    extra: @Composable ColumnScope.() -> Unit = {},
+    onOpenPlaylist: (Playlist) -> Unit,
+    onNewPlaylist: () -> Unit,
+    playlistMenu: @Composable ColumnScope.(Playlist, close: () -> Unit) -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-        CollectionRow("Избранное", tracksLabel(favorites.size), favorites.firstOrNull()?.thumbnail, onOpenFavorites)
-        extra()
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        item {
+            CollectionRow("Избранное", tracksLabel(favorites.size), favorites.firstOrNull()?.thumbnail, onOpenFavorites)
+        }
+        item {
+            Text(
+                "Плейлисты",
+                color = Ink.Text,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(start = 8.dp, top = 16.dp, bottom = 4.dp),
+            )
+            TextButton(onClick = onNewPlaylist) { Text("+ Новый плейлист", color = Ink.Text) }
+        }
+        items(playlists, key = { it.id }) { playlist ->
+            CollectionRow(
+                playlist.name,
+                tracksLabel(playlist.tracks.size),
+                playlist.tracks.firstOrNull()?.thumbnail,
+                onClick = { onOpenPlaylist(playlist) },
+            ) { MoreMenu { close -> playlistMenu(playlist, close) } }
+        }
+    }
+}
+
+/** "⋯" button that opens a dropdown. */
+@Composable
+fun MoreMenu(content: @Composable ColumnScope.(close: () -> Unit) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        TextButton(onClick = { open = true }) { Text("⋯", color = Ink.Muted, fontSize = 18.sp) }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) { content { open = false } }
     }
 }
 

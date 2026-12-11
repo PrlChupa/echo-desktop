@@ -23,7 +23,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-fun PlayerBar(state: PlayerState, player: Player, isFavorite: Boolean, onToggleFavorite: () -> Unit) {
+fun PlayerBar(
+    state: PlayerState,
+    player: Player,
+    isFavorite: Boolean,
+    onToggleFavorite: () -> Unit,
+    onAddToPlaylist: () -> Unit,
+) {
     val track = state.current ?: return
     var dragging by remember { mutableStateOf<Float?>(null) }
     val length = state.lengthMs.coerceAtLeast(1)
@@ -50,6 +56,7 @@ fun PlayerBar(state: PlayerState, player: Player, isFavorite: Boolean, onToggleF
                     "${track.artist} · ${formatTime(state.positionMs / 1000)} / ${formatTime(state.lengthMs / 1000)}"
                 Text(sub, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color.Gray, fontSize = 13.sp)
             }
+            Control("+") { onAddToPlaylist() }
             Control(if (isFavorite) "♥" else "♡") { onToggleFavorite() }
             Control("⏮") { player.previous() }
             Control(if (state.playing) "⏸" else "▶") { player.toggle() }

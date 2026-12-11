@@ -2,9 +2,12 @@ package dev.echo.desktop
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runComposeUiTest
 import dev.echo.player.data.Library
 import dev.echo.player.data.Track
@@ -41,5 +44,50 @@ class AppTest {
         onNodeWithText("Убрать из избранного").performClick()
         onNodeWithText("Песня b").assertDoesNotExist()
         assertEquals(listOf("a"), library.favorites.value.map { it.id })
+    }
+
+    @Test
+    fun playlistLifecycle() = runComposeUiTest {
+        library.toggleFavorite(track("a"))
+        setContent { App(library, player) }
+
+        // Create an empty playlist.
+        onNodeWithText("Моё").performClick()
+        onNodeWithText("+ Новый плейлист").performClick()
+        onNode(hasSetTextAction()).performTextInput("Ночь")
+        onNodeWithText("Создать").performClick()
+        onNodeWithText("Ночь").assertIsDisplayed()
+
+        // Add a favorite to it through the track menu.
+        onNodeWithText("Избранное").performClick()
+        onNodeWithText("⋯").performClick()
+        onNodeWithText("В плейлист…").performClick()
+        onNodeWithText("Ночь · 0 треков").performClick()
+        onNodeWithText("Добавлено в «Ночь»").assertIsDisplayed()
+        assertEquals(listOf("a"), library.playlists.value.single().tracks.map { it.id })
+
+        // Open it, remove the track.
+        onNodeWithText("← Назад").performClick()
+        onNodeWithText("Ночь").performClick()
+        onNodeWithText("Песня a").assertIsDisplayed()
+        onAllNodesWithText("⋯")[1].performClick() // [0] is the playlist's own menu
+        onNodeWithText("Убрать из плейлиста").performClick()
+        onNodeWithText("Пока пусто").assertIsDisplayed()
+
+        // Rename.
+        onAllNodesWithText("⋯")[0].performClick()
+        onNodeWithText("Переименовать").performClick()
+        onNode(hasSetTextAction()).performTextClearance()
+        onNode(hasSetTextAction()).performTextInput("Город")
+        onNodeWithText("Сохранить").performClick()
+        onNodeWithText("Город").assertIsDisplayed()
+
+        // Delete: back to "Моё", and the playlist is gone.
+        onAllNodesWithText("⋯")[0].performClick()
+        onNodeWithText("Удалить плейлист").performClick()
+        onNodeWithText("Удалить").performClick()
+        onNodeWithText("+ Новый плейлист").assertIsDisplayed()
+        onNodeWithText("Город").assertDoesNotExist()
+        assertEquals(emptyList<Any>(), library.playlists.value)
     }
 }
