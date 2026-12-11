@@ -13,6 +13,8 @@ import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.UUID
 
 /** How a track has gone down with the listener. */
@@ -185,9 +187,11 @@ class Library(private val file: File) {
                 .put("skips", it.skips)
                 .put("lastPlayed", it.lastPlayed)
         }))
-        val tmp = File(file.parentFile, file.name + ".tmp")
+        file.absoluteFile.parentFile.mkdirs()
+        val tmp = File(file.absoluteFile.parentFile, file.name + ".tmp")
         tmp.writeText(root.toString())
-        tmp.renameTo(file)
+        // File.renameTo won't replace an existing file on Windows.
+        Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
     }
 
     private companion object {
