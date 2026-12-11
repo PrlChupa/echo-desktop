@@ -19,7 +19,7 @@ dependencies {
     api("com.github.teamnewpipe:NewPipeExtractor:v0.27.1")
     api("com.squareup.okhttp3:okhttp:5.5.1")
     api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0")
-    // Android ships org.json; the desktop app adds the real jar itself.
+    // The desktop app adds org.json itself.
     compileOnly("org.json:json:20260814")
 
     testImplementation("junit:junit:4.13.2")

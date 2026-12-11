@@ -15,7 +15,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Echo"
-include(":app")
+rootProject.name = "EchoDesktop"
 include(":shared")
 include(":desktop")
