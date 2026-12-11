@@ -68,6 +68,31 @@ class PlayerLiveTest {
         }
     }
 
+    @Test
+    fun playsThroughTheCache() {
+        YouTube.init(OkHttpDownloader(http), Locale.forLanguageTag("ru-RU"))
+        val cache = AudioCache(
+            dir = java.io.File.createTempFile("cache", "").apply { delete() },
+            http = http,
+            urlFor = YouTube::audioUrl,
+            invalidate = YouTube::invalidate,
+            userAgent = OkHttpDownloader.USER_AGENT,
+        )
+        val server = AudioServer(cache)
+        val player = Player.create(muted = true, resolve = server::url)!!
+        try {
+            val track = YouTube.search("Daft Punk Get Lucky").tracks.first()
+            player.play(track, listOf(track))
+            waitFor("играет через кэш") { player.state.value.positionMs >= 3_000 }
+            player.seek(60_000)
+            waitFor("перемотка") { player.state.value.positionMs >= 61_000 }
+            waitFor("трек сохранён") { cache.isCached(track.id) }
+        } finally {
+            player.release()
+            server.stop()
+        }
+    }
+
     private fun waitFor(what: String, condition: () -> Boolean) {
         val deadline = System.currentTimeMillis() + 30_000
         while (!condition()) {

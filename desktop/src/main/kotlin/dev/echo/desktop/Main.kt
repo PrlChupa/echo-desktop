@@ -33,13 +33,22 @@ fun main() {
     YouTube.init(OkHttpDownloader(http))
     val library = Library(File(dataDir(), "library.json"))
     val wave = Wave(library)
-    val player = Player.create()
+    val cache = AudioCache(
+        dir = File(dataDir(), "cache/audio"),
+        http = http,
+        urlFor = YouTube::audioUrl,
+        invalidate = YouTube::invalidate,
+        userAgent = OkHttpDownloader.USER_AGENT,
+    )
+    val server = AudioServer(cache)
+    val player = Player.create(resolve = server::url)
     application {
         Window(
             onCloseRequest = {
                 player?.reportCurrent()
                 library.flush()
                 player?.release()
+                server.stop()
                 exitApplication()
             },
             title = "Echo",

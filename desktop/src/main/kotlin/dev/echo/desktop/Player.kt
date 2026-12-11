@@ -41,8 +41,15 @@ enum class Repeat { Off, All, One }
 /** More tracks for an endless queue; an empty list means "nothing more right now". */
 typealias QueueSource = suspend () -> List<Track>
 
-/** Plays YouTube audio through libVLC. Needs VLC 3 (64-bit) installed. */
-class Player private constructor(private val factory: MediaPlayerFactory, private val muted: Boolean) {
+/**
+ * Plays YouTube audio through libVLC. Needs VLC 3 (64-bit) installed.
+ * [resolve] turns a track id into the URL VLC opens: the cache server's, or YouTube's own.
+ */
+class Player private constructor(
+    private val factory: MediaPlayerFactory,
+    private val muted: Boolean,
+    private val resolve: (String) -> String,
+) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val player: MediaPlayer = factory.mediaPlayers().newMediaPlayer()
@@ -239,7 +246,7 @@ class Player private constructor(private val factory: MediaPlayerFactory, privat
         }
         loadJob?.cancel()
         loadJob = scope.launch {
-            val url = runCatching { YouTube.audioUrl(track.id) }.getOrElse { e ->
+            val url = runCatching { resolve(track.id) }.getOrElse { e ->
                 _state.update { it.copy(loading = false, error = "Ошибка: ${e.message}") }
                 return@launch
             }
@@ -345,9 +352,9 @@ class Player private constructor(private val factory: MediaPlayerFactory, privat
         const val PREFETCH_AHEAD = 3
 
         /** Null when libVLC was not found on this computer. [muted] is for tests. */
-        fun create(muted: Boolean = false): Player? {
+        fun create(muted: Boolean = false, resolve: (String) -> String = YouTube::audioUrl): Player? {
             if (!NativeDiscovery().discover()) return null
-            return Player(MediaPlayerFactory("--quiet", "--no-video"), muted)
+            return Player(MediaPlayerFactory("--quiet", "--no-video"), muted, resolve)
         }
     }
 }
