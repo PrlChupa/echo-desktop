@@ -12,6 +12,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.Notification
 import androidx.compose.ui.window.Tray
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.window.rememberTrayState
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
@@ -180,8 +181,11 @@ private fun start() {
 
         LaunchedEffect(shows) { if (shows > 0) show() }
 
+        // The tray wants a plain glyph like its neighbours, not the app tile: white on the dark
+        // taskbar, black on the light one.
+        val trayIcon = remember { EchoMarkPainter(if (windowsTaskbarIsLight()) Color.Black else Color.White) }
         Tray(
-            icon = AppIcon,
+            icon = trayIcon,
             state = tray,
             tooltip = state?.value?.current?.let { "Echo · ${it.title}" } ?: "Echo",
             onAction = ::show,

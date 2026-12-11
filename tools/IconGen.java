@@ -29,8 +29,8 @@ public class IconGen {
         g.draw(new RoundRectangle2D.Double(inset + 0.5, inset + 0.5, box - 1, box - 1, box * 0.45, box * 0.45));
 
         // In the Android vector (108 units) the mark spans x 35..77.5 and y 25.5..82.5:
-        // centre it by those bounds and let it fill about half the box (more in the tray).
-        double s = box * (size <= 32 ? 0.74 : 0.56) / 57.0;
+        // centre it by those bounds and let it fill most of the box (more at small sizes).
+        double s = box * (size <= 32 ? 0.80 : 0.68) / 57.0;
         double cx = size / 2.0, cy = size / 2.0;
         double ox = cx - 56.25 * s, oy = cy - 54 * s;
         g.setColor(Color.WHITE);
