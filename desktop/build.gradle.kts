@@ -44,6 +44,8 @@ compose.desktop {
             // Check with `gradlew :desktop:suggestRuntimeModules` after adding a library.
             modules("java.instrument", "java.net.http", "jdk.dynalink", "jdk.unsupported", "java.naming")
             windows {
+                // The Echo mark, drawn by tools/IconGen.java (the same as the Android icon).
+                iconFile.set(project.file("icons/icon.ico"))
                 // Installs for the current user, no admin rights; Start menu and desktop shortcuts.
                 perUserInstall = true
                 menu = true

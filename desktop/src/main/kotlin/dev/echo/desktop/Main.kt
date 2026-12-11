@@ -10,6 +10,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.Notification
+import androidx.compose.ui.window.Tray
+import androidx.compose.ui.window.rememberTrayState
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
@@ -121,7 +132,17 @@ fun main() {
     }
 }
 
+/** The Echo mark, the same as the Android launcher icon: for the window, the taskbar and the tray. */
+private val AppIcon: Painter by lazy {
+    val bytes = Thread.currentThread().contextClassLoader.getResourceAsStream("icon.png")!!.use { it.readBytes() }
+    BitmapPainter(org.jetbrains.skia.Image.makeFromEncoded(bytes).toComposeImageBitmap())
+}
+
 private fun start() {
+    // Set by a second launch knocking; read by the window, which then comes forward.
+    val showRequests = kotlinx.coroutines.flow.MutableStateFlow(0)
+    if (!SingleInstance.claim(dataDir()) { showRequests.value++ }) return
+
     YouTube.init(OkHttpDownloader(http))
     val library = Library(File(dataDir(), "library.json"))
     val wave = Wave(library)
@@ -136,22 +157,74 @@ private fun start() {
     val player = Player.create(resolve = server::url)
     val shortcuts = Shortcuts()
     application {
+        /** The cross only hides the window: music keeps playing, Echo stays in the tray. */
+        var visible by remember { mutableStateOf(true) }
+        var toldAboutTray by remember { mutableStateOf(false) }
+        val tray = rememberTrayState()
+        val windowState = rememberWindowState(position = WindowPosition(Alignment.Center), size = startSize())
+        val state = player?.state?.collectAsState()
+        val shows by showRequests.collectAsState()
+
+        fun show() {
+            visible = true
+            windowState.isMinimized = false
+        }
+
+        fun quit() {
+            player?.reportCurrent()
+            library.flush()
+            player?.release()
+            server.stop()
+            exitApplication()
+        }
+
+        LaunchedEffect(shows) { if (shows > 0) show() }
+
+        Tray(
+            icon = AppIcon,
+            state = tray,
+            tooltip = state?.value?.current?.let { "Echo · ${it.title}" } ?: "Echo",
+            onAction = ::show,
+            menu = {
+                Item("Открыть Echo", onClick = ::show)
+                if (player != null && state?.value?.current != null) {
+                    Separator()
+                    Item(if (state.value.playing) "Пауза" else "Играть", onClick = player::toggle)
+                    Item("Следующий", onClick = player::next)
+                    Item("Предыдущий", onClick = player::previous)
+                }
+                Separator()
+                Item("Выйти", onClick = ::quit)
+            },
+        )
+
         Window(
+            visible = visible,
+            icon = AppIcon,
             onKeyEvent = { shortcuts.handle(it) },
             onCloseRequest = {
-                player?.reportCurrent()
-                library.flush()
-                player?.release()
-                server.stop()
-                exitApplication()
+                visible = false
+                if (!toldAboutTray) {
+                    toldAboutTray = true
+                    tray.sendNotification(
+                        Notification("Echo свёрнута в трей", "Музыка играет дальше. Открыть или выйти — через значок в трее"),
+                    )
+                }
             },
             title = "Echo",
-            state = rememberWindowState(position = WindowPosition(Alignment.Center), size = startSize()),
+            state = windowState,
         ) {
             LaunchedEffect(Unit) {
                 window.minimumSize = java.awt.Dimension(960, 640)
                 window.background = java.awt.Color.BLACK
                 darkTitleBar(window)
+            }
+            // Coming back from the tray (or from a second launch): in front, not behind other windows.
+            LaunchedEffect(visible, shows) {
+                if (visible) {
+                    window.toFront()
+                    window.requestFocus()
+                }
             }
             if (player == null) {
                 Box(Modifier.fillMaxSize().background(Ink.Background).padding(24.dp), Alignment.Center) {
