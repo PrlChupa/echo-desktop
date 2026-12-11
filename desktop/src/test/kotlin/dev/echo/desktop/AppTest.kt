@@ -124,4 +124,15 @@ class AppTest {
         onNodeWithText("Пока пусто").assertIsDisplayed()
         assertEquals(emptyList<Track>(), player.state.value.queue)
     }
+
+    @Test
+    fun waveTabShowsRecentAndArtists() = runComposeUiTest {
+        library.recordListen(track("a"), completed = true, skipped = false)
+        setContent { App(library, player, Wave(library)) }
+
+        onNodeWithText("Недавно").assertIsDisplayed()
+        onNodeWithText("Твои исполнители").assertIsDisplayed()
+        onNodeWithText("Песня a").performClick()
+        assertEquals("a", player.state.value.current?.id)
+    }
 }

@@ -58,6 +58,9 @@ fun App(library: Library, player: Player, wave: Wave, searchHistory: File? = nul
         val state by player.state.collectAsState()
         val favorites by library.favorites.collectAsState()
         val playlists by library.playlists.collectAsState()
+        val stats by library.stats.collectAsState()
+        val recent = remember(stats) { recentTracks(stats) }
+        val artists = remember(favorites, stats) { topArtists(favorites, stats) }
         val favoriteIds = remember(favorites) { favorites.map { it.id }.toHashSet() }
         val playingId = state.current?.id
         val waveActive by wave.active.collectAsState()
@@ -159,6 +162,9 @@ fun App(library: Library, player: Player, wave: Wave, searchHistory: File? = nul
                             message = waveMessage,
                             onStart = ::startWave,
                             onToggle = player::toggle,
+                            recent = recent,
+                            artists = artists,
+                            onPlayRecent = play,
                         )
                         Screen.Search -> SearchScreen(search, playingId, play, trackMenu(null))
                         Screen.Mine -> MineScreen(
