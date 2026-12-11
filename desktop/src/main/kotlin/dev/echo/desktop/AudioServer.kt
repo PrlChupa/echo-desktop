@@ -1,66 +1,120 @@
 package dev.echo.desktop
 
-import com.sun.net.httpserver.HttpExchange
-import com.sun.net.httpserver.HttpServer
+import java.io.BufferedOutputStream
 import java.io.IOException
+import java.io.InputStream
 import java.net.InetAddress
-import java.net.InetSocketAddress
-import java.util.concurrent.Executors
+import java.net.ServerSocket
+import java.net.Socket
+import java.net.URLDecoder
+import kotlin.concurrent.thread
 
 /**
  * Serves [cache] to VLC on 127.0.0.1: `/audio/<id>`, with Range requests so seeking works.
  * Only this computer can connect.
+ *
+ * Plain blocking sockets, one thread per request, on purpose: the JDK's own HTTP server needs a
+ * NIO selector, and on some Windows setups the selector's internal pipe can't be created, which
+ * killed the app at start.
  */
 class AudioServer(private val cache: AudioCache) {
 
-    private val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0).apply {
-        executor = Executors.newCachedThreadPool { r -> Thread(r, "audio-server").apply { isDaemon = true } }
-        createContext("/audio/") { exchange -> exchange.use(::serve) }
-        start()
+    private val socket = ServerSocket(0, 50, InetAddress.getLoopbackAddress())
+
+    init {
+        thread(name = "audio-server", isDaemon = true) {
+            while (!socket.isClosed) {
+                val client = try {
+                    socket.accept()
+                } catch (_: IOException) {
+                    break // stopped
+                }
+                thread(name = "audio-request", isDaemon = true) { client.use(::handle) }
+            }
+        }
     }
 
     /** Where VLC finds the audio of [id]. */
-    fun url(id: String) = "http://127.0.0.1:${server.address.port}/audio/$id"
+    fun url(id: String) = "http://127.0.0.1:${socket.localPort}/audio/$id"
 
-    fun stop() = server.stop(0)
+    fun stop() {
+        runCatching { socket.close() }
+    }
 
-    private fun serve(exchange: HttpExchange) {
-        val id = exchange.requestURI.path.removePrefix("/audio/")
+    private fun handle(client: Socket) {
+        try {
+            val input = client.getInputStream()
+            val requestLine = readLine(input) ?: return
+            val headers = HashMap<String, String>()
+            while (true) {
+                val line = readLine(input) ?: return
+                if (line.isEmpty()) break
+                val colon = line.indexOf(':')
+                if (colon > 0) headers[line.substring(0, colon).trim().lowercase()] = line.substring(colon + 1).trim()
+            }
+            val (method, path) = requestLine.split(' ').let { (it.getOrNull(0) ?: "") to (it.getOrNull(1) ?: "") }
+            serve(method, path, headers, BufferedOutputStream(client.getOutputStream(), 64 * 1024))
+        } catch (_: IOException) {
+            // VLC closed the connection (seek, next track) or the download failed: nothing to do.
+        }
+    }
+
+    private fun serve(method: String, path: String, headers: Map<String, String>, out: BufferedOutputStream) {
+        if (!path.startsWith("/audio/")) {
+            respond(out, "404 Not Found")
+            return
+        }
+        val id = URLDecoder.decode(path.removePrefix("/audio/"), Charsets.UTF_8)
         val audio = try {
             cache.open(id).also { it.length() } // waits for the first chunk; fails fast if YouTube does
         } catch (e: Exception) {
-            exchange.sendResponseHeaders(502, -1)
+            respond(out, "502 Bad Gateway")
             return
         }
         val length = audio.length()
         // VLC asks for "bytes=N-" when it starts or seeks.
-        val start = exchange.requestHeaders.getFirst("Range")
-            ?.let { Regex("bytes=(\\d+)-").find(it)?.groupValues?.get(1)?.toLongOrNull() }
+        val start = headers["range"]?.let { Regex("bytes=(\\d+)-").find(it)?.groupValues?.get(1)?.toLongOrNull() }
         val from = (start ?: 0).coerceIn(0, length)
 
-        exchange.responseHeaders.add("Accept-Ranges", "bytes")
-        exchange.responseHeaders.add("Content-Type", "application/octet-stream")
-        if (start != null) {
-            exchange.responseHeaders.add("Content-Range", "bytes $from-${length - 1}/$length")
-            exchange.sendResponseHeaders(206, length - from)
-        } else {
-            exchange.sendResponseHeaders(200, length)
+        val head = buildString {
+            append(if (start != null) "HTTP/1.1 206 Partial Content\r\n" else "HTTP/1.1 200 OK\r\n")
+            append("Accept-Ranges: bytes\r\n")
+            append("Content-Type: application/octet-stream\r\n")
+            append("Content-Length: ${length - from}\r\n")
+            if (start != null) append("Content-Range: bytes $from-${length - 1}/$length\r\n")
+            append("Connection: close\r\n\r\n")
         }
-        if (exchange.requestMethod == "HEAD") return
+        out.write(head.toByteArray(Charsets.US_ASCII))
+        if (method == "HEAD") {
+            out.flush()
+            return
+        }
 
         val buffer = ByteArray(64 * 1024)
         var position = from
-        try {
-            exchange.responseBody.use { out ->
-                while (position < length) {
-                    val n = audio.read(position, buffer)
-                    if (n < 0) break
-                    out.write(buffer, 0, n)
-                    position += n
-                }
-            }
-        } catch (_: IOException) {
-            // VLC closed the connection (seek, next track) or the download failed: nothing to do.
+        while (position < length) {
+            val n = audio.read(position, buffer)
+            if (n < 0) break
+            out.write(buffer, 0, n)
+            position += n
+        }
+        out.flush()
+    }
+
+    private fun respond(out: BufferedOutputStream, status: String) {
+        out.write("HTTP/1.1 $status\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray(Charsets.US_ASCII))
+        out.flush()
+    }
+
+    /** One header line, without the CRLF; null at the end of the stream. */
+    private fun readLine(input: InputStream): String? {
+        val line = StringBuilder()
+        while (true) {
+            val b = input.read()
+            if (b < 0) return if (line.isEmpty()) null else line.toString()
+            if (b == '\n'.code) return line.toString().trimEnd('\r')
+            line.append(b.toChar())
+            if (line.length > 8192) throw IOException("Header too long")
         }
     }
 }

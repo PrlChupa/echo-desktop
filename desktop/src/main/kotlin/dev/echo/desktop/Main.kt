@@ -87,7 +87,41 @@ private fun darkTitleBar(window: java.awt.Window) {
     }
 }
 
+/**
+ * A window app has no console, so a crash would just close it. Instead the reason goes to
+ * %APPDATA%\Echo\crash.log and a message box says where to find it.
+ */
+private fun reportCrash(e: Throwable) {
+    val log = File(dataDir(), "crash.log")
+    runCatching {
+        log.parentFile.mkdirs()
+        log.appendText("${java.time.LocalDateTime.now()}\n${e.stackTraceToString()}\n")
+    }
+    runCatching {
+        javax.swing.JOptionPane.showMessageDialog(
+            null,
+            "Echo закрылась из-за ошибки:\n${e}\n\nПодробности в $log",
+            "Echo",
+            javax.swing.JOptionPane.ERROR_MESSAGE,
+        )
+    }
+}
+
 fun main() {
+    // A failure on a background thread is only written down: the app keeps running, as before.
+    Thread.setDefaultUncaughtExceptionHandler { _, e ->
+        runCatching { File(dataDir(), "crash.log").appendText("${java.time.LocalDateTime.now()}\n${e.stackTraceToString()}\n") }
+        e.printStackTrace()
+    }
+    try {
+        start()
+    } catch (e: Throwable) {
+        reportCrash(e)
+        kotlin.system.exitProcess(1)
+    }
+}
+
+private fun start() {
     YouTube.init(OkHttpDownloader(http))
     val library = Library(File(dataDir(), "library.json"))
     val wave = Wave(library)

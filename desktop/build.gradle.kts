@@ -37,6 +37,22 @@ compose.desktop {
             targetFormats(TargetFormat.Msi, TargetFormat.Exe)
             packageName = "Echo"
             packageVersion = "1.0.0"
+            // Latin only: the installer (WiX) uses code page 1252 and fails on Cyrillic.
+            description = "Echo music player"
+            vendor = "Echo"
+            // The bundled Java has only the modules listed here; a missing one kills the app at start.
+            // Check with `gradlew :desktop:suggestRuntimeModules` after adding a library.
+            modules("java.instrument", "java.net.http", "jdk.dynalink", "jdk.unsupported", "java.naming")
+            windows {
+                // Installs for the current user, no admin rights; Start menu and desktop shortcuts.
+                perUserInstall = true
+                menu = true
+                menuGroup = "Echo"
+                shortcut = true
+                dirChooser = false
+                // Fixed, so a newer installer replaces the old version instead of adding a second one.
+                upgradeUuid = "5b0c8a3e-7f2d-4c61-9e8a-3d1f6b2a9c47"
+            }
         }
     }
 }
