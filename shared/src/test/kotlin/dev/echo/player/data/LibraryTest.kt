@@ -42,6 +42,13 @@ class LibraryTest {
     }
 
     @Test
+    fun flushSavesImmediately() {
+        val file = tempFile()
+        Library(file).apply { toggleFavorite(track("a")) }.flush()
+        assertEquals(listOf("a"), Library(file).favorites.value.map { it.id })
+    }
+
+    @Test
     fun deletingAndEmptyNames() {
         val library = Library(tempFile())
         val first = library.createPlaylist("   ")

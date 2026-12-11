@@ -170,6 +170,17 @@ class Library(private val file: File) {
         }
     }
 
+    /** Writes pending changes now, e.g. before the app quits. */
+    fun flush() {
+        synchronized(lock) {
+            val pending = pendingSave ?: return
+            pending.cancel()
+            pendingSave = null
+        }
+        write()
+    }
+
+    @Synchronized
     private fun write() {
         val root = JSONObject()
         root.put("favorites", JSONArray(_favorites.value.map { it.toJson() }))

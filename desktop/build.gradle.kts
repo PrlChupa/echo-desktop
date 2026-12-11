@@ -24,6 +24,7 @@ dependencies {
     implementation("uk.co.caprica:vlcj:4.12.1")
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.jetbrains.compose.ui:ui-test-junit4:$composeVersion")
 }
 
 compose.desktop {
