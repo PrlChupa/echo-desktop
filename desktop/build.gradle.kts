@@ -1,0 +1,35 @@
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+
+// Echo for Windows: Compose for Desktop on top of the shared data layer.
+plugins {
+    id("org.jetbrains.kotlin.jvm")
+    id("org.jetbrains.kotlin.plugin.compose")
+    id("org.jetbrains.compose")
+}
+
+kotlin {
+    jvmToolchain(21)
+}
+
+dependencies {
+    implementation(project(":shared"))
+    val composeVersion = "1.13.0"
+    implementation("org.jetbrains.compose.ui:ui:$composeVersion")
+    implementation("org.jetbrains.compose.foundation:foundation:$composeVersion")
+    implementation("org.jetbrains.compose.material3:material3:$composeVersion")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.11.0")
+    implementation("org.json:json:20260814")
+    implementation("io.coil-kt.coil3:coil-compose:3.7.0")
+    implementation("io.coil-kt.coil3:coil-network-okhttp:3.7.0")
+}
+
+compose.desktop {
+    application {
+        mainClass = "dev.echo.desktop.MainKt"
+        nativeDistributions {
+            targetFormats(TargetFormat.Msi, TargetFormat.Exe)
+            packageName = "Echo"
+            packageVersion = "1.0.0"
+        }
+    }
+}
