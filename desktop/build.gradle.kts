@@ -21,6 +21,9 @@ dependencies {
     implementation("org.json:json:20260814")
     implementation("io.coil-kt.coil3:coil-compose:3.7.0")
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.7.0")
+    implementation("uk.co.caprica:vlcj:4.12.1")
+
+    testImplementation("junit:junit:4.13.2")
 }
 
 compose.desktop {

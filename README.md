@@ -51,6 +51,19 @@ APK: `app/build/outputs/apk/release/app-release.apk`. Подписан отла�
 .\gradlew.bat :shared:test
 ```
 
+## Версия для ПК (прототип)
+
+Лежит в модуле `desktop/`: Compose for Desktop, поиск — общий модуль `shared`, звук — VLC через vlcj.
+Пока умеет искать и играть выдачу как очередь: пауза, следующий/предыдущий, перемотка.
+
+Нужен установленный VLC 3 (64-bit): `winget install VideoLAN.VLC`.
+
+```powershell
+.\gradlew.bat :desktop:run
+```
+
+Проверка воспроизведения на живом YouTube (звук выключен): `.\gradlew.bat :desktop:test`.
+
 ## Установка на телефон
 
 Перекинь APK на телефон и открой его: Android попросит разрешить установку из этого источника. Или через USB с включённой отладкой:
