@@ -33,6 +33,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 
 sealed interface Screen {
     data object Wave : Screen
@@ -45,10 +46,10 @@ sealed interface Screen {
 
 /** The whole window: tabs on top, the current screen, the player bar at the bottom. */
 @Composable
-fun App(library: Library, player: Player, wave: Wave) {
+fun App(library: Library, player: Player, wave: Wave, searchHistory: File? = null) {
     EchoTheme {
         val scope = rememberCoroutineScope()
-        val search = remember { SearchState(scope) }
+        val search = remember { SearchState(scope, searchHistory) }
         var screen by remember { mutableStateOf<Screen>(Screen.Wave) }
         /** Where "Назад" leads from the queue. */
         var previousScreen by remember { mutableStateOf<Screen>(Screen.Wave) }

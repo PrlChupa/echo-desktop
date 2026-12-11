@@ -50,7 +50,7 @@ fun main() {
                     Text("Для воспроизведения нужен VLC 3 (64-bit): videolan.org", color = Ink.Text)
                 }
             } else {
-                App(library, player, wave)
+                App(library, player, wave, File(dataDir(), "search-history.txt"))
             }
         }
     }
