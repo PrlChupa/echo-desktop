@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -27,9 +28,14 @@ import androidx.compose.ui.unit.dp
 import dev.echo.player.data.Library
 import dev.echo.player.data.Playlist
 import dev.echo.player.data.Track
+import dev.echo.player.data.Wave
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 sealed interface Screen {
+    data object Wave : Screen
     data object Search : Screen
     data object Mine : Screen
     data object Favorites : Screen
@@ -38,11 +44,11 @@ sealed interface Screen {
 
 /** The whole window: tabs on top, the current screen, the player bar at the bottom. */
 @Composable
-fun App(library: Library, player: Player) {
+fun App(library: Library, player: Player, wave: Wave) {
     EchoTheme {
         val scope = rememberCoroutineScope()
         val search = remember { SearchState(scope) }
-        var screen by remember { mutableStateOf<Screen>(Screen.Search) }
+        var screen by remember { mutableStateOf<Screen>(Screen.Wave) }
         var dialog by remember { mutableStateOf<Dialog?>(null) }
         var toast by remember { mutableStateOf<String?>(null) }
         val state by player.state.collectAsState()
@@ -50,6 +56,45 @@ fun App(library: Library, player: Player) {
         val playlists by library.playlists.collectAsState()
         val favoriteIds = remember(favorites) { favorites.map { it.id }.toHashSet() }
         val playingId = state.current?.id
+        val waveActive by wave.active.collectAsState()
+        var waveLoading by remember { mutableStateOf(false) }
+        var waveMessage by remember { mutableStateOf<String?>(null) }
+
+        // Every finished or skipped track teaches the library (and the wave, while it plays).
+        DisposableEffect(player) {
+            player.onLeave = { track, completed, skipped ->
+                library.recordListen(track, completed, skipped)
+                if (wave.active.value) wave.onListened(track, completed, skipped)
+            }
+            onDispose { player.onLeave = null }
+        }
+
+        /** Plays an ordinary list; that ends the wave. */
+        val play: (Track, List<Track>) -> Unit = { track, queue ->
+            wave.stop()
+            player.play(track, queue)
+        }
+
+        fun startWave() {
+            if (waveLoading) return
+            waveMessage = null
+            if (!wave.hasSeeds()) {
+                waveMessage = "Добавь пару треков в избранное или послушай что-нибудь — волна подстроится"
+                return
+            }
+            waveLoading = true
+            scope.launch {
+                wave.start()
+                val batch = runCatching { withContext(Dispatchers.IO) { wave.nextBatch() } }.getOrDefault(emptyList())
+                waveLoading = false
+                if (batch.isEmpty()) {
+                    wave.stop()
+                    waveMessage = "Не получилось собрать волну. Проверь интернет"
+                } else {
+                    player.play(batch.first(), batch, source = { wave.nextBatch() })
+                }
+            }
+        }
 
         fun addTo(playlist: Playlist, tracks: List<Track>) {
             val added = library.addToPlaylist(playlist.id, tracks)
@@ -82,12 +127,24 @@ fun App(library: Library, player: Player) {
         Box(Modifier.fillMaxSize().background(Ink.Background)) {
             Column(Modifier.fillMaxSize()) {
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Tab("Волна", screen == Screen.Wave) { screen = Screen.Wave }
                     Tab("Поиск", screen == Screen.Search) { screen = Screen.Search }
-                    Tab("Моё", screen != Screen.Search) { screen = Screen.Mine }
+                    Tab("Моё", screen != Screen.Wave && screen != Screen.Search) { screen = Screen.Mine }
                 }
                 Box(Modifier.weight(1f)) {
                     when (val s = screen) {
-                        Screen.Search -> SearchScreen(search, playingId, player::play, trackMenu(null))
+                        Screen.Wave -> WaveScreen(
+                            status = when {
+                                waveLoading -> WaveStatus.Loading
+                                !waveActive || !state.endless -> WaveStatus.Idle
+                                state.playing || state.loading -> WaveStatus.Playing
+                                else -> WaveStatus.Paused
+                            },
+                            message = waveMessage,
+                            onStart = ::startWave,
+                            onToggle = player::toggle,
+                        )
+                        Screen.Search -> SearchScreen(search, playingId, play, trackMenu(null))
                         Screen.Mine -> MineScreen(
                             favorites = favorites,
                             playlists = playlists,
@@ -101,7 +158,7 @@ fun App(library: Library, player: Player) {
                             tracks = favorites,
                             playingId = playingId,
                             onBack = { screen = Screen.Mine },
-                            onPlay = player::play,
+                            onPlay = play,
                             menu = trackMenu(null),
                         )
                         is Screen.PlaylistScreen -> {
@@ -115,7 +172,7 @@ fun App(library: Library, player: Player) {
                                     tracks = playlist.tracks,
                                     playingId = playingId,
                                     onBack = { screen = Screen.Mine },
-                                    onPlay = player::play,
+                                    onPlay = play,
                                     menu = trackMenu(playlist),
                                     headerMenu = { MoreMenu { close -> playlistMenu(playlist, close) } },
                                 )

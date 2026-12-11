@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runComposeUiTest
 import dev.echo.player.data.Library
 import dev.echo.player.data.Track
+import dev.echo.player.data.Wave
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -32,7 +33,7 @@ class AppTest {
     fun favoritesCanBeOpenedAndRemoved() = runComposeUiTest {
         library.toggleFavorite(track("a"))
         library.toggleFavorite(track("b"))
-        setContent { App(library, player) }
+        setContent { App(library, player, Wave(library)) }
 
         onNodeWithText("Моё").performClick()
         onNodeWithText("2 трека").assertIsDisplayed()
@@ -49,7 +50,7 @@ class AppTest {
     @Test
     fun playlistLifecycle() = runComposeUiTest {
         library.toggleFavorite(track("a"))
-        setContent { App(library, player) }
+        setContent { App(library, player, Wave(library)) }
 
         // Create an empty playlist.
         onNodeWithText("Моё").performClick()
@@ -89,5 +90,13 @@ class AppTest {
         onNodeWithText("+ Новый плейлист").assertIsDisplayed()
         onNodeWithText("Город").assertDoesNotExist()
         assertEquals(emptyList<Any>(), library.playlists.value)
+    }
+
+    @Test
+    fun waveExplainsWhatItNeeds() = runComposeUiTest {
+        setContent { App(library, player, Wave(library)) }
+
+        onNodeWithText("▶  Слушать").performClick()
+        onNodeWithText("Добавь пару треков в избранное или послушай что-нибудь — волна подстроится").assertIsDisplayed()
     }
 }

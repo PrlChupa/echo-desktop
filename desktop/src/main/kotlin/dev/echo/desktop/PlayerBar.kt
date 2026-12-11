@@ -52,8 +52,9 @@ fun PlayerBar(
             Cover(track.thumbnail, 44)
             Column(Modifier.weight(1f)) {
                 Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color.White)
-                val sub = state.error ?: if (state.loading) "Загрузка…" else
-                    "${track.artist} · ${formatTime(state.positionMs / 1000)} / ${formatTime(state.lengthMs / 1000)}"
+                val wave = if (state.endless) "Моя волна · " else ""
+                val sub = state.error ?: if (state.loading) "${wave}Загрузка…" else
+                    "$wave${track.artist} · ${formatTime(state.positionMs / 1000)} / ${formatTime(state.lengthMs / 1000)}"
                 Text(sub, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color.Gray, fontSize = 13.sp)
             }
             Control("+") { onAddToPlaylist() }

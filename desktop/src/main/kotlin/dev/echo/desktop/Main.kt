@@ -14,6 +14,7 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import dev.echo.player.data.Library
 import dev.echo.player.data.OkHttpDownloader
+import dev.echo.player.data.Wave
 import dev.echo.player.data.YouTube
 import okhttp3.OkHttpClient
 import java.io.File
@@ -31,10 +32,12 @@ fun dataDir(): File = System.getenv("APPDATA")?.let { File(it, "Echo") }
 fun main() {
     YouTube.init(OkHttpDownloader(http))
     val library = Library(File(dataDir(), "library.json"))
+    val wave = Wave(library)
     val player = Player.create()
     application {
         Window(
             onCloseRequest = {
+                player?.reportCurrent()
                 library.flush()
                 player?.release()
                 exitApplication()
@@ -47,7 +50,7 @@ fun main() {
                     Text("Для воспроизведения нужен VLC 3 (64-bit): videolan.org", color = Ink.Text)
                 }
             } else {
-                App(library, player)
+                App(library, player, wave)
             }
         }
     }

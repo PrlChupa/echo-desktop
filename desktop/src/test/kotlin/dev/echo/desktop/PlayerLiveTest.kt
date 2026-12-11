@@ -2,6 +2,7 @@ package dev.echo.desktop
 
 import dev.echo.player.data.OkHttpDownloader
 import dev.echo.player.data.YouTube
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -36,6 +37,42 @@ class PlayerLiveTest {
             assertTrue("перемотка: ${player.state.value.positionMs} мс", player.state.value.positionMs >= 60_000)
         } finally {
             player.release()
+        }
+    }
+
+    @Test
+    fun endlessQueueGrowsAndSkipsAreReported() {
+        YouTube.init(OkHttpDownloader(http), Locale.forLanguageTag("ru-RU"))
+        val player = Player.create(muted = true)!!
+        try {
+            val tracks = YouTube.search("Кино Группа крови").tracks
+            assertTrue(tracks.size >= 3)
+            val left = mutableListOf<Triple<String, Boolean, Boolean>>()
+            player.onLeave = { track, completed, skipped -> synchronized(left) { left += Triple(track.id, completed, skipped) } }
+
+            // One track and a source of two more: the queue is already low, so it grows at once.
+            player.play(tracks[0], listOf(tracks[0]), source = { listOf(tracks[1], tracks[2]) })
+            waitFor("очередь выросла") { player.state.value.queue.size == 3 }
+            assertTrue(player.state.value.endless)
+
+            waitFor("играет") { player.state.value.positionMs > 1_000 }
+            player.next() // after a second: a skip
+            assertEquals(tracks[1].id, player.state.value.current?.id)
+            assertEquals(listOf(Triple(tracks[0].id, false, true)), synchronized(left) { left.toList() })
+
+            // A track that never started doesn't count.
+            player.next()
+            assertEquals(1, synchronized(left) { left.size })
+        } finally {
+            player.release()
+        }
+    }
+
+    private fun waitFor(what: String, condition: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + 30_000
+        while (!condition()) {
+            assertTrue("не дождался: $what", System.currentTimeMillis() < deadline)
+            Thread.sleep(100)
         }
     }
 }
