@@ -37,11 +37,14 @@ class Player private constructor(private val factory: MediaPlayerFactory, privat
     private val _state = MutableStateFlow(PlayerState())
     val state: StateFlow<PlayerState> = _state.asStateFlow()
     private var loadJob: Job? = null
+    /** Track already retried after an error, so a broken one doesn't loop forever. */
+    @Volatile private var retriedId: String? = null
 
     init {
         player.events().addMediaPlayerEventListener(object : MediaPlayerEventAdapter() {
             override fun playing(mediaPlayer: MediaPlayer) {
                 if (muted) mediaPlayer.audio().setMute(true)
+                retriedId = null
                 _state.update { it.copy(playing = true, loading = false, error = null) }
             }
 
@@ -56,14 +59,20 @@ class Player private constructor(private val factory: MediaPlayerFactory, privat
             // libVLC forbids calling the player from its own callback thread, hence submit().
             override fun finished(mediaPlayer: MediaPlayer) = mediaPlayer.submit { next() }
 
+            // Now and then VLC can't open a stream URL; a fresh one usually works.
             override fun error(mediaPlayer: MediaPlayer) {
-                _state.current?.let { YouTube.invalidate(it.id) }
-                _state.update { it.copy(playing = false, loading = false, error = "Не удалось воспроизвести трек") }
+                val s = _state.value
+                val track = s.current ?: return
+                YouTube.invalidate(track.id)
+                if (retriedId != track.id) {
+                    retriedId = track.id
+                    playAt(s.queue, s.index)
+                } else {
+                    _state.update { it.copy(playing = false, loading = false, error = "Не удалось воспроизвести трек") }
+                }
             }
         })
     }
-
-    private val MutableStateFlow<PlayerState>.current get() = value.current
 
     fun play(track: Track, queue: List<Track>) {
         val list = queue.ifEmpty { listOf(track) }
