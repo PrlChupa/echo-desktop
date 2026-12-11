@@ -12,6 +12,11 @@ import androidx.compose.ui.test.runDesktopComposeUiTest
 import dev.echo.player.data.Library
 import dev.echo.player.data.Track
 import dev.echo.player.data.Wave
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import org.junit.After
 import org.junit.Test
 import java.io.File
@@ -73,5 +78,24 @@ class ScreenshotTest {
 
         onNodeWithContentDescription("Открыть плеер").performClick()
         shot("7-full-player")
+    }
+
+    @Test
+    fun trayMenu() = runDesktopComposeUiTest(300, 260) {
+        setContent {
+            EchoTheme {
+                androidx.compose.foundation.layout.Box(
+                    androidx.compose.ui.Modifier.background(androidx.compose.ui.graphics.Color(0xFF202020)).padding(20.dp),
+                ) {
+                    val state by player.state.collectAsState()
+                    TrayMenu(state, player, onOpen = {}, onQuit = {})
+                }
+            }
+        }
+        mainClock.advanceTimeBy(600)
+        shot("8-tray-menu-idle")
+        runOnIdle { player.play(tracks[1], tracks) }
+        mainClock.advanceTimeBy(600)
+        shot("9-tray-menu-playing")
     }
 }

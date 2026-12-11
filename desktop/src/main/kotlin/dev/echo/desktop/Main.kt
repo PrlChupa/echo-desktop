@@ -10,10 +10,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
-import androidx.compose.ui.window.Notification
-import androidx.compose.ui.window.Tray
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.window.rememberTrayState
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toComposeImageBitmap
@@ -161,7 +158,7 @@ private fun start() {
         /** The cross only hides the window: music keeps playing, Echo stays in the tray. */
         var visible by remember { mutableStateOf(true) }
         var toldAboutTray by remember { mutableStateOf(false) }
-        val tray = rememberTrayState()
+        val tray = remember { TrayHandle() }
         val windowState = rememberWindowState(position = WindowPosition(Alignment.Center), size = startSize())
         val state = player?.state?.collectAsState()
         val shows by showRequests.collectAsState()
@@ -184,22 +181,14 @@ private fun start() {
         // The tray wants a plain glyph like its neighbours, not the app tile: white on the dark
         // taskbar, black on the light one.
         val trayIcon = remember { EchoMarkPainter(if (windowsTaskbarIsLight()) Color.Black else Color.White) }
-        Tray(
+        EchoTray(
             icon = trayIcon,
-            state = tray,
             tooltip = state?.value?.current?.let { "Echo · ${it.title}" } ?: "Echo",
-            onAction = ::show,
-            menu = {
-                Item("Открыть Echo", onClick = ::show)
-                if (player != null && state?.value?.current != null) {
-                    Separator()
-                    Item(if (state.value.playing) "Пауза" else "Играть", onClick = player::toggle)
-                    Item("Следующий", onClick = player::next)
-                    Item("Предыдущий", onClick = player::previous)
-                }
-                Separator()
-                Item("Выйти", onClick = ::quit)
-            },
+            handle = tray,
+            state = state?.value,
+            player = player,
+            onOpen = ::show,
+            onQuit = ::quit,
         )
 
         Window(
@@ -210,9 +199,7 @@ private fun start() {
                 visible = false
                 if (!toldAboutTray) {
                     toldAboutTray = true
-                    tray.sendNotification(
-                        Notification("Echo свёрнута в трей", "Музыка играет дальше. Открыть или выйти — через значок в трее"),
-                    )
+                    tray.notify("Echo свёрнута в трей", "Музыка играет дальше. Открыть или выйти — через значок в трее")
                 }
             },
             title = "Echo",
