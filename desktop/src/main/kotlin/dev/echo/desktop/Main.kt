@@ -17,7 +17,13 @@ import dev.echo.player.data.OkHttpDownloader
 import dev.echo.player.data.Wave
 import dev.echo.player.data.YouTube
 import okhttp3.OkHttpClient
+import androidx.compose.runtime.LaunchedEffect
+import com.sun.jna.Native
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.concurrent.Executors
+import javax.swing.SwingUtilities
 import java.util.concurrent.TimeUnit
 
 val http: OkHttpClient = OkHttpClient.Builder()
@@ -28,6 +34,31 @@ val http: OkHttpClient = OkHttpClient.Builder()
 /** %APPDATA%\Echo on Windows, ~/.echo elsewhere. */
 fun dataDir(): File = System.getenv("APPDATA")?.let { File(it, "Echo") }
     ?: File(System.getProperty("user.home"), ".echo")
+
+/**
+ * Shows the playing track in Windows' media controls (volume flyout, lock screen) and lets
+ * media keys and headphone buttons drive [player]. COM runs on a thread of its own.
+ */
+private suspend fun systemMediaControls(window: java.awt.Window, player: Player) {
+    val com = Executors.newSingleThreadExecutor { r -> Thread(r, "media-controls").apply { isDaemon = true } }
+        .asCoroutineDispatcher()
+    com.use {
+        withContext(com) {
+            val controls = MediaControls.attach(Native.getComponentID(window)) { button ->
+                SwingUtilities.invokeLater {
+                    val playing = player.state.value.playing
+                    when (button) {
+                        MediaButton.Play -> if (!playing) player.toggle()
+                        MediaButton.Pause -> if (playing) player.toggle()
+                        MediaButton.Next -> player.next()
+                        MediaButton.Previous -> player.previous()
+                    }
+                }
+            } ?: return@withContext
+            player.state.collect { controls.update(it) }
+        }
+    }
+}
 
 fun main() {
     YouTube.init(OkHttpDownloader(http))
@@ -60,6 +91,7 @@ fun main() {
                 }
             } else {
                 App(library, player, wave, File(dataDir(), "search-history.txt"))
+                LaunchedEffect(Unit) { systemMediaControls(window, player) }
             }
         }
     }
