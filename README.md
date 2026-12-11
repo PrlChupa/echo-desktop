@@ -25,10 +25,10 @@
 - Аудио грузится кусками по 2 МБ: целиком googlevideo.com отдаёт файл медленнее, чем он играет.
 
 ```
-app/src/main/java/dev/echo/player/
-├── data/        YouTube.kt — поиск, подборки, ссылки на аудио; Library.kt — избранное и история;
-│                Wave.kt — «Моя волна»; OkHttpDownloader.kt
-│                (плейлисты тоже в Library.kt)
+shared/src/main/kotlin/dev/echo/player/data/   общий код для Android и ПК
+    YouTube.kt — поиск, подборки, ссылки на аудио; Library.kt — избранное, история, плейлисты;
+    Wave.kt — «Моя волна»; OkHttpDownloader.kt
+app/src/main/java/dev/echo/player/             Android
 ├── playback/    PlaybackService.kt — фоновый плеер; Downloads.kt — офлайн-загрузки;
 │                ChunkedDataSource.kt; Media.kt
 └── ui/          экраны, ViewModel-и; Theme.kt — палитра и пружины; Glass.kt — стекло
@@ -48,7 +48,7 @@ APK: `app/build/outputs/apk/release/app-release.apk`. Подписан отла�
 Проверка поиска и загрузки аудио на живом YouTube (без телефона):
 
 ```powershell
-.\gradlew.bat :app:testDebugUnitTest
+.\gradlew.bat :shared:test
 ```
 
 ## Установка на телефон

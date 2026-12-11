@@ -53,6 +53,8 @@ android {
 }
 
 dependencies {
+    implementation(project(":shared"))
+
     val composeBom = platform("androidx.compose:compose-bom:2026.12.00")
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")
@@ -74,10 +76,5 @@ dependencies {
     implementation("dev.chrisbanes.haze:haze:2.2.0")
     implementation("dev.chrisbanes.haze:haze-blur:2.2.0")
 
-    implementation("com.github.teamnewpipe:NewPipeExtractor:v0.27.1")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
-
-    testImplementation("junit:junit:4.13.2")
-    testImplementation("org.json:json:20260814") // real org.json instead of Android's stubs
-    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
 }

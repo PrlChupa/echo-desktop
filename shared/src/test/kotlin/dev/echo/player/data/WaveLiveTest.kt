@@ -11,7 +11,7 @@ import java.io.File
 import java.util.Locale
 import kotlin.random.Random
 
-/** Builds "My wave" from real YouTube mixes. Run with: gradlew :app:testDebugUnitTest */
+/** Builds "My wave" from real YouTube mixes. Run with: gradlew :shared:test */
 class WaveLiveTest {
 
     companion object {

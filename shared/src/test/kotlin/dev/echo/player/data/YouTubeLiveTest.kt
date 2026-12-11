@@ -8,7 +8,7 @@ import org.junit.BeforeClass
 import org.junit.Test
 import java.util.Locale
 
-/** Hits real YouTube Music. Run with: gradlew :app:testDebugUnitTest */
+/** Hits real YouTube Music. Run with: gradlew :shared:test */
 class YouTubeLiveTest {
 
     companion object {
