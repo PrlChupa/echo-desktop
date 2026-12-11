@@ -39,6 +39,7 @@ sealed interface Screen {
     data object Search : Screen
     data object Mine : Screen
     data object Favorites : Screen
+    data object Queue : Screen
     data class PlaylistScreen(val id: String) : Screen
 }
 
@@ -49,6 +50,8 @@ fun App(library: Library, player: Player, wave: Wave) {
         val scope = rememberCoroutineScope()
         val search = remember { SearchState(scope) }
         var screen by remember { mutableStateOf<Screen>(Screen.Wave) }
+        /** Where "Назад" leads from the queue. */
+        var previousScreen by remember { mutableStateOf<Screen>(Screen.Wave) }
         var dialog by remember { mutableStateOf<Dialog?>(null) }
         var toast by remember { mutableStateOf<String?>(null) }
         val state by player.state.collectAsState()
@@ -103,6 +106,16 @@ fun App(library: Library, player: Player, wave: Wave) {
 
         /** Menu of a track row; [playlist] adds "Убрать из плейлиста" when the row is inside one. */
         fun trackMenu(playlist: Playlist?): @Composable ColumnScope.(Track, () -> Unit) -> Unit = { track, close ->
+            MenuItem("Играть следующим") {
+                close()
+                player.playNext(track)
+                toast = "Будет следующим"
+            }
+            MenuItem("В очередь") {
+                close()
+                player.addToQueue(track)
+                toast = "Добавлено в очередь"
+            }
             MenuItem(if (track.id in favoriteIds) "Убрать из избранного" else "В избранное") {
                 close()
                 library.toggleFavorite(track)
@@ -129,7 +142,9 @@ fun App(library: Library, player: Player, wave: Wave) {
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Tab("Волна", screen == Screen.Wave) { screen = Screen.Wave }
                     Tab("Поиск", screen == Screen.Search) { screen = Screen.Search }
-                    Tab("Моё", screen != Screen.Wave && screen != Screen.Search) { screen = Screen.Mine }
+                    Tab("Моё", screen == Screen.Mine || screen == Screen.Favorites || screen is Screen.PlaylistScreen) {
+                        screen = Screen.Mine
+                    }
                 }
                 Box(Modifier.weight(1f)) {
                     when (val s = screen) {
@@ -161,6 +176,15 @@ fun App(library: Library, player: Player, wave: Wave) {
                             onPlay = play,
                             menu = trackMenu(null),
                         )
+                        Screen.Queue -> QueueScreen(
+                            state = state,
+                            player = player,
+                            onBack = { screen = previousScreen },
+                            onClear = {
+                                wave.stop()
+                                player.clear()
+                            },
+                        )
                         is Screen.PlaylistScreen -> {
                             val playlist = playlists.find { it.id == s.id }
                             if (playlist == null) {
@@ -187,6 +211,12 @@ fun App(library: Library, player: Player, wave: Wave) {
                         isFavorite = current.id in favoriteIds,
                         onToggleFavorite = { library.toggleFavorite(current) },
                         onAddToPlaylist = { dialog = Dialog.AddTo(listOf(current)) },
+                        onOpenQueue = {
+                            if (screen != Screen.Queue) {
+                                previousScreen = screen
+                                screen = Screen.Queue
+                            }
+                        },
                     )
                 }
             }

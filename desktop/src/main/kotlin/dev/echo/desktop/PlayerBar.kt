@@ -29,6 +29,7 @@ fun PlayerBar(
     isFavorite: Boolean,
     onToggleFavorite: () -> Unit,
     onAddToPlaylist: () -> Unit,
+    onOpenQueue: () -> Unit,
 ) {
     val track = state.current ?: return
     var dragging by remember { mutableStateOf<Float?>(null) }
@@ -57,16 +58,24 @@ fun PlayerBar(
                     "$wave${track.artist} · ${formatTime(state.positionMs / 1000)} / ${formatTime(state.lengthMs / 1000)}"
                 Text(sub, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color.Gray, fontSize = 13.sp)
             }
+            Control("♥", active = isFavorite) { onToggleFavorite() }
             Control("+") { onAddToPlaylist() }
-            Control(if (isFavorite) "♥" else "♡") { onToggleFavorite() }
+            Control("☰") { onOpenQueue() }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+            // An endless queue has no order to shuffle and no end to repeat from.
+            if (!state.endless) Control("⇄", active = state.shuffle) { player.toggleShuffle() }
             Control("⏮") { player.previous() }
-            Control(if (state.playing) "⏸" else "▶") { player.toggle() }
+            Control(if (state.playing) "⏸" else "▶", size = 26) { player.toggle() }
             Control("⏭") { player.next() }
+            if (!state.endless) {
+                Control(if (state.repeat == Repeat.One) "↻1" else "↻", active = state.repeat != Repeat.Off) { player.cycleRepeat() }
+            }
         }
     }
 }
 
 @Composable
-private fun Control(symbol: String, onClick: () -> Unit) {
-    TextButton(onClick = onClick) { Text(symbol, color = Color.White, fontSize = 20.sp) }
+private fun Control(symbol: String, active: Boolean = true, size: Int = 20, onClick: () -> Unit) {
+    TextButton(onClick = onClick) { Text(symbol, color = if (active) Ink.Text else Ink.Muted, fontSize = size.sp) }
 }

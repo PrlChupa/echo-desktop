@@ -99,4 +99,29 @@ class AppTest {
         onNodeWithText("▶  Слушать").performClick()
         onNodeWithText("Добавь пару треков в избранное или послушай что-нибудь — волна подстроится").assertIsDisplayed()
     }
+
+    @Test
+    fun queueFromTheTrackMenu() = runComposeUiTest {
+        library.toggleFavorite(track("a"))
+        library.toggleFavorite(track("b")) // favorites: b, a
+        setContent { App(library, player, Wave(library)) }
+
+        onNodeWithText("Моё").performClick()
+        onNodeWithText("Избранное").performClick()
+        onAllNodesWithText("⋯")[1].performClick()
+        onNodeWithText("В очередь").performClick() // empty queue: "a" starts
+        onAllNodesWithText("⋯")[0].performClick()
+        onNodeWithText("Играть следующим").performClick()
+        assertEquals(listOf("a", "b"), player.state.value.queue.map { it.id })
+
+        onNodeWithText("☰").performClick()
+        onNodeWithText("Очередь").assertIsDisplayed()
+        onNodeWithText("2 трека").assertIsDisplayed()
+        onAllNodesWithText("⋯")[1].performClick()
+        onNodeWithText("Убрать из очереди").performClick()
+        onNodeWithText("1 трек").assertIsDisplayed()
+        onNodeWithText("Очистить").performClick()
+        onNodeWithText("Пока пусто").assertIsDisplayed()
+        assertEquals(emptyList<Track>(), player.state.value.queue)
+    }
 }

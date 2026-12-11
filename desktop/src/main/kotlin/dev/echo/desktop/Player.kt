@@ -29,9 +29,14 @@ data class PlayerState(
     val error: String? = null,
     /** The queue tops itself up as it runs low ("My wave"). */
     val endless: Boolean = false,
+    /** Upcoming tracks are in random order; turning it off restores the original order. */
+    val shuffle: Boolean = false,
+    val repeat: Repeat = Repeat.Off,
 ) {
     val current: Track? get() = queue.getOrNull(index)
 }
+
+enum class Repeat { Off, All, One }
 
 /** More tracks for an endless queue; an empty list means "nothing more right now". */
 typealias QueueSource = suspend () -> List<Track>
@@ -58,6 +63,8 @@ class Player private constructor(private val factory: MediaPlayerFactory, privat
     private var extendJob: Job? = null
     /** The queue ran out while more tracks were on their way: play them as soon as they arrive. */
     @Volatile private var waitingForMore = false
+    /** The queue as it was before shuffling, to put it back in order. */
+    private var unshuffled: List<Track>? = null
 
     /**
      * Called when playback leaves a track that was playing. [completed]: it played to the end
@@ -102,12 +109,103 @@ class Player private constructor(private val factory: MediaPlayerFactory, privat
 
     /** Plays [track] with [queue] around it. With a [source] the queue never ends: it asks for more as it runs low. */
     fun play(track: Track, queue: List<Track>, source: QueueSource? = null) {
-        val list = queue.ifEmpty { listOf(track) }
+        val list = queue.ifEmpty { listOf(track) }.distinctBy { it.id }
         this.source = source
         extendJob?.cancel()
         waitingForMore = false
-        jump(list, list.indexOfFirst { it.id == track.id }.coerceAtLeast(0), auto = false)
+        val index = list.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
+        if (_state.value.shuffle) {
+            unshuffled = list
+            jump(shuffleAfter(list, index), index, auto = false)
+        } else {
+            unshuffled = null
+            jump(list, index, auto = false)
+        }
     }
+
+    /** Puts [track] right after the current one; starts playing it if nothing plays. */
+    fun playNext(track: Track) = insert(track) { queue, index -> index + 1 }
+
+    /** Puts [track] at the end of the queue; starts playing it if nothing plays. */
+    fun addToQueue(track: Track) = insert(track) { queue, _ -> queue.size }
+
+    private fun insert(track: Track, position: (List<Track>, Int) -> Int) {
+        if (_state.value.current == null) return play(track, listOf(track))
+        _state.update { st ->
+            val queue = st.queue.toMutableList()
+            var index = st.index
+            val existing = queue.indexOfFirst { it.id == track.id }
+            if (existing == index) return@update st // it's playing already
+            if (existing >= 0) {
+                queue.removeAt(existing)
+                if (existing < index) index--
+            }
+            queue.add(position(queue, index).coerceIn(index + 1, queue.size), track)
+            st.copy(queue = queue, index = index)
+        }
+        unshuffled = unshuffled?.let { list -> list.filterNot { it.id == track.id } + track }
+    }
+
+    /** Jumps to the track at [index] of the queue. */
+    fun skipTo(index: Int) {
+        val s = _state.value
+        if (index in s.queue.indices && index != s.index) jump(s.queue, index, auto = false)
+    }
+
+    /** Removes the track at [index]; removing the playing one moves on to the next. */
+    fun remove(index: Int) {
+        val s = _state.value
+        if (index !in s.queue.indices) return
+        val removed = s.queue[index]
+        unshuffled = unshuffled?.filterNot { it.id == removed.id }
+        val queue = s.queue.filterIndexed { i, _ -> i != index }
+        when {
+            index < s.index -> _state.update { it.copy(queue = queue, index = it.index - 1) }
+            index > s.index -> _state.update { it.copy(queue = queue) }
+            queue.isEmpty() -> clear()
+            else -> jump(queue, index.coerceAtMost(queue.lastIndex), auto = false)
+        }
+    }
+
+    /** Stops and empties the queue. Shuffle and repeat stay as they are. */
+    fun clear() {
+        reportLeave(auto = false)
+        source = null
+        unshuffled = null
+        extendJob?.cancel()
+        loadJob?.cancel()
+        waitingForMore = false
+        native { player.controls().stop() }
+        _state.update { PlayerState(shuffle = it.shuffle, repeat = it.repeat) }
+    }
+
+    fun toggleShuffle() {
+        val s = _state.value
+        if (!s.shuffle) {
+            unshuffled = s.queue
+            _state.update { it.copy(queue = shuffleAfter(it.queue, it.index), shuffle = true) }
+        } else {
+            val order = unshuffled.orEmpty().withIndex().associate { (i, t) -> t.id to i }
+            unshuffled = null
+            _state.update { st ->
+                // Tracks added while shuffled keep their place relative to each other, at the end.
+                val queue = st.queue.sortedBy { order[it.id] ?: Int.MAX_VALUE }
+                st.copy(queue = queue, index = queue.indexOfFirst { it.id == st.current?.id }, shuffle = false)
+            }
+        }
+    }
+
+    fun cycleRepeat() = _state.update {
+        it.copy(repeat = when (it.repeat) {
+            Repeat.Off -> Repeat.All
+            Repeat.All -> Repeat.One
+            Repeat.One -> Repeat.Off
+        })
+    }
+
+    /** Keeps everything up to [index] and shuffles the rest. */
+    private fun shuffleAfter(queue: List<Track>, index: Int): List<Track> =
+        queue.take(index + 1) + queue.drop(index + 1).shuffled()
 
     /** Leaves the current track (reporting how it went) and starts the one at [index]. */
     private fun jump(queue: List<Track>, index: Int, auto: Boolean) {
@@ -128,13 +226,17 @@ class Player private constructor(private val factory: MediaPlayerFactory, privat
 
     private fun load(queue: List<Track>, index: Int) {
         val track = queue.getOrNull(index) ?: return
-        _state.value = PlayerState(
-            queue = queue,
-            index = index,
-            loading = true,
-            lengthMs = track.durationSec * 1000,
-            endless = source != null,
-        )
+        _state.update {
+            PlayerState(
+                queue = queue,
+                index = index,
+                loading = true,
+                lengthMs = track.durationSec * 1000,
+                endless = source != null,
+                shuffle = it.shuffle,
+                repeat = it.repeat,
+            )
+        }
         loadJob?.cancel()
         loadJob = scope.launch {
             val url = runCatching { YouTube.audioUrl(track.id) }.getOrElse { e ->
@@ -189,8 +291,11 @@ class Player private constructor(private val factory: MediaPlayerFactory, privat
 
     private fun advance(auto: Boolean) {
         val s = _state.value
+        val repeat = if (source != null) Repeat.Off else s.repeat // an endless queue never repeats
         when {
+            auto && repeat == Repeat.One -> jump(s.queue, s.index, auto)
             s.index + 1 < s.queue.size -> jump(s.queue, s.index + 1, auto)
+            repeat == Repeat.All && s.queue.isNotEmpty() -> jump(s.queue, 0, auto)
             source != null -> {
                 // The end of an endless queue: wait for the next batch.
                 reportLeave(auto)
