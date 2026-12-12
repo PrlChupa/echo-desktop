@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
@@ -33,6 +34,7 @@ private val Rim = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.16f),
 /**
  * Frosted glass over whatever scrolls underneath. Without a haze source (tests, previews)
  * it falls back to a dense tint. [rim] draws the bright edge; bars that touch the window edge skip it.
+ * The mouse never passes through it to what lies underneath.
  */
 @Composable
 fun Modifier.glass(shape: Shape = RectangleShape, rim: Boolean = true): Modifier {
@@ -43,5 +45,15 @@ fun Modifier.glass(shape: Shape = RectangleShape, rim: Boolean = true): Modifier
     } else {
         clipped.background(Color(0xEB121214))
     }
-    return if (rim) material.border(0.75.dp, Rim, shape) else material
+    val edged = if (rim) material.border(0.75.dp, Rim, shape) else material
+    return edged.solidToPointer()
+}
+
+/**
+ * The glass looks see-through but must not be to the mouse: without this, a click or hover on
+ * an empty spot of the player bar reached the cover under it and started that track.
+ * Taking the pointer here stops it at this layer; the buttons inside still get it first.
+ */
+fun Modifier.solidToPointer(): Modifier = pointerInput(Unit) {
+    awaitPointerEventScope { while (true) awaitPointerEvent() }
 }
