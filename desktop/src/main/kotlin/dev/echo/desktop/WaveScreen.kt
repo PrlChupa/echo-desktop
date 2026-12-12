@@ -46,103 +46,83 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.echo.player.data.Track
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import kotlin.math.asin
+import kotlinx.coroutines.delay
 
 /** What the "My wave" card shows. */
 enum class WaveStatus { Idle, Loading, Playing, Paused }
 
-/** Strands of light turning like a whisk: slowly at rest, faster and wider while the wave plays. */
+/**
+ * Echo's own mark set going: a dot in the middle sending arcs of sound out to both sides. Each
+ * arc grows, flattens as it travels and fades at the edge while the next one leaves the dot, so
+ * the picture loops without a seam. Slow at rest, quicker and brighter while the wave plays.
+ */
 @Composable
 private fun WaveLines(playing: Boolean, modifier: Modifier = Modifier) {
-    var phase by remember { mutableFloatStateOf(0f) }
-    // Always alive, like a looping picture: a slow turn at rest, livelier and taller while
-    // music plays. Speed eases between the two instead of jumping.
-    val amplitude by animateFloatAsState(if (playing) 1f else 0.85f, Motion.smooth(), label = "amp")
-    val speed by animateFloatAsState(if (playing) 1.8f else 0.8f, Motion.smooth(), label = "speed")
-    val currentSpeed by rememberUpdatedState(speed)
+    // Position in the loop, 0 until 1; one arc leaves the dot every 1/ARCS of it.
+    var cycle by remember { mutableFloatStateOf(0f) }
+    val energy by animateFloatAsState(if (playing) 1f else 0f, Motion.smooth(), label = "energy")
+    val currentEnergy by rememberUpdatedState(energy)
     LaunchedEffect(Unit) {
         var last = 0L
         while (true) {
             // Paused under test, like every endless animation.
             withInfiniteAnimationFrameNanos { now ->
-                // At most 60 frames a second: a slow turn looks the same at 144, for less than half
-                // the work. Frames in between change nothing, so nothing is redrawn.
-                if (last == 0L) {
-                    last = now
-                } else if (now - last >= FRAME_NANOS) {
-                    // Everything drawn depends on the phase only through whole turns, so wrapping
-                    // it keeps the loop seamless and the floats precise however long Echo runs.
-                    phase = (phase + (now - last) / 1_000_000_000f * currentSpeed) % TURN
-                    last = now
+                if (last != 0L) {
+                    val perSecond = IDLE_LOOPS + (PLAYING_LOOPS - IDLE_LOOPS) * currentEnergy
+                    cycle = (cycle + (now - last) / 1_000_000_000f * perSecond) % 1f
                 }
+                last = now
             }
+            // About 30 frames a second: arcs this slow look the same at 60 or 144, and between
+            // frames the window is not even asked to wake up.
+            delay(FRAME_GAP_MS)
         }
     }
-    // One path per shade instead of a call per segment: a strand's segments are sorted by how
-    // much they face you, and each shade is stroked once.
-    val paths = remember { Array(SHADES) { Path() } }
     Canvas(modifier) {
-        // A whisk seen from the side: strands wound around the horizontal axis, pinched at
-        // both ends, the whole thing turning. Each strand is a 3D helix projected flat; the
-        // part facing you is bright and thick, the part turned away fades and thins, so the
-        // turning reads as depth rather than as lines sliding sideways.
-        paths.forEach { it.reset() }
-        val mid = size.height / 2
-        val radius = size.height * 0.36f * amplitude
-        for (i in 0 until STRANDS) {
-            val offset = i * TURN / STRANDS
-            var shade = -1
-            var px = 0f
-            var py = mid
-            for (step in 1..STEPS) {
-                val t = step / STEPS.toFloat()
-                // Pinched at the ends, full in the middle; breathes a little as it turns.
-                val envelope = sin(PI.toFloat() * t)
-                val r = radius * envelope * (1f + 0.12f * sin(t * 6f + phase + i))
-                val angle = TWIST * (t - 0.5f) + phase + offset
-                val x = t * size.width
-                val y = mid + r * cos(angle)
-                val depth = (sin(angle) + 1f) / 2f // 0 = far side, 1 = facing you
-                val s = (depth * SHADES).toInt().coerceAtMost(SHADES - 1)
-                if (s != shade) {
-                    paths[s].moveTo(px, py)
-                    shade = s
-                }
-                paths[s].lineTo(x, y)
-                px = x
-                py = y
-            }
+        val center = Offset(size.width / 2, size.height / 2)
+        val reach = size.width / 2
+        // Arcs never grow taller than this, so far out they flatten into gentle curves.
+        val maxHalfHeight = size.height * 0.42f
+        val dot = 7.dp.toPx()
+        val thick = 3.dp.toPx()
+        val thin = 1.dp.toPx()
+        val brightness = 0.75f + 0.25f * energy
+        for (k in 0 until ARCS) {
+            val p = (cycle + k / ARCS.toFloat()) % 1f // 0 at the dot, 1 at the edge
+            val r = dot * 2.2f + (reach - dot * 2.2f) * p
+            // Eases in as it leaves the dot, fades out towards the edge.
+            val alpha = brightness * (p / 0.08f).coerceAtMost(1f) * (1f - p) * (1f - p)
+            if (alpha <= 0.01f) continue
+            val half = Math.toDegrees(asin((maxHalfHeight / r).coerceAtMost(1f)).toDouble()).toFloat().coerceAtMost(MAX_HALF_SWEEP)
+            val stroke = Stroke(width = thick + (thin - thick) * p, cap = StrokeCap.Round)
+            val topLeft = Offset(center.x - r, center.y - r)
+            val arcSize = Size(r * 2, r * 2)
+            val color = Color.White.copy(alpha = alpha)
+            drawArc(color, -half, half * 2, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
+            drawArc(color, 180f - half, half * 2, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
         }
-        val thick = 2.6f.dp.toPx()
-        val thin = 0.8f.dp.toPx()
-        for (s in 0 until SHADES) {
-            val depth = (s + 0.5f) / SHADES
-            drawPath(
-                paths[s],
-                Color.White.copy(alpha = 0.08f + 0.92f * depth * depth),
-                style = Stroke(width = thin + (thick - thin) * depth, cap = StrokeCap.Round, join = StrokeJoin.Round),
-            )
-        }
+        // The dot swells a little each time an arc leaves it.
+        val sinceEmit = (cycle * ARCS) % 1f
+        val pulse = 1f + (0.12f + 0.12f * energy) * (1f - sinceEmit).let { it * it * it }
+        drawCircle(Color.White, radius = dot * pulse, center = center)
     }
 }
 
-private const val TURN = 2 * PI.toFloat()
-private const val TWIST = 1.7f * PI.toFloat() // how far a strand winds from one end to the other
-private const val STRANDS = 6
-private const val STEPS = 72
-private const val SHADES = 8
-private const val FRAME_NANOS = 16_000_000L
+private const val ARCS = 7
+private const val MAX_HALF_SWEEP = 52f
+private const val IDLE_LOOPS = 0.07f // a full loop in ~14 s at rest
+private const val PLAYING_LOOPS = 0.14f
+private const val FRAME_GAP_MS = 25L // plus the wait for the next screen refresh, ~1/30 s
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

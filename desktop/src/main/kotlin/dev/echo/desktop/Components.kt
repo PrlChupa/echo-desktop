@@ -73,6 +73,17 @@ private val Resting = listOf(0.45f, 1f, 0.7f)
 /** The signature: three bars that move only while sound is actually playing. */
 @Composable
 fun LevelMeter(playing: Boolean, modifier: Modifier = Modifier, color: Color = Ink.Text) {
+    // The endless animation exists only while playing. Left running at rest it would redraw the
+    // whole window on every screen refresh to draw bars that do not move.
+    if (playing) {
+        MovingBars(color, modifier)
+    } else {
+        Bars(color, modifier) { Resting[it] }
+    }
+}
+
+@Composable
+private fun MovingBars(color: Color, modifier: Modifier) {
     val transition = rememberInfiniteTransition(label = "meter")
     val phases = listOf(520, 380, 450).mapIndexed { i, period ->
         transition.animateFloat(
@@ -82,12 +93,16 @@ fun LevelMeter(playing: Boolean, modifier: Modifier = Modifier, color: Color = I
             label = "bar$i",
         )
     }
+    Bars(color, modifier) { phases[it].value }
+}
+
+@Composable
+private fun Bars(color: Color, modifier: Modifier, level: (Int) -> Float) {
     Canvas(modifier.size(14.dp, 12.dp)) {
         val barWidth = size.width / 5
-        phases.forEachIndexed { i, phase ->
+        for (i in 0 until 3) {
             // At rest the bars keep a shape of their own, so they never read as "⋯".
-            val level = if (playing) phase.value else Resting[i]
-            val h = size.height * level
+            val h = size.height * level(i)
             drawRoundRect(
                 color = color,
                 topLeft = Offset(i * barWidth * 2, size.height - h),
