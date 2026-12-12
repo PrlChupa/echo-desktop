@@ -142,7 +142,9 @@ private val AppIcon: Painter by lazy {
 private fun start() {
     // Set by a second launch knocking; read by the window, which then comes forward.
     val showRequests = kotlinx.coroutines.flow.MutableStateFlow(0)
-    if (!SingleInstance.claim(dataDir()) { showRequests.value++ }) return
+    // Set by the installer before an update; the app then saves and exits.
+    val quitRequests = kotlinx.coroutines.flow.MutableStateFlow(0)
+    if (!SingleInstance.claim(dataDir(), onQuit = { quitRequests.value++ }) { showRequests.value++ }) return
 
     YouTube.init(OkHttpDownloader(http))
     val library = Library(File(dataDir(), "library.json"))
@@ -167,6 +169,7 @@ private fun start() {
         val windowState = rememberWindowState(position = WindowPosition(Alignment.Center), size = startSize())
         val state = player?.state?.collectAsState()
         val shows by showRequests.collectAsState()
+        val quits by quitRequests.collectAsState()
 
         fun show() {
             visible = true
@@ -174,6 +177,7 @@ private fun start() {
         }
 
         fun quit() {
+            player?.let { settings.volume = it.state.value.volume }
             player?.reportCurrent()
             library.flush()
             player?.release()
@@ -182,6 +186,7 @@ private fun start() {
         }
 
         LaunchedEffect(shows) { if (shows > 0) show() }
+        LaunchedEffect(quits) { if (quits > 0) quit() }
         // The volume survives a restart; written once it stops changing.
         LaunchedEffect(player) {
             player?.state?.map { it.volume }?.distinctUntilChanged()?.debounce(500)?.collect { settings.volume = it }

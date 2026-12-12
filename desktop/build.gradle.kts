@@ -1,3 +1,4 @@
+import java.util.Base64
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 
 // Echo for Windows: Compose for Desktop on top of the shared data layer.
@@ -36,7 +37,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Exe)
             packageName = "Echo"
-            packageVersion = "1.0.7"
+            packageVersion = "1.0.8"
             // Latin only: the installer (WiX) uses code page 1252 and fails on Cyrillic.
             description = "Echo music player"
             vendor = "Echo"
@@ -58,3 +59,25 @@ compose.desktop {
         }
     }
 }
+
+// The installer closes a running Echo before replacing its files (see packaging/main.wxs).
+// jpackage takes the last --resource-dir it is given, and on Windows the plugin's own is empty.
+val installerResources = layout.buildDirectory.dir("installer-resources")
+val prepareInstallerResources by tasks.registering {
+    val template = file("packaging/main.wxs")
+    val script = file("packaging/close-echo.ps1")
+    inputs.files(template, script)
+    outputs.dir(installerResources)
+    doLast {
+        // -EncodedCommand wants UTF-16LE in Base64; it spares the script every quoting rule of MSI.
+        val encoded = Base64.getEncoder().encodeToString(script.readText().toByteArray(Charsets.UTF_16LE))
+        val out = installerResources.get().asFile.apply { mkdirs() }
+        File(out, "main.wxs").writeText(template.readText().replace("@CLOSE_ECHO@", encoded))
+    }
+}
+tasks.withType<org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask>()
+    .matching { it.name.startsWith("packageExe") || it.name.startsWith("packageMsi") || it.name.startsWith("packageReleaseExe") || it.name.startsWith("packageReleaseMsi") }
+    .configureEach {
+        dependsOn(prepareInstallerResources)
+        freeArgs.addAll("--resource-dir", installerResources.get().asFile.absolutePath)
+    }
