@@ -51,7 +51,7 @@ $env:JAVA_HOME = "C:\Program Files\Eclipse Adoptium\jdk-21.0.13.10002-hotspot"
 .\gradlew.bat :desktop:run
 ```
 
-Установщик для Windows: `.\gradlew.bat :desktop:packageExe` — файл `Echo-1.0.5.exe` появится в `desktop/build/compose/binaries/main/exe/`. Ставится без прав администратора, создаёт ярлыки на рабочем столе и в «Пуске». Java внутри, отдельно ставить не нужно; нужен только VLC. Если Echo закроется при запуске, причина будет в `%APPDATA%\Echo\crash.log`.
+Установщик для Windows: `.\gradlew.bat :desktop:packageExe` — файл `Echo-1.0.6.exe` появится в `desktop/build/compose/binaries/main/exe/`. Ставится без прав администратора, создаёт ярлыки на рабочем столе и в «Пуске». Java внутри, отдельно ставить не нужно; нужен только VLC. Если Echo закроется при запуске, причина будет в `%APPDATA%\Echo\crash.log`.
 
 ## Тесты
 
