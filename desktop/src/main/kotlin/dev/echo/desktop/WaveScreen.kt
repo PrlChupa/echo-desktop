@@ -1,7 +1,9 @@
 package dev.echo.desktop
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -13,8 +15,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -39,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -53,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.echo.player.data.Track
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import kotlin.math.asin
@@ -64,67 +66,146 @@ enum class WaveStatus { Idle, Loading, Playing, Paused }
 /**
  * Echo's own mark set going: a dot in the middle sending arcs of sound out to both sides. Each
  * arc grows, flattens as it travels and fades at the edge while the next one leaves the dot, so
- * the picture loops without a seam. Slow at rest, quicker and brighter while the wave plays.
+ * the picture loops without a seam.
+ *
+ * When music starts the dot drops out of the picture and a wide equalizer rises in its place,
+ * bass in the middle and treble towards the edges, moving with the track's own [levels] at the
+ * moment playing now. When the music stops the bars sink and the dot comes back.
  */
 @Composable
-private fun WaveLines(playing: Boolean, modifier: Modifier = Modifier) {
+private fun WaveLines(
+    sounding: Boolean,
+    positionMs: Long,
+    levels: Levels?,
+    modifier: Modifier = Modifier,
+) {
     // Position in the loop, 0 until 1; one arc leaves the dot every 1/ARCS of it.
     var cycle by remember { mutableFloatStateOf(0f) }
-    val energy by animateFloatAsState(if (playing) 1f else 0f, Motion.smooth(), label = "energy")
-    val currentEnergy by rememberUpdatedState(energy)
+    // Frame time, so the bars are redrawn while they move.
+    var now by remember { mutableLongStateOf(0L) }
+    // 0: the dot and its arcs; 1: the equalizer. Linear here, the curves are drawn below.
+    val music by animateFloatAsState(if (sounding) 1f else 0f, tween(MORPH_MS, easing = LinearEasing), label = "music")
+    val dataIn by animateFloatAsState(if (levels != null) 1f else 0f, tween(400), label = "levels")
+    val currentMusic by rememberUpdatedState(music)
+    val clock = rememberPlaybackClock(positionMs, sounding)
     LaunchedEffect(Unit) {
         var last = 0L
         while (true) {
             // Paused under test, like every endless animation.
-            withInfiniteAnimationFrameNanos { now ->
+            withInfiniteAnimationFrameNanos { frame ->
                 if (last != 0L) {
-                    val perSecond = IDLE_LOOPS + (PLAYING_LOOPS - IDLE_LOOPS) * currentEnergy
-                    cycle = (cycle + (now - last) / 1_000_000_000f * perSecond) % 1f
+                    cycle = (cycle + (frame - last) / 1_000_000_000f * IDLE_LOOPS) % 1f
                 }
-                last = now
+                last = frame
+                now = System.nanoTime()
             }
-            // About 30 frames a second: arcs this slow look the same at 60 or 144, and between
-            // frames the window is not even asked to wake up.
-            delay(FRAME_GAP_MS)
+            // The bars follow the beat, so they get every other screen refresh; the arcs alone
+            // are slow enough for about 30 a second, and the window can sleep in between.
+            delay(if (currentMusic > 0f) EQ_FRAME_GAP_MS else FRAME_GAP_MS)
         }
     }
     Canvas(modifier) {
         val center = Offset(size.width / 2, size.height / 2)
-        val reach = size.width / 2
-        // Arcs never grow taller than this, so far out they flatten into gentle curves.
-        val maxHalfHeight = size.height * 0.42f
         val dot = 7.dp.toPx()
-        val thick = 3.dp.toPx()
-        val thin = 1.dp.toPx()
-        val brightness = 0.75f + 0.25f * energy
-        for (k in 0 until ARCS) {
-            val p = (cycle + k / ARCS.toFloat()) % 1f // 0 at the dot, 1 at the edge
-            val r = dot * 2.2f + (reach - dot * 2.2f) * p
-            // Eases in as it leaves the dot, fades out towards the edge.
-            val alpha = brightness * (p / 0.08f).coerceAtMost(1f) * (1f - p) * (1f - p)
-            if (alpha <= 0.01f) continue
-            val half = Math.toDegrees(asin((maxHalfHeight / r).coerceAtMost(1f)).toDouble()).toFloat().coerceAtMost(MAX_HALF_SWEEP)
-            val stroke = Stroke(width = thick + (thin - thick) * p, cap = StrokeCap.Round)
-            val topLeft = Offset(center.x - r, center.y - r)
-            val arcSize = Size(r * 2, r * 2)
-            val color = Color.White.copy(alpha = alpha)
-            drawArc(color, -half, half * 2, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
-            drawArc(color, 180f - half, half * 2, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
+        val calm = 1f - music
+
+        // The arcs fade out as soon as the music starts.
+        if (calm > 0f) {
+            val reach = size.width / 2
+            // Arcs never grow taller than this, so far out they flatten into gentle curves.
+            val maxHalfHeight = size.height * 0.42f
+            val thick = 3.dp.toPx()
+            val thin = 1.dp.toPx()
+            val fade = (calm * 1.6f - 0.6f).coerceIn(0f, 1f)
+            for (k in 0 until ARCS) {
+                val p = (cycle + k / ARCS.toFloat()) % 1f // 0 at the dot, 1 at the edge
+                val r = dot * 2.2f + (reach - dot * 2.2f) * p
+                // Eases in as it leaves the dot, fades out towards the edge.
+                val alpha = 0.75f * fade * (p / 0.08f).coerceAtMost(1f) * (1f - p) * (1f - p)
+                if (alpha <= 0.01f) continue
+                val half = Math.toDegrees(asin((maxHalfHeight / r).coerceAtMost(1f)).toDouble()).toFloat().coerceAtMost(MAX_HALF_SWEEP)
+                val stroke = Stroke(width = thick + (thin - thick) * p, cap = StrokeCap.Round)
+                val topLeft = Offset(center.x - r, center.y - r)
+                val arcSize = Size(r * 2, r * 2)
+                val color = Color.White.copy(alpha = alpha)
+                drawArc(color, -half, half * 2, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
+                drawArc(color, 180f - half, half * 2, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
+            }
         }
-        // The dot swells a little each time an arc leaves it.
-        val sinceEmit = (cycle * ARCS) % 1f
-        val pulse = 1f + (0.12f + 0.12f * energy) * (1f - sinceEmit).let { it * it * it }
-        drawCircle(Color.White, radius = dot * pulse, center = center)
+
+        // The dot drops: the first part of the change, falling faster and faster, like a weight.
+        val drop = (music / DROP_PART).coerceIn(0f, 1f)
+        if (drop < 1f) {
+            val sinceEmit = (cycle * ARCS) % 1f
+            val pulse = 1f + 0.12f * (1f - sinceEmit).let { it * it * it } * calm
+            val y = center.y + drop * drop * (size.height / 2 + dot * 2)
+            drawCircle(Color.White.copy(alpha = 1f - drop * drop), radius = dot * pulse, center = Offset(center.x, y))
+        }
+
+        // The equalizer rises once the dot is gone, from the middle out.
+        val rise = ((music - DROP_PART * 0.6f) / (1f - DROP_PART * 0.6f)).coerceIn(0f, 1f)
+        if (rise > 0f) {
+            val bands = Levels.BANDS
+            val count = bands * 2
+            val span = size.width * 0.86f
+            val step = span / count
+            val barWidth = step * 0.56f
+            val tallest = size.height * 0.9f
+            val ms = clock(now)
+            val t = now / 1_000_000_000.0
+            for (i in 0 until count) {
+                // Mirrored: the bass in the middle, the treble at both edges.
+                val band = if (i < bands) bands - 1 - i else i - bands
+                val fromMiddle = kotlin.math.abs(i - (count - 1) / 2f) / (count / 2f)
+                // Bars reach full height from the middle out, a little later towards the edges.
+                val grow = ((rise - fromMiddle * 0.35f) / 0.65f).coerceIn(0f, 1f).let { 1f - (1f - it) * (1f - it) * (1f - it) }
+                if (grow <= 0f) continue
+                // Until the track's levels are read, a low, slow sway says "listening".
+                val waiting = 0.08f + 0.07f * kotlin.math.sin(t * 2.2 + band * 0.7).toFloat()
+                val real = levels?.at(ms, band) ?: 0f
+                val level = waiting + (real - waiting) * dataIn
+                val h = (barWidth + (tallest - barWidth) * level) * grow
+                val x = center.x - span / 2 + step * i + (step - barWidth) / 2
+                drawRoundRect(
+                    Color.White.copy(alpha = (0.45f + 0.55f * level) * grow),
+                    topLeft = Offset(x, center.y - h / 2),
+                    size = Size(barWidth, h.coerceAtLeast(barWidth * grow)),
+                    cornerRadius = CornerRadius(barWidth / 2),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Where the track is right now, between the player's reports: it tells the time a few times a
+ * second, the bars need it every frame. Counts on from the last report while [running].
+ */
+@Composable
+private fun rememberPlaybackClock(positionMs: Long, running: Boolean): (nowNanos: Long) -> Long {
+    val at = remember { longArrayOf(0L, 0L) } // position, and when it was reported
+    if (at[0] != positionMs) {
+        at[0] = positionMs
+        at[1] = System.nanoTime()
+    }
+    val isRunning by rememberUpdatedState(running)
+    return { nowNanos ->
+        if (!isRunning || at[1] == 0L) at[0]
+        else at[0] + ((nowNanos - at[1]) / 1_000_000).coerceIn(0L, MAX_EXTRAPOLATE_MS)
     }
 }
 
 private const val ARCS = 7
 private const val MAX_HALF_SWEEP = 52f
-private const val IDLE_LOOPS = 0.07f // a full loop in ~14 s at rest
-private const val PLAYING_LOOPS = 0.14f
+private const val IDLE_LOOPS = 0.07f // a full loop in ~14 s
 private const val FRAME_GAP_MS = 25L // plus the wait for the next screen refresh, ~1/30 s
+private const val EQ_FRAME_GAP_MS = 4L // ~1/50 s and up
+private const val MORPH_MS = 900
+/** Share of the change spent on the dot's fall. */
+private const val DROP_PART = 0.4f
+/** The player reports at least this often; past it, the clock waits for the next report. */
+private const val MAX_EXTRAPOLATE_MS = 600L
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WaveScreen(
     status: WaveStatus,
@@ -132,9 +213,11 @@ fun WaveScreen(
     onStart: () -> Unit,
     onToggle: () -> Unit,
     recent: List<Track>,
-    artists: List<String>,
     onPlayRecent: (Track, List<Track>) -> Unit,
     bottomInset: androidx.compose.ui.unit.Dp = 0.dp,
+    sounding: Boolean = false,
+    positionMs: Long = 0L,
+    levels: Levels? = null,
 ) {
     Column(
         Modifier
@@ -144,7 +227,7 @@ fun WaveScreen(
     ) {
         Column(Modifier.widthIn(max = PageMaxWidth)) {
             Spacer(Modifier.height(32.dp))
-            WaveCard(status, onStart, onToggle)
+            WaveCard(status, onStart, onToggle, sounding, positionMs, levels)
             message?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, modifier = Modifier.padding(top = 16.dp))
             }
@@ -158,31 +241,19 @@ fun WaveScreen(
             }
         }
 
-        Column(Modifier.widthIn(max = PageMaxWidth)) {
-            if (artists.isNotEmpty()) {
-                SectionTitle("Твои исполнители")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    artists.forEach {
-                        Text(
-                            it,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Ink.Text,
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(Ink.Surface)
-                                .border(0.75.dp, Ink.Hairline, CircleShape)
-                                .padding(horizontal = 14.dp, vertical = 8.dp),
-                        )
-                    }
-                }
-            }
-        }
     }
 }
 
 /** The hero: lines that breathe with the music, what the wave is, one action. */
 @Composable
-private fun WaveCard(status: WaveStatus, onStart: () -> Unit, onToggle: () -> Unit) {
+private fun WaveCard(
+    status: WaveStatus,
+    onStart: () -> Unit,
+    onToggle: () -> Unit,
+    sounding: Boolean,
+    positionMs: Long,
+    levels: Levels?,
+) {
     val shape = RoundedCornerShape(24.dp)
     Column(
         Modifier
@@ -192,7 +263,9 @@ private fun WaveCard(status: WaveStatus, onStart: () -> Unit, onToggle: () -> Un
             .border(0.75.dp, Ink.Hairline, shape),
     ) {
         WaveLines(
-            playing = status == WaveStatus.Playing,
+            sounding = sounding,
+            positionMs = positionMs,
+            levels = levels,
             modifier = Modifier.fillMaxWidth().height(200.dp).padding(horizontal = 8.dp),
         )
         Column(Modifier.padding(start = 32.dp, end = 32.dp, bottom = 32.dp)) {

@@ -18,16 +18,4 @@ class HomeTest {
         )
         assertEquals(listOf("c", "a"), recentTracks(stats).map { it.id })
     }
-
-    @Test
-    fun artistsAreRankedByTaste() {
-        val favorites = listOf(track("f", "Цой"))
-        val stats = mapOf(
-            "a" to PlayStat(track("a", "Daft Punk"), plays = 5),
-            "b" to PlayStat(track("b", "Цой"), plays = 1),
-            "c" to PlayStat(track("c", "Скучный"), plays = 1, skips = 4),
-            "d" to PlayStat(track("d", ""), plays = 9),
-        )
-        assertEquals(listOf("Daft Punk", "Цой"), topArtists(favorites, stats))
-    }
 }

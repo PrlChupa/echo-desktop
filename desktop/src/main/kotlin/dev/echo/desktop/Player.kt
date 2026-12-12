@@ -3,6 +3,9 @@ package dev.echo.desktop
 import dev.echo.player.data.OkHttpDownloader
 import dev.echo.player.data.Track
 import dev.echo.player.data.YouTube
+import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -365,6 +368,47 @@ class Player private constructor(
     }
 
     /** Runs [block] on the native player unless it has been released; null if it was. */
+    private val levelCache = object : LinkedHashMap<String, Levels>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Levels>) = size > 6
+    }
+
+    /**
+     * The equalizer levels of a track (see [Levels]); null if it couldn't be read. Blocks while
+     * a second, silent libVLC player turns the track into a WAV file, which goes faster than
+     * playing it (the audio comes from the local cache), then reads it. The player itself and
+     * what you hear are left alone.
+     */
+    fun levels(trackId: String): Levels? {
+        synchronized(levelCache) { levelCache[trackId] }?.let { return it }
+        val url = runCatching { resolve(trackId) }.getOrNull() ?: return null
+        val wav = File.createTempFile("echo-levels-", ".wav")
+        try {
+            val done = CountDownLatch(1)
+            val analyzer = native { factory.mediaPlayers().newMediaPlayer() } ?: return null
+            try {
+                analyzer.events().addMediaPlayerEventListener(object : MediaPlayerEventAdapter() {
+                    override fun finished(mediaPlayer: MediaPlayer) = done.countDown()
+                    override fun stopped(mediaPlayer: MediaPlayer) = done.countDown()
+                    override fun error(mediaPlayer: MediaPlayer) = done.countDown()
+                })
+                val dst = wav.absolutePath.replace('\\', '/')
+                val sout = ":sout=#transcode{acodec=s16l,channels=1,samplerate=${Levels.RATE}}" +
+                    ":std{access=file,mux=wav,dst='$dst'}"
+                native { analyzer.media().play(url, sout, ":no-sout-video", ":http-user-agent=${OkHttpDownloader.USER_AGENT}") }
+                if (!done.await(3, TimeUnit.MINUTES)) return null
+            } finally {
+                native { analyzer.controls().stop(); analyzer.release() }
+            }
+            val levels = Levels.of(Levels.readWav(wav)).takeIf { it.frames > 0 } ?: return null
+            synchronized(levelCache) { levelCache[trackId] = levels }
+            return levels
+        } catch (e: Exception) {
+            return null
+        } finally {
+            wav.delete()
+        }
+    }
+
     /** The level VLC's audio output really has; -1 while there is none. For tests. */
     internal fun outputVolume(): Int = native { player.audio().volume() } ?: -1
 

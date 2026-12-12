@@ -72,6 +72,9 @@ class Shortcuts {
     var handle: (KeyEvent) -> Boolean = { false }
 }
 
+/** The next track's levels are read this long after a track starts, so its start comes first. */
+private const val LEVELS_AHEAD_DELAY_MS = 8_000L
+
 sealed interface Screen {
     data object Wave : Screen
     data object Search : Screen
@@ -101,9 +104,20 @@ fun App(library: Library, player: Player, wave: Wave, searchHistory: File? = nul
         val playlists by library.playlists.collectAsState()
         val stats by library.stats.collectAsState()
         val recent = remember(stats) { recentTracks(stats) }
-        val artists = remember(favorites, stats) { topArtists(favorites, stats) }
         val favoriteIds = remember(favorites) { favorites.map { it.id }.toHashSet() }
         val playingId = state.current?.id
+        // The equalizer's levels of the track playing now; the next one is read ahead of time.
+        var levels by remember { mutableStateOf<Pair<String, Levels>?>(null) }
+        val nextId = state.queue.getOrNull(state.index + 1)?.id
+        LaunchedEffect(playingId) {
+            val id = playingId ?: return@LaunchedEffect
+            withContext(Dispatchers.IO) { player.levels(id) }?.let { levels = id to it }
+        }
+        LaunchedEffect(playingId, nextId) {
+            val id = nextId ?: return@LaunchedEffect
+            delay(LEVELS_AHEAD_DELAY_MS)
+            withContext(Dispatchers.IO) { player.levels(id) }
+        }
         val waveActive by wave.active.collectAsState()
         var waveLoading by remember { mutableStateOf(false) }
         var waveMessage by remember { mutableStateOf<String?>(null) }
@@ -246,9 +260,11 @@ fun App(library: Library, player: Player, wave: Wave, searchHistory: File? = nul
                                 onStart = ::startWave,
                                 onToggle = player::toggle,
                                 recent = recent,
-                                artists = artists,
                                 onPlayRecent = play,
                                 bottomInset = bottomInset,
+                                sounding = state.playing,
+                                positionMs = state.positionMs,
+                                levels = levels?.takeIf { it.first == playingId }?.second,
                             )
                             Screen.Search -> SearchScreen(search, playingId, play, trackMenu(null), soundOn, bottomInset)
                             Screen.Mine -> MineScreen(
