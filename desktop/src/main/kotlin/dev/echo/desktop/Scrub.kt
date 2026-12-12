@@ -7,14 +7,21 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -24,12 +31,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 
 /**
  * Where the time scrubber is being dragged to. While it is, everything behind steps out of
@@ -43,14 +53,44 @@ class ScrubState {
     var fromMs by mutableLongStateOf(0L)
 
     val targetMs: Long get() = ((preview ?: 0f) * lengthMs).toLong()
+
+    /** The volume level while it's being changed, from any control; null once it settles. */
+    var volume by mutableStateOf<Int?>(null)
+    /** True while the volume bar is held: the level stays up until it's let go. */
+    var volumeHeld by mutableStateOf(false)
+    /** Bumped on every change, so the hide timer starts over. */
+    var volumeTouch by mutableLongStateOf(0L)
+
+    fun showVolume(level: Int, held: Boolean = false) {
+        volume = level
+        volumeHeld = held
+        volumeTouch++
+    }
+
+    /** Anything that takes the page out of focus. */
+    val focused: Boolean get() = preview != null || volume != null
 }
 
 val LocalScrub = staticCompositionLocalOf { ScrubState() }
 
-/** Blurs and dims this layer while the scrubber is dragged; springs back when it's let go. */
+/** How long the volume level stays up after the last change. */
+private const val VOLUME_LINGER_MS = 900L
+
+/** Puts the volume level away a moment after it stops changing (unless the bar is still held). */
+@Composable
+fun VolumeAutoHide(scrub: ScrubState) {
+    LaunchedEffect(scrub.volumeTouch, scrub.volumeHeld) {
+        if (scrub.volume != null && !scrub.volumeHeld) {
+            delay(VOLUME_LINGER_MS)
+            scrub.volume = null
+        }
+    }
+}
+
+/** Blurs and dims this layer while the scrubber is dragged or the volume changes; springs back after. */
 @Composable
 fun Modifier.scrubFocus(): Modifier {
-    val scrubbing = LocalScrub.current.preview != null
+    val scrubbing = LocalScrub.current.focused
     val radius by animateDpAsState(if (scrubbing) 24.dp else 0.dp, Motion.smooth(), label = "scrubBlur")
     val dim by animateFloatAsState(if (scrubbing) 0.45f else 0f, Motion.smooth(), label = "scrubDim")
     return this
@@ -96,6 +136,49 @@ fun ScrubReadout(modifier: Modifier = Modifier) {
                     style = MaterialTheme.typography.titleMedium.merge(Figures),
                     color = Ink.Muted,
                 )
+            }
+        }
+        VolumeReadout(scrub)
+    }
+}
+
+/** The large volume level over the blurred page: the number, and a bar that fills to it. */
+@Composable
+private fun VolumeReadout(scrub: ScrubState) {
+    var last by remember { mutableIntStateOf(0) }
+    scrub.volume?.let { last = it }
+    AnimatedVisibility(
+        scrub.volume != null && scrub.preview == null,
+        enter = fadeIn(Motion.quick()) + scaleIn(Motion.quick(), initialScale = 0.92f),
+        exit = fadeOut(Motion.quick()) + scaleOut(Motion.quick(), targetScale = 0.96f),
+    ) {
+        Column(Modifier.semantics { testTag = "volume-readout" }, horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                "$last",
+                style = MaterialTheme.typography.displayLarge.merge(Figures).copy(
+                    fontSize = 112.sp, lineHeight = 112.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-3).sp,
+                ),
+                color = if (last == 0) Ink.Muted else Ink.Text,
+            )
+            Spacer(Modifier.height(16.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    when {
+                        last == 0 -> AppIcons.VolumeOff
+                        last < 50 -> AppIcons.VolumeDown
+                        else -> AppIcons.VolumeUp
+                    },
+                    contentDescription = null,
+                    tint = Ink.Muted,
+                    modifier = Modifier.size(20.dp),
+                )
+                Spacer(Modifier.width(12.dp))
+                val level by animateFloatAsState(last / 100f, Motion.quick(), label = "volumeLevel")
+                Canvas(Modifier.width(200.dp).height(6.dp)) {
+                    val r = CornerRadius(size.height / 2)
+                    drawRoundRect(Color.White.copy(alpha = 0.16f), cornerRadius = r)
+                    if (level > 0f) drawRoundRect(Color.White, size = Size(size.width * level, size.height), cornerRadius = r)
+                }
             }
         }
     }

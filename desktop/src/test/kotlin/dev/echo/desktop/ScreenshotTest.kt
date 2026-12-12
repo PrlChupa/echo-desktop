@@ -80,6 +80,25 @@ class ScreenshotTest {
         mainClock.advanceTimeBy(500)
         onNodeWithTag("scrub-readout").assertDoesNotExist()
 
+        // Dragging the volume: same blur, the level large in the middle; it stays while held
+        // and goes a moment after it's let go.
+        onNodeWithTag("volume-bar").performMouseInput {
+            moveTo(centerRight)
+            press()
+            moveTo(centerRight - androidx.compose.ui.geometry.Offset(20f, 0f))
+            moveTo(center)
+        }
+        mainClock.advanceTimeBy(2000)
+        onNodeWithTag("volume-readout").assertExists()
+        // The bar follows the pointer exactly: let go mid-bar, the level is about half.
+        runOnIdle { org.junit.Assert.assertTrue("громкость ${player.state.value.volume}", player.state.value.volume in 45..55) }
+        shot("11-volume")
+        onNodeWithTag("volume-bar").performMouseInput { release() }
+        mainClock.advanceTimeBy(300)
+        onNodeWithTag("volume-readout").assertExists()
+        mainClock.advanceTimeBy(1500)
+        onNodeWithTag("volume-readout").assertDoesNotExist()
+
         onNodeWithText("Моё").performClick()
         shot("3-mine")
 

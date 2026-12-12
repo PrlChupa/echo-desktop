@@ -322,7 +322,6 @@ internal fun Scrubber(
 ) {
     var drag by remember { mutableStateOf<Float?>(null) }
     var hover by remember { mutableStateOf(false) }
-    val current by rememberUpdatedState(progress)
     // The gesture handlers below are set up once and outlive the track they were made for, so
     // they must call today's callbacks: those carry the length of the track playing now.
     val preview by rememberUpdatedState(onPreview)
@@ -343,9 +342,11 @@ internal fun Scrubber(
                     },
                     onDragEnd = { drag?.let(seek); drag = null; preview(null) },
                     onDragCancel = { drag = null; preview(null) },
-                ) { change, dx ->
+                ) { change, _ ->
                     change.consume()
-                    drag = ((drag ?: current) + dx / size.width).coerceIn(0f, 1f)
+                    // Under the pointer, not summed from deltas: the start already includes the
+                    // first move, so adding deltas counted it twice and the bar ran ahead.
+                    drag = (change.position.x / size.width).coerceIn(0f, 1f)
                     preview(drag)
                 }
             }
@@ -373,12 +374,18 @@ internal fun Scrubber(
 @Composable
 fun VolumeControl(volume: Int, player: Player, sliderWidth: Dp, big: Boolean = false) {
     val current by rememberUpdatedState(volume)
+    val scrub = LocalScrub.current
+    // Every change shows the level large over the blurred page, the way scrubbing shows the time.
+    val set: (Int, Boolean) -> Unit = { level, held ->
+        player.setVolume(level)
+        scrub.showVolume(player.state.value.volume, held)
+    }
     Row(
         Modifier
             .semantics { contentDescription = "Громкость" }
             .onPointerEvent(PointerEventType.Scroll) { event ->
                 val dy = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
-                if (dy != 0f) player.setVolume(current - (if (dy > 0) 5 else -5))
+                if (dy != 0f) set(current - (if (dy > 0) 5 else -5), false)
             },
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -392,13 +399,18 @@ fun VolumeControl(volume: Int, player: Player, sliderWidth: Dp, big: Boolean = f
             size = if (big) 44.dp else 32.dp,
             iconSize = if (big) 22.dp else 18.dp,
             tint = if (volume == 0) Ink.Faint else Ink.Muted,
-        ) { player.toggleMute() }
+        ) {
+            player.toggleMute()
+            scrub.showVolume(player.state.value.volume)
+        }
         Spacer(Modifier.width(4.dp))
         Scrubber(
             progress = volume / 100f,
-            onPreview = { f -> f?.let { player.setVolume((it * 100).toInt()) } },
-            onSeek = { player.setVolume((it * 100).toInt()) },
-            modifier = Modifier.width(sliderWidth),
+            onPreview = { f ->
+                if (f != null) set((f * 100).toInt(), true) else scrub.volumeHeld = false
+            },
+            onSeek = { set((it * 100).toInt(), false) },
+            modifier = Modifier.width(sliderWidth).testTag("volume-bar"),
         )
     }
 }

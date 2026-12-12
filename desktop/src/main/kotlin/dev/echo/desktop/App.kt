@@ -114,8 +114,12 @@ fun App(library: Library, player: Player, wave: Wave, searchHistory: File? = nul
                         true
                     }
                     // Louder and quieter, like other players. A focused text field takes the arrows first.
-                    Key.DirectionUp -> { player.setVolume(player.state.value.volume + 5); true }
-                    Key.DirectionDown -> { player.setVolume(player.state.value.volume - 5); true }
+                    Key.DirectionUp, Key.DirectionDown -> {
+                        val step = if (event.key == Key.DirectionUp) 5 else -5
+                        player.setVolume(player.state.value.volume + step)
+                        scrub.showVolume(player.state.value.volume)
+                        true
+                    }
                     Key.Escape -> when {
                         sheet.isOpen -> { sheet.close(); true }
                         queueOpen -> { queueOpen = false; true }
@@ -203,6 +207,8 @@ fun App(library: Library, player: Player, wave: Wave, searchHistory: File? = nul
 
         val bottomInset = if (state.current != null) PlayerBarHeight else 0.dp
         val soundOn = state.playing
+
+        VolumeAutoHide(scrub)
 
         CompositionLocalProvider(LocalHaze provides haze, LocalScrub provides scrub) {
             Box(Modifier.fillMaxSize().background(Ink.Background)) {
