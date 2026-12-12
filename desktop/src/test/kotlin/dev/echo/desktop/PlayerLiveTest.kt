@@ -93,6 +93,33 @@ class PlayerLiveTest {
         }
     }
 
+    /** The level set by hand holds when the next track starts; VLC used to come back at 100. */
+    @Test
+    fun volumeHoldsAcrossTracks() {
+        YouTube.init(OkHttpDownloader(http), Locale.forLanguageTag("ru-RU"))
+        val player = Player.create(muted = true)!!
+        try {
+            val tracks = YouTube.search("Daft Punk Get Lucky").tracks.take(3)
+            player.setVolume(30)
+            player.play(tracks[0], tracks)
+            waitFor("играет") { player.state.value.positionMs > 1_000 }
+            player.next()
+            waitFor("второй трек") { player.state.value.index == 1 && player.state.value.positionMs > 0 }
+            val seen = mutableListOf<Int>()
+            val until = System.currentTimeMillis() + 5_000
+            while (System.currentTimeMillis() < until) {
+                seen += player.outputVolume()
+                Thread.sleep(100)
+            }
+            assertEquals("громкость в UI", 30, player.state.value.volume)
+            assertTrue("громкость VLC после смены трека: $seen", seen.filter { it >= 0 }.let { it.isNotEmpty() && it.all { v -> v == 30 } })
+            player.clear()
+            assertEquals("громкость после очистки очереди", 30, player.state.value.volume)
+        } finally {
+            player.release()
+        }
+    }
+
     private fun waitFor(what: String, condition: () -> Boolean) {
         val deadline = System.currentTimeMillis() + 30_000
         while (!condition()) {

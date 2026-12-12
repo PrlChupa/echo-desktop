@@ -187,7 +187,8 @@ class Player private constructor(
         loadJob?.cancel()
         waitingForMore = false
         native { player.controls().stop() }
-        _state.update { PlayerState(shuffle = it.shuffle, repeat = it.repeat) }
+        // A fresh state for a fresh start, but the listener's settings carry over.
+        _state.update { PlayerState(shuffle = it.shuffle, repeat = it.repeat, volume = it.volume) }
     }
 
     fun toggleShuffle() {
@@ -244,8 +245,11 @@ class Player private constructor(
                 loading = true,
                 lengthMs = track.durationSec * 1000,
                 endless = source != null,
+                // Settings carry over from track to track; without this the volume fell back to
+                // the default 100 on every new track, and VLC was set to it as the track began.
                 shuffle = it.shuffle,
                 repeat = it.repeat,
+                volume = it.volume,
             )
         }
         loadJob?.cancel()
@@ -361,6 +365,9 @@ class Player private constructor(
     }
 
     /** Runs [block] on the native player unless it has been released; null if it was. */
+    /** The level VLC's audio output really has; -1 while there is none. For tests. */
+    internal fun outputVolume(): Int = native { player.audio().volume() } ?: -1
+
     private inline fun <T> native(block: () -> T): T? = synchronized(nativeLock) { if (released) null else block() }
 
     companion object {
