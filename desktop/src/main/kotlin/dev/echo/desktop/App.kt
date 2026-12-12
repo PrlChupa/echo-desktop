@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEvent
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
@@ -63,7 +64,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** Keys the window hands to the app when nothing focused took them (space, Esc). */
+/**
+ * The window's keys, seen before anything focused gets them (see [keyAction]): so a space
+ * typed into search stays text, and a space never presses the button clicked last.
+ */
 class Shortcuts {
     var handle: (KeyEvent) -> Boolean = { false }
 }
@@ -107,25 +111,23 @@ fun App(library: Library, player: Player, wave: Wave, searchHistory: File? = nul
         DisposableEffect(shortcuts) {
             shortcuts?.handle = handle@{ event ->
                 if (event.type != KeyEventType.KeyDown) return@handle false
-                when (event.key) {
-                    Key.Spacebar -> {
-                        if (player.state.value.current == null) return@handle false
-                        player.toggle()
-                        true
-                    }
-                    // Louder and quieter, like other players. A focused text field takes the arrows first.
-                    Key.DirectionUp, Key.DirectionDown -> {
-                        val step = if (event.key == Key.DirectionUp) 5 else -5
-                        player.setVolume(player.state.value.volume + step)
-                        scrub.showVolume(player.state.value.volume)
-                        true
-                    }
-                    Key.Escape -> when {
+                fun volume(step: Int) {
+                    player.setVolume(player.state.value.volume + step)
+                    scrub.showVolume(player.state.value.volume)
+                }
+                when (keyAction(event.key, event.isCtrlPressed, TextInput.active)) {
+                    // Taken even with nothing playing, so a focused button never gets the space.
+                    KeyAction.Toggle -> { if (player.state.value.current != null) player.toggle(); true }
+                    KeyAction.Next -> { player.next(); true }
+                    KeyAction.Previous -> { player.previous(); true }
+                    KeyAction.Louder -> { volume(5); true }
+                    KeyAction.Quieter -> { volume(-5); true }
+                    KeyAction.Back -> when {
                         sheet.isOpen -> { sheet.close(); true }
                         queueOpen -> { queueOpen = false; true }
                         else -> false
                     }
-                    else -> false
+                    null -> false
                 }
             }
             onDispose { shortcuts?.handle = { false } }

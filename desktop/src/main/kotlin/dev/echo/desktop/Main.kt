@@ -208,7 +208,7 @@ private fun start() {
         Window(
             visible = visible,
             icon = AppIcon,
-            onKeyEvent = { shortcuts.handle(it) },
+            onPreviewKeyEvent = { shortcuts.handle(it) },
             onCloseRequest = {
                 visible = false
                 if (!toldAboutTray) {

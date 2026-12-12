@@ -106,7 +106,7 @@ fun NameDialog(title: String, initial: String, confirm: String, onConfirm: (Stri
             ),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { onConfirm(name) }),
-            modifier = Modifier.fillMaxWidth().focusRequester(focus),
+            modifier = Modifier.fillMaxWidth().focusRequester(focus).textInput(),
         )
     }
 }
