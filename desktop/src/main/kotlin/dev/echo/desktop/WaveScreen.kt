@@ -46,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -68,9 +69,9 @@ enum class WaveStatus { Idle, Loading, Playing, Paused }
  * arc grows, flattens as it travels and fades at the edge while the next one leaves the dot, so
  * the picture loops without a seam.
  *
- * When music starts the dot drops out of the picture and a wide equalizer rises in its place,
+ * When music starts the dot and its arcs drop out of the picture and a wide equalizer rises in its place,
  * bass in the middle and treble towards the edges, moving with the track's own [levels] at the
- * moment playing now. When the music stops the bars sink and the dot comes back.
+ * moment playing now. When the music stops the bars sink and the dot and arcs rise back.
  */
 @Composable
 private fun WaveLines(
@@ -104,28 +105,37 @@ private fun WaveLines(
             delay(if (currentMusic > 0f) EQ_FRAME_GAP_MS else FRAME_GAP_MS)
         }
     }
-    Canvas(modifier) {
+    // Clipped, so what falls leaves through the bottom edge instead of crossing the text.
+    Canvas(modifier.clipToBounds()) {
         val center = Offset(size.width / 2, size.height / 2)
         val dot = 7.dp.toPx()
         val calm = 1f - music
 
-        // The arcs fade out as soon as the music starts.
+        // Arcs never grow taller than this, so far out they flatten into gentle curves.
+        val maxHalfHeight = size.height * 0.42f
+        val thick = 3.dp.toPx()
+        // Far enough down for anything here to leave the picture (it's clipped to its bounds).
+        val fallTo = size.height / 2 + maxHalfHeight + thick
+
+        // When the music starts the mark drops as one: the dot and its arcs fall together,
+        // faster and faster like a weight, the outer arcs a moment after the inner ones. When it
+        // stops they rise back the same way.
+        fun fall(lag: Float): Float = ((music - lag) / DROP_PART).coerceIn(0f, 1f).let { it * it }
+
         if (calm > 0f) {
             val reach = size.width / 2
-            // Arcs never grow taller than this, so far out they flatten into gentle curves.
-            val maxHalfHeight = size.height * 0.42f
-            val thick = 3.dp.toPx()
             val thin = 1.dp.toPx()
-            val fade = (calm * 1.6f - 0.6f).coerceIn(0f, 1f)
             for (k in 0 until ARCS) {
                 val p = (cycle + k / ARCS.toFloat()) % 1f // 0 at the dot, 1 at the edge
+                val dropped = fall(ARC_LAG * p)
+                if (dropped >= 1f) continue
                 val r = dot * 2.2f + (reach - dot * 2.2f) * p
                 // Eases in as it leaves the dot, fades out towards the edge.
-                val alpha = 0.75f * fade * (p / 0.08f).coerceAtMost(1f) * (1f - p) * (1f - p)
+                val alpha = 0.75f * (1f - dropped) * (p / 0.08f).coerceAtMost(1f) * (1f - p) * (1f - p)
                 if (alpha <= 0.01f) continue
                 val half = Math.toDegrees(asin((maxHalfHeight / r).coerceAtMost(1f)).toDouble()).toFloat().coerceAtMost(MAX_HALF_SWEEP)
                 val stroke = Stroke(width = thick + (thin - thick) * p, cap = StrokeCap.Round)
-                val topLeft = Offset(center.x - r, center.y - r)
+                val topLeft = Offset(center.x - r, center.y - r + dropped * fallTo)
                 val arcSize = Size(r * 2, r * 2)
                 val color = Color.White.copy(alpha = alpha)
                 drawArc(color, -half, half * 2, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
@@ -133,13 +143,11 @@ private fun WaveLines(
             }
         }
 
-        // The dot drops: the first part of the change, falling faster and faster, like a weight.
-        val drop = (music / DROP_PART).coerceIn(0f, 1f)
+        val drop = fall(0f)
         if (drop < 1f) {
             val sinceEmit = (cycle * ARCS) % 1f
             val pulse = 1f + 0.12f * (1f - sinceEmit).let { it * it * it } * calm
-            val y = center.y + drop * drop * (size.height / 2 + dot * 2)
-            drawCircle(Color.White.copy(alpha = 1f - drop * drop), radius = dot * pulse, center = Offset(center.x, y))
+            drawCircle(Color.White.copy(alpha = 1f - drop), radius = dot * pulse, center = Offset(center.x, center.y + drop * fallTo))
         }
 
         // The equalizer rises once the dot is gone, from the middle out.
@@ -201,8 +209,10 @@ private const val IDLE_LOOPS = 0.07f // a full loop in ~14 s
 private const val FRAME_GAP_MS = 25L // plus the wait for the next screen refresh, ~1/30 s
 private const val EQ_FRAME_GAP_MS = 4L // ~1/50 s and up
 private const val MORPH_MS = 900
-/** Share of the change spent on the dot's fall. */
+/** Share of the change spent on the fall of the dot and each arc. */
 private const val DROP_PART = 0.4f
+/** The outermost arc starts falling this much of the change after the dot. */
+private const val ARC_LAG = 0.12f
 /** The player reports at least this often; past it, the clock waits for the next report. */
 private const val MAX_EXTRAPOLATE_MS = 600L
 
@@ -218,6 +228,7 @@ fun WaveScreen(
     sounding: Boolean = false,
     positionMs: Long = 0L,
     levels: Levels? = null,
+    showHint: Boolean = true,
 ) {
     Column(
         Modifier
@@ -227,7 +238,7 @@ fun WaveScreen(
     ) {
         Column(Modifier.widthIn(max = PageMaxWidth)) {
             Spacer(Modifier.height(32.dp))
-            WaveCard(status, onStart, onToggle, sounding, positionMs, levels)
+            WaveCard(status, onStart, onToggle, sounding, positionMs, levels, showHint)
             message?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, modifier = Modifier.padding(top = 16.dp))
             }
@@ -253,6 +264,7 @@ private fun WaveCard(
     sounding: Boolean,
     positionMs: Long,
     levels: Levels?,
+    showHint: Boolean,
 ) {
     val shape = RoundedCornerShape(24.dp)
     Column(
@@ -270,13 +282,16 @@ private fun WaveCard(
         )
         Column(Modifier.padding(start = 32.dp, end = 32.dp, bottom = 32.dp)) {
             Text("Моя волна", style = MaterialTheme.typography.headlineLarge, color = Ink.Text)
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "Похожее на то, что ты дослушиваешь. Пропущенное сразу больше не попадётся",
-                style = MaterialTheme.typography.bodyLarge,
-                color = Ink.Muted,
-                modifier = Modifier.widthIn(max = 640.dp),
-            )
+            // How the wave works, for the first few launches; after that it's known.
+            if (showHint) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Похожее на то, что ты дослушиваешь. Пропущенное сразу больше не попадётся",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = Ink.Muted,
+                    modifier = Modifier.widthIn(max = 640.dp),
+                )
+            }
             Spacer(Modifier.height(24.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 when (status) {

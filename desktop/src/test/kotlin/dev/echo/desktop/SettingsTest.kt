@@ -1,0 +1,21 @@
+package dev.echo.desktop
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import java.io.File
+
+class SettingsTest {
+
+    /** The line under "My wave" shows on the first six launches, then never again. */
+    @Test
+    fun waveHintShowsOnTheFirstLaunchesOnly() {
+        val file = File.createTempFile("settings", ".properties").apply { delete() }
+        try {
+            // A fresh Settings per launch, reading what the last one wrote.
+            val shown = (1..9).map { Settings(file).takeWaveHint() }
+            assertEquals(List(6) { true } + List(3) { false }, shown)
+        } finally {
+            file.delete()
+        }
+    }
+}

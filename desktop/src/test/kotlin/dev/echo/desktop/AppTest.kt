@@ -134,6 +134,13 @@ class AppTest {
     }
 
     @Test
+    fun waveHintIsLeftOutAfterTheFirstLaunches() = runComposeUiTest {
+        setContent { App(library, player, Wave(library), showWaveHint = false) }
+        onNodeWithText("Моя волна").assertIsDisplayed()
+        onNodeWithText("Пропущенное сразу", substring = true).assertDoesNotExist()
+    }
+
+    @Test
     fun waveTabShowsRecent() = runComposeUiTest {
         library.recordListen(track("a"), completed = true, skipped = false)
         setContent { App(library, player, Wave(library)) }

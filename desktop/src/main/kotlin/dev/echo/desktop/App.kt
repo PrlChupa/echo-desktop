@@ -88,7 +88,14 @@ sealed interface Screen {
  * the queue panel and the full-screen player.
  */
 @Composable
-fun App(library: Library, player: Player, wave: Wave, searchHistory: File? = null, shortcuts: Shortcuts? = null) {
+fun App(
+    library: Library,
+    player: Player,
+    wave: Wave,
+    searchHistory: File? = null,
+    shortcuts: Shortcuts? = null,
+    showWaveHint: Boolean = true,
+) {
     EchoTheme {
         val scope = rememberCoroutineScope()
         val search = remember { SearchState(scope, searchHistory) }
@@ -265,6 +272,7 @@ fun App(library: Library, player: Player, wave: Wave, searchHistory: File? = nul
                                 sounding = state.playing,
                                 positionMs = state.positionMs,
                                 levels = levels?.takeIf { it.first == playingId }?.second,
+                                showHint = showWaveHint,
                             )
                             Screen.Search -> SearchScreen(search, playingId, play, trackMenu(null), soundOn, bottomInset)
                             Screen.Mine -> MineScreen(

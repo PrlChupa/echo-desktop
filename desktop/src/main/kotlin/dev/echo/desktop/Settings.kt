@@ -16,6 +16,21 @@ class Settings(private val file: File) {
             save()
         }
 
+    /** Launches that have shown the line explaining "My wave"; after a few it's left out. */
+    var waveHintShows: Int
+        get() = props.getProperty("waveHintShows")?.toIntOrNull()?.coerceAtLeast(0) ?: 0
+        set(value) {
+            props.setProperty("waveHintShows", value.coerceAtLeast(0).toString())
+            save()
+        }
+
+    /** True on the first [WAVE_HINT_LAUNCHES] launches, counting this one. Call once per launch. */
+    fun takeWaveHint(): Boolean {
+        if (waveHintShows >= WAVE_HINT_LAUNCHES) return false
+        waveHintShows += 1
+        return true
+    }
+
     private fun save() {
         runCatching {
             file.parentFile?.mkdirs()
@@ -23,3 +38,6 @@ class Settings(private val file: File) {
         }
     }
 }
+
+/** How many launches show the line explaining "My wave". */
+const val WAVE_HINT_LAUNCHES = 6

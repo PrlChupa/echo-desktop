@@ -160,6 +160,8 @@ private fun start() {
     val player = Player.create(resolve = server::url)
     val settings = Settings(File(dataDir(), "settings.properties"))
     player?.setVolume(settings.volume)
+    // The line under "My wave" explains it to newcomers: shown on the first few launches only.
+    val showWaveHint = settings.takeWaveHint()
     val shortcuts = Shortcuts()
     application {
         /** The cross only hides the window: music keeps playing, Echo stays in the tray. */
@@ -236,7 +238,7 @@ private fun start() {
                     Text("Для воспроизведения нужен VLC 3 (64-bit): videolan.org", color = Ink.Text)
                 }
             } else {
-                App(library, player, wave, File(dataDir(), "search-history.txt"), shortcuts)
+                App(library, player, wave, File(dataDir(), "search-history.txt"), shortcuts, showWaveHint)
                 LaunchedEffect(Unit) { systemMediaControls(window, player) }
             }
         }
