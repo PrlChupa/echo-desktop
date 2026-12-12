@@ -31,6 +31,9 @@ import androidx.compose.runtime.LaunchedEffect
 import com.sun.jna.Native
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import java.io.File
 import java.util.concurrent.Executors
 import javax.swing.SwingUtilities
@@ -153,6 +156,8 @@ private fun start() {
     )
     val server = AudioServer(cache)
     val player = Player.create(resolve = server::url)
+    val settings = Settings(File(dataDir(), "settings.properties"))
+    player?.setVolume(settings.volume)
     val shortcuts = Shortcuts()
     application {
         /** The cross only hides the window: music keeps playing, Echo stays in the tray. */
@@ -177,6 +182,10 @@ private fun start() {
         }
 
         LaunchedEffect(shows) { if (shows > 0) show() }
+        // The volume survives a restart; written once it stops changing.
+        LaunchedEffect(player) {
+            player?.state?.map { it.volume }?.distinctUntilChanged()?.debounce(500)?.collect { settings.volume = it }
+        }
 
         // The tray wants a plain glyph like its neighbours, not the app tile: white on the dark
         // taskbar, black on the light one.

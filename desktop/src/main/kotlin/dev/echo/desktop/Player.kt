@@ -32,6 +32,8 @@ data class PlayerState(
     /** Upcoming tracks are in random order; turning it off restores the original order. */
     val shuffle: Boolean = false,
     val repeat: Repeat = Repeat.Off,
+    /** 0–100, as VLC counts it. 0 is silence. */
+    val volume: Int = 100,
 ) {
     val current: Track? get() = queue.getOrNull(index)
 }
@@ -83,6 +85,8 @@ class Player private constructor(
         player.events().addMediaPlayerEventListener(object : MediaPlayerEventAdapter() {
             override fun playing(mediaPlayer: MediaPlayer) {
                 if (muted) mediaPlayer.audio().setMute(true)
+                // Some audio outputs start each new stream at their own level: put ours back.
+                mediaPlayer.audio().setVolume(_state.value.volume)
                 retriedId = null
                 startedId = _state.value.current?.id
                 _state.update { it.copy(playing = true, loading = false, error = null) }
@@ -323,6 +327,20 @@ class Player private constructor(
         val s = _state.value
         if (s.positionMs > 3000 || s.index == 0) seek(0) else jump(s.queue, s.index - 1, auto = false)
     }
+
+    /** Sets the loudness, 0–100; takes effect at once, even mid-track. */
+    fun setVolume(volume: Int) {
+        val v = volume.coerceIn(0, 100)
+        if (v > 0) unmutedVolume = v
+        _state.update { it.copy(volume = v) }
+        native { player.audio().setVolume(v) }
+    }
+
+    /** Silence, and back to the level it had before. */
+    fun toggleMute() = setVolume(if (_state.value.volume > 0) 0 else unmutedVolume)
+
+    /** The level to come back to after muting. */
+    @Volatile private var unmutedVolume = 100
 
     fun seek(ms: Long) {
         native { player.controls().setTime(ms) }

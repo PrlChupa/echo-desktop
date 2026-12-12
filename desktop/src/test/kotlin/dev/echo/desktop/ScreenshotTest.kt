@@ -9,6 +9,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.onNodeWithTag
 import dev.echo.player.data.Library
 import dev.echo.player.data.Track
 import dev.echo.player.data.Wave
@@ -62,6 +64,21 @@ class ScreenshotTest {
 
         runOnIdle { player.play(tracks[1], tracks) }
         shot("2-wave-with-bar")
+
+        // Dragging the time: the page blurs and the target time fills the middle.
+        runOnIdle { player.seek(0) }
+        onNodeWithTag("time-scrubber").performMouseInput {
+            moveTo(centerLeft)
+            press()
+            moveTo(centerLeft + androidx.compose.ui.geometry.Offset(20f, 0f))
+            moveTo(center)
+        }
+        mainClock.advanceTimeBy(500)
+        onNodeWithTag("scrub-readout").assertExists()
+        shot("10-scrubbing")
+        onNodeWithTag("time-scrubber").performMouseInput { release() }
+        mainClock.advanceTimeBy(500)
+        onNodeWithTag("scrub-readout").assertDoesNotExist()
 
         onNodeWithText("Моё").performClick()
         shot("3-mine")

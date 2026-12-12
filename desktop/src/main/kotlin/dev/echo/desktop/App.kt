@@ -89,6 +89,7 @@ fun App(library: Library, player: Player, wave: Wave, searchHistory: File? = nul
         var queueOpen by remember { mutableStateOf(false) }
         val sheet = rememberPlayerSheetState()
         val haze = rememberHazeState()
+        val scrub = remember { ScrubState() }
         var dialog by remember { mutableStateOf<Dialog?>(null) }
         var toast by remember { mutableStateOf<String?>(null) }
         val state by player.state.collectAsState()
@@ -112,6 +113,9 @@ fun App(library: Library, player: Player, wave: Wave, searchHistory: File? = nul
                         player.toggle()
                         true
                     }
+                    // Louder and quieter, like other players. A focused text field takes the arrows first.
+                    Key.DirectionUp -> { player.setVolume(player.state.value.volume + 5); true }
+                    Key.DirectionDown -> { player.setVolume(player.state.value.volume - 5); true }
                     Key.Escape -> when {
                         sheet.isOpen -> { sheet.close(); true }
                         queueOpen -> { queueOpen = false; true }
@@ -200,9 +204,9 @@ fun App(library: Library, player: Player, wave: Wave, searchHistory: File? = nul
         val bottomInset = if (state.current != null) PlayerBarHeight else 0.dp
         val soundOn = state.playing
 
-        CompositionLocalProvider(LocalHaze provides haze) {
+        CompositionLocalProvider(LocalHaze provides haze, LocalScrub provides scrub) {
             Box(Modifier.fillMaxSize().background(Ink.Background)) {
-                Row(Modifier.fillMaxSize().hazeSource(haze)) {
+                Row(Modifier.fillMaxSize().scrubFocus().hazeSource(haze)) {
                     Sidebar(
                         selected = when (screen) {
                             Screen.Wave -> Screen.Wave
@@ -314,6 +318,10 @@ fun App(library: Library, player: Player, wave: Wave, searchHistory: File? = nul
                         },
                     )
                 }
+
+                // The large time while scrubbing from the bar, over the blurred page (the full
+                // player shows its own over the cover).
+                if (!sheet.visible) ScrubReadout(Modifier.fillMaxSize().padding(bottom = bottomInset))
 
                 if (sheet.visible && state.current != null) {
                     FullPlayer(

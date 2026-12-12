@@ -52,6 +52,7 @@ import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -120,6 +121,8 @@ fun PlayerBar(
 
         // Right: where the track goes next.
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+            VolumeControl(state.volume, player, sliderWidth = 96.dp)
+            Spacer(Modifier.width(12.dp))
             IconAction(AppIcons.PlaylistAdd, "В плейлист", onClick = onAddToPlaylist)
             Spacer(Modifier.width(4.dp))
             IconAction(AppIcons.Queue, "Очередь", tint = if (queueOpen) Ink.Text else Ink.Muted, onClick = onOpenQueue)
@@ -262,6 +265,13 @@ fun FavoriteButton(isFavorite: Boolean, onToggle: () -> Unit, size: Dp = 36.dp, 
 fun TimeScrubber(state: PlayerState, player: Player, compact: Boolean) {
     var preview by remember { mutableStateOf<Float?>(null) }
     val length = state.lengthMs.coerceAtLeast(1)
+    val scrub = LocalScrub.current
+    val onPreview: (Float?) -> Unit = {
+        if (scrub.preview == null && it != null) scrub.fromMs = state.positionMs
+        scrub.lengthMs = length
+        scrub.preview = it
+        preview = it
+    }
     val shown = preview?.let { (it * length).toLong() } ?: state.positionMs
     val time = MaterialTheme.typography.labelSmall.merge(Figures)
     if (compact) {
@@ -269,9 +279,9 @@ fun TimeScrubber(state: PlayerState, player: Player, compact: Boolean) {
             TimeLabel(formatTime(shown / 1000), time, Modifier.width(40.dp), Alignment.CenterEnd)
             Scrubber(
                 progress = (state.positionMs.toFloat() / length).coerceIn(0f, 1f),
-                onPreview = { preview = it },
+                onPreview = onPreview,
                 onSeek = { player.seek((it * length).toLong()) },
-                modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                modifier = Modifier.weight(1f).padding(horizontal = 8.dp).testTag("time-scrubber"),
             )
             TimeLabel(formatTime(state.lengthMs / 1000), time, Modifier.width(40.dp), Alignment.CenterStart)
         }
@@ -279,7 +289,7 @@ fun TimeScrubber(state: PlayerState, player: Player, compact: Boolean) {
         Column(Modifier.fillMaxWidth()) {
             Scrubber(
                 progress = (state.positionMs.toFloat() / length).coerceIn(0f, 1f),
-                onPreview = { preview = it },
+                onPreview = onPreview,
                 onSeek = { player.seek((it * length).toLong()) },
                 modifier = Modifier.fillMaxWidth(),
                 thin = 5.dp,
@@ -302,7 +312,7 @@ private fun TimeLabel(text: String, style: TextStyle, modifier: Modifier, alignm
 /** Apple-style scrubber: no thumb; the bar thickens under the mouse and follows the drag. */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun Scrubber(
+internal fun Scrubber(
     progress: Float,
     onPreview: (Float?) -> Unit,
     onSeek: (Float) -> Unit,
@@ -348,5 +358,43 @@ private fun Scrubber(
                 cornerRadius = r,
             )
         }
+    }
+}
+
+/**
+ * The speaker toggles silence; the bar beside it sets the level and follows the drag live,
+ * so you hear the change as you make it. The mouse wheel over either nudges it by 5.
+ */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+fun VolumeControl(volume: Int, player: Player, sliderWidth: Dp, big: Boolean = false) {
+    val current by rememberUpdatedState(volume)
+    Row(
+        Modifier
+            .semantics { contentDescription = "Громкость" }
+            .onPointerEvent(PointerEventType.Scroll) { event ->
+                val dy = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
+                if (dy != 0f) player.setVolume(current - (if (dy > 0) 5 else -5))
+            },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconAction(
+            when {
+                volume == 0 -> AppIcons.VolumeOff
+                volume < 50 -> AppIcons.VolumeDown
+                else -> AppIcons.VolumeUp
+            },
+            if (volume == 0) "Включить звук" else "Выключить звук",
+            size = if (big) 44.dp else 32.dp,
+            iconSize = if (big) 22.dp else 18.dp,
+            tint = if (volume == 0) Ink.Faint else Ink.Muted,
+        ) { player.toggleMute() }
+        Spacer(Modifier.width(4.dp))
+        Scrubber(
+            progress = volume / 100f,
+            onPreview = { f -> f?.let { player.setVolume((it * 100).toInt()) } },
+            onSeek = { player.setVolume((it * 100).toInt()) },
+            modifier = Modifier.width(sliderWidth),
+        )
     }
 }

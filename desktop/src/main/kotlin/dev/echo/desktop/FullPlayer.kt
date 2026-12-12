@@ -132,6 +132,7 @@ fun FullPlayer(
             val art = minOf(maxHeight, maxWidth * 0.45f, 560.dp)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(64.dp)) {
                 Box(Modifier.size(art), contentAlignment = Alignment.Center) {
+                    // While scrubbing the cover steps out of focus and the time takes its place.
                     AsyncImage(
                         model = track.thumbnail,
                         contentDescription = null,
@@ -142,8 +143,10 @@ fun FullPlayer(
                             .graphicsLayer { scaleX = artScale; scaleY = artScale }
                             .shadow(40.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black, spotColor = Color.Black)
                             .clip(RoundedCornerShape(16.dp))
-                            .background(Ink.SurfaceHigh),
+                            .background(Ink.SurfaceHigh)
+                            .scrubFocus(),
                     )
+                    ScrubReadout()
                 }
                 Column(Modifier.width(420.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -164,6 +167,10 @@ fun FullPlayer(
                         IconAction(AppIcons.PlaylistAdd, "В плейлист", size = 44.dp, iconSize = 22.dp, onClick = onAddToPlaylist)
                         Spacer(Modifier.width(24.dp))
                         IconAction(AppIcons.Queue, "Очередь", size = 44.dp, iconSize = 22.dp, onClick = onOpenQueue)
+                    }
+                    Spacer(Modifier.height(20.dp))
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        VolumeControl(state.volume, player, sliderWidth = 220.dp, big = true)
                     }
                 }
             }
