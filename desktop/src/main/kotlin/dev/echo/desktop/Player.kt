@@ -295,6 +295,11 @@ class Player private constructor(
         }
     }
 
+    /** Pauses if it plays; otherwise nothing. */
+    fun pause() {
+        if (_state.value.playing) native { player.controls().setPause(true) }
+    }
+
     fun toggle() {
         val s = _state.value
         when {

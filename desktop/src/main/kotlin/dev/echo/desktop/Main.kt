@@ -182,6 +182,8 @@ private fun start() {
     val player = Player.create(resolve = server::url)
     val settings = Settings(File(dataDir(), "settings.properties"))
     player?.setVolume(settings.volume)
+    // Headphones unplugged or Bluetooth gone: pause instead of playing on through the speakers.
+    player?.let { p -> AudioOutputs.watch(onLost = p::pause) }
     // The line under "My wave" explains it to newcomers: shown on the first few launches only.
     val showWaveHint = settings.takeWaveHint()
     val shortcuts = Shortcuts()
