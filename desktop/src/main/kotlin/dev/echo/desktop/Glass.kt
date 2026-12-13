@@ -40,11 +40,11 @@ private fun glassStyle(p: Palette) = HazeBlurStyle {
 }
 
 /**
- * The outer edge. On dark it is light catching the top edge; on light, white glass on a white page
- * would have no edge at all, so it is a fine dark line, a touch deeper at the bottom.
+ * The outer edge. On dark it is light catching the top edge and fading down; on light it is the
+ * same edge in ink: darkest along the top, fading down, so the capsule is outlined like on dark.
  */
 private fun rimOf(p: Palette) = if (p.light) {
-    Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.07f), Color.Black.copy(alpha = 0.13f)))
+    Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.5f), Color.Black.copy(alpha = 0.16f)))
 } else {
     Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.05f)))
 }

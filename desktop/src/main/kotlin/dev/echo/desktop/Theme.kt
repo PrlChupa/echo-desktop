@@ -82,7 +82,8 @@ class Palette(
             surface = Color(0xFFF0F0F2),
             surfaceHigh = Color(0xFFE8E8ED),
             surfaceHighest = Color(0xFFDCDCE1),
-            hairline = Color(0x14000000),
+            // As clear on white as the dark theme's white line is on black.
+            hairline = Color(0x21000000),
             hover = Color(0x0A000000),
             text = Color(0xFF1D1D1F),
             muted = Color(0xFF6E6E73),
