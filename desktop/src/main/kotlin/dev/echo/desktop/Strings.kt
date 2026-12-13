@@ -144,6 +144,9 @@ abstract class Strings {
     abstract val showDetails: String
     abstract val hideDetails: String
     abstract val sendOnGitHub: String
+    abstract val sendOnTelegram: String
+    abstract val sentTelegram: String
+    abstract val sentTelegramWithScreenshot: String
     abstract val copyReport: String
     abstract val sentWithScreenshot: String
     abstract val sent: String

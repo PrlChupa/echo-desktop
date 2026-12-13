@@ -16,6 +16,9 @@ import java.time.format.DateTimeFormatter
 /** Where problem reports go: a new issue in the public repository, filled in by Echo. */
 const val ISSUES_URL = "https://github.com/PrlChupa/echo-desktop/issues/new"
 
+/** The developer's Telegram: reports can go straight to a chat with him. */
+const val TELEGRAM_USER = "TomiRoba"
+
 /**
  * The last lines Echo wrote to its error stream, with the time each came: what went wrong
  * lately, for a problem report. Everything still reaches the real stream too.
@@ -166,6 +169,45 @@ fun reportTitle(description: String): String {
         else -> first.take(67).trimEnd() + "…"
     }
 }
+
+/**
+ * The report as a Telegram message: plain text, no Markdown, under Telegram's 4096 characters.
+ * A long log loses its oldest lines first, so the words and the newest errors stay.
+ */
+fun telegramText(description: String, diagnostics: Diagnostics, maxLength: Int = 3_500): String {
+    fun build(log: List<String>, crash: String?) = buildString {
+        appendLine("${S.problemIn} Echo ${diagnostics.version}")
+        appendLine()
+        appendLine(description.trim().ifEmpty { "—" })
+        appendLine()
+        appendLine("${S.reportCode}: ${diagnostics.code}")
+        appendLine("Echo ${diagnostics.version} · ${diagnostics.os}")
+        appendLine("Java ${diagnostics.java} · VLC ${diagnostics.vlc ?: "—"}")
+        appendLine("${S.language}: ${diagnostics.language}, ${S.theme}: ${diagnostics.theme}")
+        diagnostics.playerError?.let { appendLine("${S.lastError}: $it") }
+        if (log.isNotEmpty() || crash != null) {
+            appendLine()
+            log.forEach { appendLine(it) }
+            crash?.let { if (log.isNotEmpty()) appendLine(); appendLine(it) }
+        }
+    }.trimEnd()
+    var log = diagnostics.log
+    var crash = diagnostics.crash
+    var text = build(log, crash)
+    while (text.length > maxLength) {
+        when {
+            log.isNotEmpty() -> log = log.drop(1)
+            crash != null -> crash = null
+            else -> return text.take(maxLength - 1) + "…"
+        }
+        text = build(log, crash)
+    }
+    return text
+}
+
+/** A link that opens the chat with the developer, the message already typed. */
+fun telegramUrl(text: String): String =
+    "https://t.me/$TELEGRAM_USER?text=" + URLEncoder.encode(text, Charsets.UTF_8).replace("+", "%20")
 
 /**
  * A link to a new issue with the title and the body filled in. Browsers and GitHub cut long

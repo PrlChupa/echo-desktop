@@ -400,7 +400,18 @@ private fun ReportProblem(player: Player?) {
 
         Spacer(Modifier.height(16.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            CapsuleButton(S.sendOnGitHub, primary = true, modifier = Modifier.testTag("report-send")) {
+            // Telegram first: most people have it, not everyone has GitHub.
+            CapsuleButton(S.sendOnTelegram, primary = true, modifier = Modifier.testTag("report-telegram")) {
+                asked++
+                val report = Diagnostics.collect(player?.vlcVersion, player?.state?.value?.error)
+                val message = telegramText(text, report)
+                // The clipboard holds one thing: the screenshot if there is one (the text is in the
+                // link), otherwise the text, in case Telegram doesn't fill it in.
+                shot.let { if (it != null) Clipboard.putImage(it) else Clipboard.putText(message) }
+                runCatching { java.awt.Desktop.getDesktop().browse(java.net.URI(telegramUrl(message))) }
+                note = if (shot != null) S.sentTelegramWithScreenshot else S.sentTelegram
+            }
+            CapsuleButton(S.sendOnGitHub, modifier = Modifier.testTag("report-send")) {
                 asked++
                 val report = Diagnostics.collect(player?.vlcVersion, player?.state?.value?.error)
                 val body = reportBody(text, report, withScreenshot = shot != null)

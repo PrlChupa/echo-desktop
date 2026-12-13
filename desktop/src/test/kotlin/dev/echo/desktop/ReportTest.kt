@@ -60,6 +60,22 @@ class ReportTest {
         assertFalse("старые уходят", decoded.contains("line number 1 with"))
     }
 
+    /** The Telegram message is plain, fits Telegram, and opens the chat with the developer. */
+    @Test
+    fun telegramMessageFitsAndKeepsTheWords() {
+        val log = (1..400).map { "12:00:%02d  line number $it with some words".format(it % 60) }
+        val text = telegramText("Мои слова", diagnostics(log))
+        assertTrue(text.length <= 3_500)
+        assertTrue(text.contains("Мои слова"))
+        assertTrue(text.contains(diagnostics().code))
+        assertTrue("свежие строки остаются", text.contains("line number 400"))
+        assertFalse("старые уходят", text.contains("line number 1 with"))
+        assertFalse("без разметки GitHub", text.contains("###") || text.contains("```"))
+        val url = telegramUrl(text)
+        assertTrue(url.startsWith("https://t.me/TomiRoba?text="))
+        assertEquals(text, URLDecoder.decode(url.substringAfter("text="), Charsets.UTF_8))
+    }
+
     @Test
     fun pathsDontNameThePerson() {
         val home = System.getProperty("user.home")
