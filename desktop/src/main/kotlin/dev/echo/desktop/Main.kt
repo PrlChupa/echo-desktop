@@ -146,6 +146,8 @@ private fun reportCrash(e: Throwable) {
 }
 
 fun main() {
+    // Keeps the last errors for a problem report.
+    ErrorLog.install()
     // A failure on a background thread is only written down: the app keeps running, as before.
     Thread.setDefaultUncaughtExceptionHandler { _, e ->
         runCatching { File(dataDir(), "crash.log").appendText("${java.time.LocalDateTime.now()}\n${e.stackTraceToString()}\n") }
@@ -227,6 +229,10 @@ private fun start() {
 
         LaunchedEffect(shows) { if (shows > 0) show() }
         LaunchedEffect(quits) { if (quits > 0) quit() }
+        // A track that failed goes into the problem report's log too.
+        LaunchedEffect(player) {
+            player?.state?.map { it.error }?.distinctUntilChanged()?.collect { e -> if (e != null) ErrorLog.add("Player: $e") }
+        }
         // Music started some other way after the headphones went: they no longer bring it back.
         LaunchedEffect(player) {
             player?.state?.map { it.playing }?.distinctUntilChanged()?.collect { if (it) unplug.played() }

@@ -38,6 +38,10 @@ class SettingsTest {
     fun languageFollowsTheSystemUntilPicked() {
         assertEquals(Language.Ru, Language.ofSystem(java.util.Locale.forLanguageTag("ru-RU")))
         assertEquals(Language.Ru, Language.ofSystem(java.util.Locale.forLanguageTag("kk-KZ")))
-        assertEquals(Language.En, Language.ofSystem(java.util.Locale.forLanguageTag("de-DE")))
+        assertEquals(Language.Uk, Language.ofSystem(java.util.Locale.forLanguageTag("uk-UA")))
+        assertEquals(Language.De, Language.ofSystem(java.util.Locale.forLanguageTag("de-AT")))
+        assertEquals(Language.Ja, Language.ofSystem(java.util.Locale.forLanguageTag("ja-JP")))
+        assertEquals(Language.Zh, Language.ofSystem(java.util.Locale.forLanguageTag("zh-CN")))
+        assertEquals(Language.En, Language.ofSystem(java.util.Locale.forLanguageTag("sv-SE")))
     }
 }

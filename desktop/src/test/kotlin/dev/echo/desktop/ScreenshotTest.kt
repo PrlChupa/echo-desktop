@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -147,13 +148,26 @@ class ScreenshotTest {
             onNodeWithContentDescription("Свернуть").performClick()
             mainClock.advanceTimeBy(800)
             onNodeWithTag("nav-settings").performClick()
-            onNodeWithTag("language-1").performClick()
+            onNodeWithTag("language").performClick()
+            onNodeWithTag("language-en").performClick()
             onNodeWithTag("theme-0").performClick()
             mainClock.advanceTimeBy(800)
             shot("18-settings-english")
             onNodeWithText("Wave").performClick()
             mainClock.advanceTimeBy(800)
             shot("19-wave-english")
+            // Languages in other scripts: the fonts must have their letters.
+            for (code in listOf("ja", "ko", "zh")) {
+                runOnIdle { Lang.current = Language.of(code)!! }
+                mainClock.advanceTimeBy(800)
+                shot("20-wave-$code")
+            }
+            runOnIdle { Lang.current = Language.Ru }
+            onNodeWithTag("nav-settings").performClick()
+            onNodeWithTag("report-text").performTextInput("После перемотки пропал звук")
+            onNodeWithText("Что ещё попадёт в отчёт").performClick()
+            mainClock.advanceTimeBy(800)
+            shot("21-report")
         } finally {
             Ink.mode = ThemeMode.Dark
             Lang.current = Language.Ru

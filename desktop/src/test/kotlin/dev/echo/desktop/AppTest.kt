@@ -48,7 +48,8 @@ class AppTest {
             assertEquals(ThemeMode.Light, Ink.mode)
             assertEquals(Palette.Light.background, Ink.Background)
 
-            onNode(hasTestTag("language-1")).performClick()
+            onNode(hasTestTag("language")).performClick()
+            onNode(hasTestTag("language-en")).performClick()
             onAllNodesWithText("Settings")[0].assertIsDisplayed() // the title and the sidebar
             onNodeWithText("Version ${AppVersion.name}").assertIsDisplayed()
             // The whole window speaks it, not only this page.

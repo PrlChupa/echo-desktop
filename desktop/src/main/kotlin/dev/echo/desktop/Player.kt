@@ -295,6 +295,9 @@ class Player private constructor(
         }
     }
 
+    /** The version of VLC doing the playing, for problem reports. */
+    val vlcVersion: String? by lazy { native { factory.application().version() } }
+
     /** Plays on from where it paused; nothing if it plays already or there's no track. */
     fun resume() {
         val s = _state.value

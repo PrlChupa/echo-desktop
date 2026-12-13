@@ -43,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
@@ -277,7 +278,7 @@ fun App(
                                 levels = levels?.takeIf { it.first == playingId }?.second,
                                 showHint = showWaveHint,
                             )
-                            Screen.Settings -> SettingsScreen(bottomInset)
+                            Screen.Settings -> SettingsScreen(bottomInset, player)
                             Screen.Search -> SearchScreen(search, playingId, play, trackMenu(null), soundOn, bottomInset)
                             Screen.Mine -> MineScreen(
                                 favorites = favorites,
@@ -514,10 +515,10 @@ private fun Toast(text: String?, modifier: Modifier) {
         Text(
             last,
             style = MaterialTheme.typography.titleSmall,
-            color = Ink.Background,
+            color = Ink.Text,
             modifier = Modifier
-                .clip(CircleShape)
-                .background(Ink.Text)
+                .shadow(16.dp, CircleShape, ambientColor = Color.Black.copy(alpha = 0.4f), spotColor = Color.Black.copy(alpha = 0.4f))
+                .glass(CircleShape)
                 .padding(horizontal = 18.dp, vertical = 10.dp),
         )
     }

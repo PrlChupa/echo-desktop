@@ -1,6 +1,23 @@
 package dev.echo.desktop
 
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontFamily
+import java.awt.image.BufferedImage
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -147,7 +164,7 @@ fun <T> SegmentedControl(
 
 /** Settings: the theme, the language, and which Echo this is. */
 @Composable
-fun SettingsScreen(bottomInset: Dp = 0.dp) {
+fun SettingsScreen(bottomInset: Dp = 0.dp, player: Player? = null) {
     Column(
         Modifier
             .fillMaxSize()
@@ -175,17 +192,11 @@ fun SettingsScreen(bottomInset: Dp = 0.dp) {
                     )
                 }
                 Hairline()
-                SettingRow(S.language, null) {
-                    SegmentedControl(
-                        options = Language.entries,
-                        selected = Lang.current,
-                        label = { it.nativeName },
-                        onSelect = { Lang.current = it },
-                        modifier = Modifier.width(220.dp),
-                        tag = "language",
-                    )
-                }
+                SettingRow(S.language, null) { LanguagePicker() }
             }
+
+            Spacer(Modifier.height(28.dp))
+            Group(S.help) { ReportProblem(player) }
 
             Spacer(Modifier.height(28.dp))
             Group(S.about) { About() }
@@ -259,3 +270,163 @@ private fun About() {
         }
     }
 }
+
+/** The current language; a click lists all of them, each named in itself. */
+@Composable
+private fun LanguagePicker() {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Row(
+            Modifier
+                .height(32.dp)
+                .clip(RoundedCornerShape(9.dp))
+                .background(Ink.SurfaceHigh)
+                .testTag("language")
+                .tappable(pressed = 0.97f) { open = true }
+                .padding(start = 14.dp, end = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(Lang.current.nativeName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = Ink.Text)
+            Spacer(Modifier.width(6.dp))
+            Icon(AppIcons.ChevronDown, null, Modifier.size(18.dp), tint = Ink.Muted)
+        }
+        EchoMenu(open, onDismiss = { open = false }) {
+            Language.entries.forEach { language ->
+                MenuItem(
+                    language.nativeName,
+                    color = if (language == Lang.current) Ink.Text else Ink.Muted,
+                    tag = "language-${language.code}",
+                ) {
+                    Lang.current = language
+                    open = false
+                }
+            }
+        }
+    }
+}
+
+/**
+ * "Something went wrong": a few words, a screenshot if there is one, and Echo adds what it knows
+ * (version, system, recent errors). It goes out as a ready GitHub issue; the screenshot waits on
+ * the clipboard, to be pasted there with Ctrl+V. Or the whole report is copied, to send anywhere.
+ */
+@Composable
+private fun ReportProblem(player: Player?) {
+    var text by remember { mutableStateOf("") }
+    var shot by remember { mutableStateOf<BufferedImage?>(null) }
+    var showDetails by remember { mutableStateOf(false) }
+    var note by remember { mutableStateOf<String?>(null) }
+    // Read again whenever it's looked at or sent, so it holds the latest errors.
+    var asked by remember { mutableStateOf(0) }
+    val diagnostics = remember(asked, showDetails, Lang.current) {
+        Diagnostics.collect(player?.vlcVersion, player?.state?.value?.error)
+    }
+
+    Column(Modifier.fillMaxWidth().padding(20.dp)) {
+        Text(S.reportProblem, style = MaterialTheme.typography.bodyLarge, color = Ink.Text)
+        Spacer(Modifier.height(2.dp))
+        Text(S.reportHint, style = MaterialTheme.typography.bodySmall, color = Ink.Faint)
+        Spacer(Modifier.height(12.dp))
+        OutlinedTextField(
+            value = text,
+            onValueChange = { text = it; note = null },
+            placeholder = { Text(S.reportPlaceholder, color = Ink.Faint) },
+            minLines = 4,
+            maxLines = 10,
+            shape = RoundedCornerShape(10.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = Ink.Muted,
+                unfocusedBorderColor = Ink.SurfaceHighest,
+                cursorColor = Ink.Text,
+                focusedTextColor = Ink.Text,
+                unfocusedTextColor = Ink.Text,
+            ),
+            modifier = Modifier.fillMaxWidth().testTag("report-text").textInput(),
+        )
+
+        Spacer(Modifier.height(12.dp))
+        val current = shot
+        if (current == null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CapsuleButton(S.pasteScreenshot) {
+                    val image = Clipboard.image()
+                    if (image != null) shot = image
+                    note = if (image == null) S.noImageInClipboard else null
+                }
+                CapsuleButton(S.chooseFile) {
+                    chooseImage(S.chooseFile)?.let { shot = it; note = null }
+                }
+            }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val bitmap = remember(current) { current.toComposeImageBitmap() }
+                Image(
+                    bitmap, null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.height(64.dp).width(104.dp).clip(RoundedCornerShape(8.dp)).background(Ink.SurfaceHigh),
+                )
+                Spacer(Modifier.width(12.dp))
+                Text(S.screenshotAttached, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, modifier = Modifier.weight(1f))
+                IconAction(AppIcons.Close, S.removeScreenshot, size = 32.dp, iconSize = 18.dp) { shot = null }
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+        Text(
+            if (showDetails) S.hideDetails else S.showDetails,
+            style = MaterialTheme.typography.bodySmall,
+            color = Ink.Muted,
+            modifier = Modifier.clip(RoundedCornerShape(6.dp)).tappable(pressed = 0.98f) { showDetails = !showDetails }.padding(vertical = 4.dp),
+        )
+        AnimatedVisibility(showDetails, enter = fadeIn(Motion.quick()) + expandVertically(Motion.smooth()), exit = fadeOut(Motion.quick()) + shrinkVertically(Motion.smooth())) {
+            SelectionContainer {
+                Text(
+                    // The code fences are for GitHub; here they'd only be noise.
+                    diagnostics.asText().lines().filterNot { it == "```" }.joinToString("\n"),
+                    style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                    color = Ink.Muted,
+                    modifier = Modifier
+                        .padding(top = 8.dp)
+                        .fillMaxWidth()
+                        .heightIn(max = 220.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Ink.Surface)
+                        .verticalScroll(rememberScrollState())
+                        .padding(12.dp)
+                        .testTag("report-details"),
+                )
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            CapsuleButton(S.sendOnGitHub, primary = true, modifier = Modifier.testTag("report-send")) {
+                asked++
+                val report = Diagnostics.collect(player?.vlcVersion, player?.state?.value?.error)
+                val body = reportBody(text, report, withScreenshot = shot != null)
+                shot?.let(Clipboard::putImage)
+                runCatching { java.awt.Desktop.getDesktop().browse(java.net.URI(issueUrl(reportTitle(text), body))) }
+                note = if (shot != null) S.sentWithScreenshot else S.sent
+            }
+            CapsuleButton(S.copyReport, modifier = Modifier.testTag("report-copy")) {
+                asked++
+                val report = Diagnostics.collect(player?.vlcVersion, player?.state?.value?.error)
+                Clipboard.putText(reportTitle(text) + "\n\n" + reportBody(text, report, withScreenshot = false))
+                note = S.copied
+            }
+        }
+        note?.let {
+            Spacer(Modifier.height(10.dp))
+            Text(it, style = MaterialTheme.typography.bodySmall, color = Ink.Muted, modifier = Modifier.testTag("report-note"))
+        }
+    }
+}
+
+/** The system's own file picker, for pictures; null if nothing was picked or it isn't one. */
+private fun chooseImage(title: String): BufferedImage? = runCatching {
+    val dialog = java.awt.FileDialog(null as java.awt.Frame?, title, java.awt.FileDialog.LOAD)
+    dialog.file = "*.png;*.jpg;*.jpeg;*.bmp;*.gif"
+    dialog.isVisible = true
+    val name = dialog.file ?: return null
+    javax.imageio.ImageIO.read(java.io.File(dialog.directory, name))
+}.getOrNull()

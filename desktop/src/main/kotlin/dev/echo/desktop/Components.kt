@@ -37,6 +37,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -234,11 +235,12 @@ fun EchoMenu(expanded: Boolean, onDismiss: () -> Unit, content: @Composable Colu
 }
 
 @Composable
-fun MenuItem(text: String, color: Color = Ink.Text, onClick: () -> Unit) {
+fun MenuItem(text: String, color: Color = Ink.Text, tag: String? = null, onClick: () -> Unit) {
     DropdownMenuItem(
         text = { Text(text, style = MaterialTheme.typography.bodyMedium) },
         onClick = onClick,
         colors = MenuDefaults.itemColors(textColor = color),
-        modifier = Modifier.height(36.dp).padding(horizontal = 4.dp).clip(RoundedCornerShape(8.dp)),
+        modifier = Modifier.height(36.dp).padding(horizontal = 4.dp).clip(RoundedCornerShape(8.dp))
+            .then(if (tag != null) Modifier.testTag(tag) else Modifier),
     )
 }
