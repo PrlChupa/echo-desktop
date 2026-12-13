@@ -99,6 +99,28 @@ private fun darkTitleBar(window: java.awt.Window) {
     }
 }
 
+private interface UxTheme : com.sun.jna.Library {
+    fun SetWindowThemeAttribute(hwnd: com.sun.jna.Pointer, attribute: Int, options: com.sun.jna.Pointer, size: Int): Int
+}
+
+/**
+ * Leaves the title bar empty: no "Echo" and no icon there, since the sidebar already shows the
+ * mark and the name. The taskbar, Alt+Tab and the tray still show both.
+ */
+private fun blankTitleBar(window: java.awt.Window) {
+    if (!com.sun.jna.Platform.isWindows()) return
+    runCatching {
+        val ux = Native.load("uxtheme", UxTheme::class.java)
+        val hwnd = com.sun.jna.Pointer(Native.getComponentID(window))
+        val noCaptionNoIcon = 0x1 or 0x2 // WTNCA_NODRAWCAPTION | WTNCA_NODRAWICON
+        val options = com.sun.jna.Memory(8).apply {
+            setInt(0, noCaptionNoIcon) // dwFlags
+            setInt(4, noCaptionNoIcon) // dwMask
+        }
+        ux.SetWindowThemeAttribute(hwnd, 1 /* WTA_NONCLIENT */, options, 8)
+    }
+}
+
 /**
  * A window app has no console, so a crash would just close it. Instead the reason goes to
  * %APPDATA%\Echo\crash.log and a message box says where to find it.
@@ -225,6 +247,7 @@ private fun start() {
                 window.minimumSize = java.awt.Dimension(960, 640)
                 window.background = java.awt.Color.BLACK
                 darkTitleBar(window)
+                blankTitleBar(window)
             }
             // Coming back from the tray (or from a second launch): in front, not behind other windows.
             LaunchedEffect(visible, shows) {

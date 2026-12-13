@@ -244,6 +244,7 @@ fun App(
                         },
                         onSelect = { screen = it },
                         bottomInset = bottomInset,
+                        soundOn = soundOn,
                     )
                     AnimatedContent(
                         targetState = screen,
@@ -423,20 +424,21 @@ fun App(
     }
 }
 
-/**
- * The three places. No wordmark: the window's title bar already says Echo. The selection is a
- * quiet surface step, not a color.
- */
+/** Wordmark (its bars move while music plays) and the three places. The selection is a quiet surface step, not a color. */
 @Composable
-private fun Sidebar(selected: Screen, onSelect: (Screen) -> Unit, bottomInset: androidx.compose.ui.unit.Dp) {
+private fun Sidebar(selected: Screen, onSelect: (Screen) -> Unit, bottomInset: androidx.compose.ui.unit.Dp, soundOn: Boolean) {
     Column(
         Modifier
             .width(232.dp)
             .fillMaxHeight()
             .background(Ink.Raised)
-            // In line with the top of the page beside it.
-            .padding(start = 12.dp, end = 12.dp, top = 30.dp, bottom = bottomInset + 16.dp),
+            .padding(start = 12.dp, end = 12.dp, top = 24.dp, bottom = bottomInset + 16.dp),
     ) {
+        Row(Modifier.padding(start = 12.dp, bottom = 28.dp), verticalAlignment = Alignment.CenterVertically) {
+            LevelMeter(playing = soundOn, color = Ink.Text)
+            Spacer(Modifier.width(10.dp))
+            Text("Echo", style = MaterialTheme.typography.titleLarge, color = Ink.Text)
+        }
         NavItem("Волна", AppIcons.Wave, selected == Screen.Wave) { onSelect(Screen.Wave) }
         NavItem("Поиск", AppIcons.Search, selected == Screen.Search) { onSelect(Screen.Search) }
         NavItem("Моё", AppIcons.Library, selected == Screen.Mine) { onSelect(Screen.Mine) }
