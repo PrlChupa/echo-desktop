@@ -79,5 +79,7 @@ tasks.withType<org.jetbrains.compose.desktop.application.tasks.AbstractJPackageT
     .matching { it.name.startsWith("packageExe") || it.name.startsWith("packageMsi") || it.name.startsWith("packageReleaseExe") || it.name.startsWith("packageReleaseMsi") }
     .configureEach {
         dependsOn(prepareInstallerResources)
+        // An input too, so a change to main.wxs builds the installer again.
+        inputs.dir(installerResources)
         freeArgs.addAll("--resource-dir", installerResources.get().asFile.absolutePath)
     }

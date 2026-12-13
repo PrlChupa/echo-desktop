@@ -1,8 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  jpackage's own main.wxs (JDK 21) plus one step, marked "Echo:" below: before anything is
-  replaced, close a running Echo (packaging/close-echo.ps1, filled in as @CLOSE_ECHO@ by the
-  prepareInstallerResources task in build.gradle.kts).
+  jpackage's own main.wxs (JDK 21) plus a few changes, marked "Echo:" below:
+  - before anything is replaced, close a running Echo (packaging/close-echo.ps1, filled in as
+    @CLOSE_ECHO@ by the prepareInstallerResources task in build.gradle.kts);
+  - every build is a product of its own (a new ProductCode), and one of the same version replaces
+    the installed one. jpackage derives the ProductCode from the version, so two builds of 1.0.18
+    looked like the same product with different contents: Windows refused the second with error
+    1638 ("another version is already installed"), and the installer only beeped.
 -->
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi"
      xmlns:util="http://schemas.microsoft.com/wix/UtilExtension">
@@ -30,8 +34,9 @@
     <?define JpUpgradeVersionOnlyDetectDowngrade="yes"?>
   <?endif?>
 
+  <!-- Echo: Id="*", a new ProductCode for every build (jpackage had $(var.JpProductCode)). -->
   <Product
-    Id="$(var.JpProductCode)"
+    Id="*"
     Name="$(var.JpAppName)"
     Language="$(var.JpProductLanguage)"
     Version="$(var.JpAppVersion)"
@@ -48,13 +53,14 @@
 
     <Media Id="1" Cabinet="Data.cab" EmbedCab="yes" />
 
+    <!-- Echo: IncludeMaximum="yes" on the first entry, so a build of the same version replaces the installed one. -->
     <Upgrade Id="$(var.JpProductUpgradeCode)">
       <UpgradeVersion
         OnlyDetect="$(var.JpUpgradeVersionOnlyDetectUpgrade)"
         Property="JP_UPGRADABLE_FOUND"
         Maximum="$(var.JpAppVersion)"
         MigrateFeatures="yes"
-        IncludeMaximum="$(var.JpUpgradeVersionOnlyDetectUpgrade)" />
+        IncludeMaximum="yes" />
       <UpgradeVersion
         OnlyDetect="$(var.JpUpgradeVersionOnlyDetectDowngrade)"
         Property="JP_DOWNGRADABLE_FOUND"
