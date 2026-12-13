@@ -46,6 +46,8 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
@@ -60,10 +62,17 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.echo.player.data.Track
 
-/** Height of the bar, so lists can scroll under the glass and still end above it. */
-val PlayerBarHeight = 88.dp
+/** The glass capsule itself, and the gap around it. */
+private val BarHeight = 80.dp
+private val BarMargin = 12.dp
 
-/** Floating glass bar along the bottom of the window. The cover opens the full player. */
+/** Room the bar takes at the bottom, so lists can scroll under the glass and still end above it. */
+val PlayerBarHeight = BarHeight + BarMargin * 2
+
+/**
+ * A floating glass capsule over the bottom of the window, like the mini player on Android: the
+ * page scrolls on underneath and shows through, blurred. The cover opens the full player.
+ */
 @Composable
 fun PlayerBar(
     state: PlayerState,
@@ -80,9 +89,11 @@ fun PlayerBar(
     Row(
         modifier
             .fillMaxWidth()
-            .height(PlayerBarHeight)
-            .glass(rim = false)
-            .padding(horizontal = 20.dp),
+            .padding(BarMargin)
+            .height(BarHeight)
+            .shadow(24.dp, BarShape, ambientColor = Color.Black.copy(alpha = 0.5f), spotColor = Color.Black.copy(alpha = 0.5f))
+            .glass(BarShape)
+            .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Left: what plays.
@@ -129,6 +140,8 @@ fun PlayerBar(
         }
     }
 }
+
+private val BarShape = RoundedCornerShape(24.dp)
 
 /** Shuffle, previous, play/pause, next, repeat. An endless queue has no order to shuffle and no end to repeat. */
 @Composable

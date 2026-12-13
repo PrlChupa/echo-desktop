@@ -23,7 +23,7 @@ import dev.chrisbanes.haze.blur.hazeBlur
 val LocalHaze = staticCompositionLocalOf<HazeState?> { null }
 
 private fun glassStyle(p: Palette) = HazeBlurStyle {
-    blurRadius(36.dp)
+    blurRadius(28.dp)
     backgroundColor(p.background)
     colorEffects(listOf(HazeColorEffect.tint(p.glassTint)))
     noiseFactor(0.04f)
@@ -31,10 +31,19 @@ private fun glassStyle(p: Palette) = HazeBlurStyle {
 
 /** Light catching the top edge of the material, fading toward the bottom. */
 private fun rimOf(p: Palette) = if (p.light) {
-    Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.9f), Color.Black.copy(alpha = 0.06f)))
+    Brush.verticalGradient(listOf(Color.White, Color.Black.copy(alpha = 0.08f)))
 } else {
-    Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.03f)))
+    Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.05f)))
 }
+
+/**
+ * The sheen of liquid glass: a soft light pooled along the top of the material and gone by its
+ * middle, so the surface reads as a thick, curved piece of glass rather than a flat tint.
+ */
+private fun sheenOf(p: Palette) = Brush.verticalGradient(
+    0f to Color.White.copy(alpha = if (p.light) 0.55f else 0.07f),
+    0.5f to Color.Transparent,
+)
 
 /**
  * Frosted glass over whatever scrolls underneath. Without a haze source (tests, previews)
@@ -47,13 +56,15 @@ fun Modifier.glass(shape: Shape = RectangleShape, rim: Boolean = true): Modifier
     val palette = Ink.palette
     val style = remember(palette) { glassStyle(palette) }
     val rimBrush = remember(palette) { rimOf(palette) }
+    val sheen = remember(palette) { sheenOf(palette) }
     val clipped = clip(shape)
     val material = if (haze != null) {
         clipped.hazeBlur(input = HazeInput.Sources(haze), style = style)
     } else {
         clipped.background(palette.glassSolid)
     }
-    val edged = if (rim) material.border(0.75.dp, rimBrush, shape) else material
+    val lit = material.background(sheen)
+    val edged = if (rim) lit.border(1.dp, rimBrush, shape) else lit
     return edged.solidToPointer()
 }
 

@@ -33,7 +33,7 @@ fun QueuePanel(state: PlayerState, player: Player, bottomInset: androidx.compose
         Modifier
             .width(380.dp)
             .fillMaxHeight()
-            .padding(top = 12.dp, end = 12.dp, bottom = bottomInset + 12.dp)
+            .padding(top = 12.dp, end = 12.dp, bottom = if (bottomInset > 0.dp) bottomInset else 12.dp)
             .glass(RoundedCornerShape(20.dp))
             .testTag("queue"),
     ) {
