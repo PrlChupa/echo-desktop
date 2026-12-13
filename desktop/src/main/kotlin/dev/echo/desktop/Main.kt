@@ -34,6 +34,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.drop
+import androidx.compose.runtime.snapshotFlow
 import java.io.File
 import java.util.concurrent.Executors
 import javax.swing.SwingUtilities
@@ -86,16 +88,18 @@ private interface Dwm : com.sun.jna.Library {
 }
 
 /** Asks Windows for a black title bar (Windows 11) or at least a dark one (Windows 10). */
-private fun darkTitleBar(window: java.awt.Window) {
+private fun themedTitleBar(window: java.awt.Window, palette: Palette) {
     if (!com.sun.jna.Platform.isWindows()) return
     runCatching {
         val dwm = Native.load("dwmapi", Dwm::class.java)
         val hwnd = com.sun.jna.Pointer(Native.getComponentID(window))
         fun set(attribute: Int, value: Int) = dwm.DwmSetWindowAttribute(hwnd, attribute, com.sun.jna.ptr.IntByReference(value), 4)
-        set(20, 1) // DWMWA_USE_IMMERSIVE_DARK_MODE
-        set(35, 0x00000000) // DWMWA_CAPTION_COLOR: black (COLORREF is 0x00BBGGRR)
-        set(36, 0x00F7F5F5) // DWMWA_TEXT_COLOR
-        set(34, 0x00000000) // DWMWA_BORDER_COLOR
+        // COLORREF is 0x00BBGGRR.
+        fun ref(c: Color) = ((c.blue * 255).toInt() shl 16) or ((c.green * 255).toInt() shl 8) or (c.red * 255).toInt()
+        set(20, if (palette.light) 0 else 1) // DWMWA_USE_IMMERSIVE_DARK_MODE: dark caption buttons on dark
+        set(35, ref(palette.background)) // DWMWA_CAPTION_COLOR
+        set(36, ref(palette.text)) // DWMWA_TEXT_COLOR
+        set(34, ref(palette.background)) // DWMWA_BORDER_COLOR
     }
 }
 
@@ -181,6 +185,9 @@ private fun start() {
     val server = AudioServer(cache)
     val player = Player.create(resolve = server::url)
     val settings = Settings(File(dataDir(), "settings.properties"))
+    Ink.mode = settings.theme
+    Ink.systemLight = windowsAppsAreLight()
+    Lang.current = settings.language
     player?.setVolume(settings.volume)
     // Headphones unplugged or Bluetooth gone: pause instead of playing on through the speakers,
     // and play on when they're back.
@@ -224,6 +231,9 @@ private fun start() {
         LaunchedEffect(player) {
             player?.state?.map { it.playing }?.distinctUntilChanged()?.collect { if (it) unplug.played() }
         }
+        // The theme and the language are remembered as soon as they're picked.
+        LaunchedEffect(Unit) { snapshotFlow { Ink.mode }.drop(1).collect { settings.theme = it } }
+        LaunchedEffect(Unit) { snapshotFlow { Lang.current }.drop(1).collect { settings.language = it } }
         // The volume survives a restart; written once it stops changing.
         LaunchedEffect(player) {
             player?.state?.map { it.volume }?.distinctUntilChanged()?.debounce(500)?.collect { settings.volume = it }
@@ -258,9 +268,14 @@ private fun start() {
         ) {
             LaunchedEffect(Unit) {
                 window.minimumSize = java.awt.Dimension(960, 640)
-                window.background = java.awt.Color.BLACK
-                darkTitleBar(window)
                 blankTitleBar(window)
+            }
+            // The title bar and the window behind the content follow the theme.
+            val palette = Ink.palette
+            LaunchedEffect(palette) {
+                val bg = palette.background
+                window.background = java.awt.Color(bg.red, bg.green, bg.blue)
+                themedTitleBar(window, palette)
             }
             // Coming back from the tray (or from a second launch): in front, not behind other windows.
             LaunchedEffect(visible, shows) {

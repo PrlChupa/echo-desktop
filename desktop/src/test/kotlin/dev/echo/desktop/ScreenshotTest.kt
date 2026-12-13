@@ -116,6 +116,39 @@ class ScreenshotTest {
         shot("7-full-player")
     }
 
+    /** Settings in both themes, and the main pages in the light one. */
+    @Test
+    fun lightTheme() = runDesktopComposeUiTest(1400, 960) {
+        try {
+            tracks.take(4).forEach { library.toggleFavorite(it) }
+            tracks.forEach { library.recordListen(it, completed = true, skipped = false) }
+            library.createPlaylist("Ночь", tracks)
+            setContent { App(library, player, Wave(library)) }
+            runOnIdle { player.play(tracks[1], tracks) }
+            onNodeWithTag("nav-settings").performClick()
+            mainClock.advanceTimeBy(800)
+            shot("12-settings-dark")
+            onNodeWithTag("theme-1").performClick()
+            mainClock.advanceTimeBy(800)
+            shot("13-settings-light")
+            onNodeWithText("Волна").performClick()
+            mainClock.advanceTimeBy(800)
+            shot("14-wave-light")
+            onNodeWithText("Моё").performClick()
+            mainClock.advanceTimeBy(800)
+            shot("15-mine-light")
+            onNodeWithContentDescription("Очередь").performClick()
+            mainClock.advanceTimeBy(800)
+            shot("16-queue-light")
+            onNodeWithContentDescription("Закрыть очередь").performClick()
+            onNodeWithContentDescription("Открыть плеер").performClick()
+            mainClock.advanceTimeBy(800)
+            shot("17-full-player-light")
+        } finally {
+            Ink.mode = ThemeMode.Dark
+        }
+    }
+
     @Test
     fun trayMenu() = runDesktopComposeUiTest(300, 260) {
         setContent {

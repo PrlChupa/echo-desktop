@@ -10,6 +10,11 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -24,51 +29,134 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.PI
 import kotlin.math.pow
 
-/** One neutral ramp, true black at the bottom, as on Android. The only "accent" is white. */
-object Ink {
-    val Background = Color(0xFF000000)
-    val Raised = Color(0xFF0C0C0D)
-    val Surface = Color(0xFF151516)
-    val SurfaceHigh = Color(0xFF1F1F21)
-    val SurfaceHighest = Color(0xFF2A2A2C)
-    val Hairline = Color(0x17FFFFFF)
-    /** A row or button under the mouse: a step up, not a color. */
-    val Hover = Color(0x0FFFFFFF)
+/** Dark (true black, as on Android), light, or whatever Windows uses for apps. */
+enum class ThemeMode { Dark, Light, System }
 
-    val Text = Color(0xFFF5F5F7)
-    val Muted = Color(0xFFA1A1A6)
-    val Faint = Color(0xFF6C6C70)
+/** One neutral ramp. The only "accent" is the far end of it: white on dark, black on light. */
+class Palette(
+    val light: Boolean,
+    val background: Color,
+    val raised: Color,
+    val surface: Color,
+    val surfaceHigh: Color,
+    val surfaceHighest: Color,
+    val hairline: Color,
+    val hover: Color,
+    val text: Color,
+    val muted: Color,
+    val faint: Color,
+    val error: Color,
+    /** The very end of the ramp: pure white on dark, pure black on light. */
+    val bright: Color,
+    /** What glass is tinted with, and its dense stand-in where nothing blurs. */
+    val glassTint: Color,
+    val glassSolid: Color,
+    /** The light catching the top edge of glass. */
+    val rim: Color,
+) {
+    companion object {
+        val Dark = Palette(
+            light = false,
+            background = Color(0xFF000000),
+            raised = Color(0xFF0C0C0D),
+            surface = Color(0xFF151516),
+            surfaceHigh = Color(0xFF1F1F21),
+            surfaceHighest = Color(0xFF2A2A2C),
+            hairline = Color(0x17FFFFFF),
+            hover = Color(0x0FFFFFFF),
+            text = Color(0xFFF5F5F7),
+            muted = Color(0xFFA1A1A6),
+            faint = Color(0xFF6C6C70),
+            error = Color(0xFFE5706A),
+            bright = Color.White,
+            glassTint = Color(0xFF141416).copy(alpha = 0.62f),
+            glassSolid = Color(0xEB121214),
+            rim = Color.White,
+        )
 
-    val Error = Color(0xFFE5706A)
+        /** Apple's light grey ramp: white paper, a slightly grey sidebar, near-black ink. */
+        val Light = Palette(
+            light = true,
+            background = Color(0xFFFFFFFF),
+            raised = Color(0xFFF5F5F7),
+            surface = Color(0xFFF0F0F2),
+            surfaceHigh = Color(0xFFE8E8ED),
+            surfaceHighest = Color(0xFFDCDCE1),
+            hairline = Color(0x14000000),
+            hover = Color(0x0A000000),
+            text = Color(0xFF1D1D1F),
+            muted = Color(0xFF6E6E73),
+            faint = Color(0xFFA1A1A6),
+            error = Color(0xFFD13B30),
+            bright = Color.Black,
+            glassTint = Color(0xFFF7F7F9).copy(alpha = 0.7f),
+            glassSolid = Color(0xF0F5F5F7),
+            rim = Color.White,
+        )
+    }
 }
 
-private val Colors = darkColorScheme(
-    primary = Ink.Text,
-    onPrimary = Ink.Background,
-    primaryContainer = Ink.SurfaceHigh,
-    onPrimaryContainer = Ink.Text,
-    secondary = Ink.Muted,
-    onSecondary = Ink.Background,
-    secondaryContainer = Ink.SurfaceHigh,
-    onSecondaryContainer = Ink.Text,
-    tertiary = Ink.Muted,
-    background = Ink.Background,
-    onBackground = Ink.Text,
-    surface = Ink.Surface,
-    onSurface = Ink.Text,
-    surfaceVariant = Ink.Surface,
-    onSurfaceVariant = Ink.Muted,
-    surfaceContainerLowest = Ink.Background,
-    surfaceContainerLow = Ink.Raised,
-    surfaceContainer = Ink.SurfaceHigh,
-    surfaceContainerHigh = Ink.SurfaceHigh,
-    surfaceContainerHighest = Ink.SurfaceHighest,
+/**
+ * The colors of the moment. Every value is read from state, so switching the theme redraws
+ * whatever uses them: callers just write `Ink.Text`.
+ */
+object Ink {
+    /** Chosen in settings. */
+    var mode by mutableStateOf(ThemeMode.Dark)
+    /** Whether Windows uses the light theme for apps; matters for [ThemeMode.System]. */
+    var systemLight by mutableStateOf(false)
+
+    val palette: Palette
+        get() = when (mode) {
+            ThemeMode.Dark -> Palette.Dark
+            ThemeMode.Light -> Palette.Light
+            ThemeMode.System -> if (systemLight) Palette.Light else Palette.Dark
+        }
+
+    val Background get() = palette.background
+    val Raised get() = palette.raised
+    val Surface get() = palette.surface
+    val SurfaceHigh get() = palette.surfaceHigh
+    val SurfaceHighest get() = palette.surfaceHighest
+    val Hairline get() = palette.hairline
+    /** A row or button under the mouse: a step up, not a color. */
+    val Hover get() = palette.hover
+
+    val Text get() = palette.text
+    val Muted get() = palette.muted
+    val Faint get() = palette.faint
+    val Bright get() = palette.bright
+
+    val Error get() = palette.error
+}
+
+private fun colorsOf(p: Palette) = (if (p.light) lightColorScheme() else darkColorScheme()).copy(
+    primary = p.text,
+    onPrimary = p.background,
+    primaryContainer = p.surfaceHigh,
+    onPrimaryContainer = p.text,
+    secondary = p.muted,
+    onSecondary = p.background,
+    secondaryContainer = p.surfaceHigh,
+    onSecondaryContainer = p.text,
+    tertiary = p.muted,
+    background = p.background,
+    onBackground = p.text,
+    surface = p.surface,
+    onSurface = p.text,
+    surfaceVariant = p.surface,
+    onSurfaceVariant = p.muted,
+    surfaceContainerLowest = p.background,
+    surfaceContainerLow = p.raised,
+    surfaceContainer = p.surfaceHigh,
+    surfaceContainerHigh = p.surfaceHigh,
+    surfaceContainerHighest = p.surfaceHighest,
     surfaceTint = Color.Transparent,
-    outline = Ink.SurfaceHighest,
-    outlineVariant = Ink.Hairline,
-    error = Ink.Error,
-    onError = Ink.Background,
-    scrim = Color(0xB3000000),
+    outline = p.surfaceHighest,
+    outlineVariant = p.hairline,
+    error = p.error,
+    onError = p.background,
+    scrim = if (p.light) Color(0x66000000) else Color(0xB3000000),
 )
 
 /** Size-specific tracking: tight on large titles, neutral on body, a touch open on small labels. */
@@ -91,7 +179,14 @@ private val Type = Typography().let { t ->
 val Figures = TextStyle(fontFeatureSettings = "tnum")
 
 @Composable
-fun EchoTheme(content: @Composable () -> Unit) = MaterialTheme(colorScheme = Colors, typography = Type, content = content)
+fun EchoTheme(content: @Composable () -> Unit) {
+    // Follows Windows switching between light and dark while Echo runs.
+    val systemDark = isSystemInDarkTheme()
+    LaunchedEffect(systemDark) { Ink.systemLight = !systemDark }
+    val palette = Ink.palette
+    val colors = remember(palette) { colorsOf(palette) }
+    MaterialTheme(colorScheme = colors, typography = Type, content = content)
+}
 
 /**
  * Springs in Apple's terms: damping ratio (1 = no overshoot) and response in seconds.

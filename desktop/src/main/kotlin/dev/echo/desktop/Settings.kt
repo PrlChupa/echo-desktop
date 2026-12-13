@@ -16,6 +16,22 @@ class Settings(private val file: File) {
             save()
         }
 
+    /** Dark, light or like Windows. */
+    var theme: ThemeMode
+        get() = ThemeMode.entries.find { it.name == props.getProperty("theme") } ?: ThemeMode.Dark
+        set(value) {
+            props.setProperty("theme", value.name)
+            save()
+        }
+
+    /** The interface language; until one is picked, the system's. */
+    var language: Language
+        get() = Language.of(props.getProperty("language")) ?: Language.ofSystem()
+        set(value) {
+            props.setProperty("language", value.code)
+            save()
+        }
+
     /** Launches that have shown the line explaining "My wave"; after a few it's left out. */
     var waveHintShows: Int
         get() = props.getProperty("waveHintShows")?.toIntOrNull()?.coerceAtLeast(0) ?: 0

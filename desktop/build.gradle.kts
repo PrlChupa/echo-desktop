@@ -12,6 +12,18 @@ kotlin {
     jvmToolchain(21)
 }
 
+/** The version of the app: the installer's and the one shown in settings. */
+val echoVersion = "1.0.20"
+
+// The app reads its version from a resource written here, so it is the same in tests and in the installer.
+val writeVersion by tasks.registering {
+    val out = layout.buildDirectory.dir("generated/version")
+    inputs.property("version", echoVersion)
+    outputs.dir(out)
+    doLast { File(out.get().asFile.apply { mkdirs() }, "echo-version.txt").writeText(echoVersion) }
+}
+sourceSets.main { resources.srcDir(writeVersion) }
+
 dependencies {
     implementation(project(":shared"))
     val composeVersion = "1.13.0"
@@ -37,7 +49,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Exe)
             packageName = "Echo"
-            packageVersion = "1.0.19"
+            packageVersion = echoVersion
             // Latin only: the installer (WiX) uses code page 1252 and fails on Cyrillic.
             description = "Echo music player"
             vendor = "Echo"

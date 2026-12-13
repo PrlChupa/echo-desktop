@@ -152,7 +152,7 @@ fun CapsuleButton(
     val hovered = source.hovered()
     val background by animateColorAsState(
         when {
-            primary -> if (hovered) Color.White else Ink.Text
+            primary -> if (hovered) Ink.Bright else Ink.Text
             hovered -> Ink.SurfaceHighest
             else -> Ink.SurfaceHigh
         },

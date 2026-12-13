@@ -3,6 +3,7 @@ package dev.echo.desktop
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -21,15 +22,19 @@ import dev.chrisbanes.haze.blur.hazeBlur
 /** The content layer that glass surfaces blur. */
 val LocalHaze = staticCompositionLocalOf<HazeState?> { null }
 
-private val GlassStyle = HazeBlurStyle {
+private fun glassStyle(p: Palette) = HazeBlurStyle {
     blurRadius(36.dp)
-    backgroundColor(Ink.Background)
-    colorEffects(listOf(HazeColorEffect.tint(Color(0xFF141416).copy(alpha = 0.62f))))
+    backgroundColor(p.background)
+    colorEffects(listOf(HazeColorEffect.tint(p.glassTint)))
     noiseFactor(0.04f)
 }
 
 /** Light catching the top edge of the material, fading toward the bottom. */
-private val Rim = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.03f)))
+private fun rimOf(p: Palette) = if (p.light) {
+    Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.9f), Color.Black.copy(alpha = 0.06f)))
+} else {
+    Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0.03f)))
+}
 
 /**
  * Frosted glass over whatever scrolls underneath. Without a haze source (tests, previews)
@@ -39,13 +44,16 @@ private val Rim = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.16f),
 @Composable
 fun Modifier.glass(shape: Shape = RectangleShape, rim: Boolean = true): Modifier {
     val haze = LocalHaze.current
+    val palette = Ink.palette
+    val style = remember(palette) { glassStyle(palette) }
+    val rimBrush = remember(palette) { rimOf(palette) }
     val clipped = clip(shape)
     val material = if (haze != null) {
-        clipped.hazeBlur(input = HazeInput.Sources(haze), style = GlassStyle)
+        clipped.hazeBlur(input = HazeInput.Sources(haze), style = style)
     } else {
-        clipped.background(Color(0xEB121214))
+        clipped.background(palette.glassSolid)
     }
-    val edged = if (rim) material.border(0.75.dp, Rim, shape) else material
+    val edged = if (rim) material.border(0.75.dp, rimBrush, shape) else material
     return edged.solidToPointer()
 }
 

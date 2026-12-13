@@ -81,7 +81,7 @@ fun TrackRow(
                 Box(
                     Modifier.size(40.dp).clip(RoundedCornerShape(6.dp)).background(Color.Black.copy(alpha = 0.55f)),
                     contentAlignment = Alignment.Center,
-                ) { LevelMeter(soundOn) }
+                ) { LevelMeter(soundOn, color = Color.White) }
             }
         }
         Spacer(Modifier.width(12.dp))

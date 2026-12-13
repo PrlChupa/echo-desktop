@@ -119,7 +119,7 @@ fun FullPlayer(
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.3f), Color.Black.copy(alpha = 0.85f)))),
+                .background(Brush.verticalGradient(listOf(Ink.Background.copy(alpha = 0.3f), Ink.Background.copy(alpha = 0.85f)))),
         )
 
         IconAction(
@@ -141,7 +141,7 @@ fun FullPlayer(
                         modifier = Modifier
                             .fillMaxSize()
                             .graphicsLayer { scaleX = artScale; scaleY = artScale }
-                            .shadow(40.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black, spotColor = Color.Black)
+                            .shadow(if (Ink.palette.light) 24.dp else 40.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black, spotColor = Color.Black)
                             .clip(RoundedCornerShape(16.dp))
                             .background(Ink.SurfaceHigh)
                             .scrubFocus(),

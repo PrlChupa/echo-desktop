@@ -97,7 +97,7 @@ fun Modifier.scrubFocus(): Modifier {
         .then(if (radius > 0.5.dp) Modifier.blur(radius) else Modifier)
         .drawWithContent {
             drawContent()
-            if (dim > 0f) drawRect(Color.Black.copy(alpha = dim))
+            if (dim > 0f) drawRect(Ink.Background.copy(alpha = dim))
         }
 }
 
@@ -176,8 +176,8 @@ private fun VolumeReadout(scrub: ScrubState) {
                 val level by animateFloatAsState(last / 100f, Motion.quick(), label = "volumeLevel")
                 Canvas(Modifier.width(200.dp).height(6.dp)) {
                     val r = CornerRadius(size.height / 2)
-                    drawRoundRect(Color.White.copy(alpha = 0.16f), cornerRadius = r)
-                    if (level > 0f) drawRoundRect(Color.White, size = Size(size.width * level, size.height), cornerRadius = r)
+                    drawRoundRect(Ink.Text.copy(alpha = 0.16f), cornerRadius = r)
+                    if (level > 0f) drawRoundRect(Ink.Text, size = Size(size.width * level, size.height), cornerRadius = r)
                 }
             }
         }

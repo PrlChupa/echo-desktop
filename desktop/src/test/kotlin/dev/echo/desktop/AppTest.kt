@@ -35,6 +35,28 @@ class AppTest {
     @After
     fun tearDown() = player.release()
 
+    /** The faders at the bottom of the sidebar open settings: the version, the theme, the language. */
+    @Test
+    fun settingsShowTheVersionAndSwitchThemeAndLanguage() = runComposeUiTest {
+        try {
+            setContent { App(library, player, Wave(library)) }
+            onNode(hasTestTag("nav-settings")).performClick()
+            onNodeWithText("Версия ${AppVersion.name}").assertIsDisplayed()
+            assertEquals("версия читается из сборки", true, AppVersion.name.matches(Regex("""\d+\.\d+\.\d+""")))
+
+            onNode(hasTestTag("theme-1")).performClick()
+            assertEquals(ThemeMode.Light, Ink.mode)
+            assertEquals(Palette.Light.background, Ink.Background)
+
+            onNode(hasTestTag("language-1")).performClick()
+            onAllNodesWithText("Settings")[0].assertIsDisplayed() // the title and the sidebar
+            onNodeWithText("Version ${AppVersion.name}").assertIsDisplayed()
+        } finally {
+            Ink.mode = ThemeMode.Dark
+            Lang.current = Language.Ru
+        }
+    }
+
     @Test
     fun favoritesCanBeOpenedAndRemoved() = runComposeUiTest {
         library.toggleFavorite(track("a"))

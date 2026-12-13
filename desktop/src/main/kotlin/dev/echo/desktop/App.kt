@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.ui.platform.testTag
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -80,6 +81,7 @@ sealed interface Screen {
     data object Search : Screen
     data object Mine : Screen
     data object Favorites : Screen
+    data object Settings : Screen
     data class PlaylistScreen(val id: String) : Screen
 }
 
@@ -240,6 +242,7 @@ fun App(
                         selected = when (screen) {
                             Screen.Wave -> Screen.Wave
                             Screen.Search -> Screen.Search
+                            Screen.Settings -> Screen.Settings
                             else -> Screen.Mine
                         },
                         onSelect = { screen = it },
@@ -274,6 +277,7 @@ fun App(
                                 levels = levels?.takeIf { it.first == playingId }?.second,
                                 showHint = showWaveHint,
                             )
+                            Screen.Settings -> SettingsScreen(bottomInset)
                             Screen.Search -> SearchScreen(search, playingId, play, trackMenu(null), soundOn, bottomInset)
                             Screen.Mine -> MineScreen(
                                 favorites = favorites,
@@ -442,11 +446,25 @@ private fun Sidebar(selected: Screen, onSelect: (Screen) -> Unit, bottomInset: a
         NavItem("Волна", AppIcons.Wave, selected == Screen.Wave) { onSelect(Screen.Wave) }
         NavItem("Поиск", AppIcons.Search, selected == Screen.Search) { onSelect(Screen.Search) }
         NavItem("Моё", AppIcons.Library, selected == Screen.Mine) { onSelect(Screen.Mine) }
+        Spacer(Modifier.weight(1f))
+        NavItem(S.settings, selected = selected == Screen.Settings, tag = "nav-settings", onClick = { onSelect(Screen.Settings) }) { tint, hovered ->
+            FadersIcon(tint, active = hovered || selected == Screen.Settings)
+        }
     }
 }
 
 @Composable
-private fun NavItem(text: String, icon: ImageVector, selected: Boolean, onClick: () -> Unit) {
+private fun NavItem(text: String, icon: ImageVector, selected: Boolean, onClick: () -> Unit) =
+    NavItem(text, selected, onClick = onClick) { tint, _ -> Icon(icon, null, Modifier.size(18.dp), tint = tint) }
+
+@Composable
+private fun NavItem(
+    text: String,
+    selected: Boolean,
+    tag: String? = null,
+    onClick: () -> Unit,
+    icon: @Composable (tint: Color, hovered: Boolean) -> Unit,
+) {
     val source = remember { MutableInteractionSource() }
     val hovered = source.hovered()
     val background by animateColorAsState(
@@ -464,13 +482,14 @@ private fun NavItem(text: String, icon: ImageVector, selected: Boolean, onClick:
             .padding(vertical = 2.dp)
             .fillMaxWidth()
             .height(36.dp)
+            .then(if (tag != null) Modifier.testTag(tag) else Modifier)
             .clip(RoundedCornerShape(8.dp))
             .background(background)
             .tappable(pressed = 0.98f, source = source, onClick = onClick)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, null, Modifier.size(18.dp), tint = content)
+        icon(content, hovered)
         Spacer(Modifier.width(12.dp))
         Text(
             text,

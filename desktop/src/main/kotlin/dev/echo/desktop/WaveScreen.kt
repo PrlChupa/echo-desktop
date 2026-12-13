@@ -137,7 +137,7 @@ private fun WaveLines(
                 val stroke = Stroke(width = thick + (thin - thick) * p, cap = StrokeCap.Round)
                 val topLeft = Offset(center.x - r, center.y - r + dropped * fallTo)
                 val arcSize = Size(r * 2, r * 2)
-                val color = Color.White.copy(alpha = alpha)
+                val color = Ink.Text.copy(alpha = alpha)
                 drawArc(color, -half, half * 2, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
                 drawArc(color, 180f - half, half * 2, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
             }
@@ -147,7 +147,7 @@ private fun WaveLines(
         if (drop < 1f) {
             val sinceEmit = (cycle * ARCS) % 1f
             val pulse = 1f + 0.12f * (1f - sinceEmit).let { it * it * it } * calm
-            drawCircle(Color.White.copy(alpha = 1f - drop), radius = dot * pulse, center = Offset(center.x, center.y + drop * fallTo))
+            drawCircle(Ink.Text.copy(alpha = 1f - drop), radius = dot * pulse, center = Offset(center.x, center.y + drop * fallTo))
         }
 
         // The equalizer rises once the dot is gone, from the middle out.
@@ -175,7 +175,7 @@ private fun WaveLines(
                 val h = (barWidth + (tallest - barWidth) * level) * grow
                 val x = center.x - span / 2 + step * i + (step - barWidth) / 2
                 drawRoundRect(
-                    Color.White.copy(alpha = (0.45f + 0.55f * level) * grow),
+                    Ink.Text.copy(alpha = (0.45f + 0.55f * level) * grow),
                     topLeft = Offset(x, center.y - h / 2),
                     size = Size(barWidth, h.coerceAtLeast(barWidth * grow)),
                     cornerRadius = CornerRadius(barWidth / 2),

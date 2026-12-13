@@ -18,4 +18,26 @@ class SettingsTest {
             file.delete()
         }
     }
+
+    /** The theme and the language picked in settings are there after a restart. */
+    @Test
+    fun themeAndLanguageAreRemembered() {
+        val file = File.createTempFile("settings", ".properties").apply { delete() }
+        try {
+            assertEquals(ThemeMode.Dark, Settings(file).theme)
+            Settings(file).theme = ThemeMode.Light
+            Settings(file).language = Language.En
+            assertEquals(ThemeMode.Light, Settings(file).theme)
+            assertEquals(Language.En, Settings(file).language)
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun languageFollowsTheSystemUntilPicked() {
+        assertEquals(Language.Ru, Language.ofSystem(java.util.Locale.forLanguageTag("ru-RU")))
+        assertEquals(Language.Ru, Language.ofSystem(java.util.Locale.forLanguageTag("kk-KZ")))
+        assertEquals(Language.En, Language.ofSystem(java.util.Locale.forLanguageTag("de-DE")))
+    }
 }

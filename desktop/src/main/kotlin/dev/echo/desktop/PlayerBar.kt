@@ -355,9 +355,9 @@ internal fun Scrubber(
     ) {
         Canvas(Modifier.fillMaxWidth().height(thickness)) {
             val r = CornerRadius(size.height / 2)
-            drawRoundRect(Color.White.copy(alpha = 0.16f), cornerRadius = r)
+            drawRoundRect(Ink.Text.copy(alpha = 0.16f), cornerRadius = r)
             drawRoundRect(
-                Color.White.copy(alpha = if (drag != null || hover) 1f else 0.8f),
+                Ink.Text.copy(alpha = if (drag != null || hover) 1f else 0.8f),
                 topLeft = Offset.Zero,
                 size = Size(size.width * shown, size.height),
                 cornerRadius = r,

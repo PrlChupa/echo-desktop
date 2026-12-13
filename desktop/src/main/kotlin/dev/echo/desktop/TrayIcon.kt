@@ -48,3 +48,13 @@ fun windowsTaskbarIsLight(): Boolean = runCatching {
     process.waitFor(3, TimeUnit.SECONDS)
     out.contains("0x1")
 }.getOrDefault(false)
+
+/** True when Windows uses the light theme for apps (Settings → Personalization → Colors). */
+fun windowsAppsAreLight(): Boolean = runCatching {
+    val process = ProcessBuilder(
+        "reg", "query", "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", "/v", "AppsUseLightTheme",
+    ).redirectErrorStream(true).start()
+    val out = process.inputStream.bufferedReader().readText()
+    process.waitFor(3, TimeUnit.SECONDS)
+    out.contains("0x1")
+}.getOrDefault(false)
