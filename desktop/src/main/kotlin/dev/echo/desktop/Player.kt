@@ -295,6 +295,12 @@ class Player private constructor(
         }
     }
 
+    /** Plays on from where it paused; nothing if it plays already or there's no track. */
+    fun resume() {
+        val s = _state.value
+        if (!s.playing && s.current != null) toggle()
+    }
+
     /** Pauses if it plays; otherwise nothing. */
     fun pause() {
         if (_state.value.playing) native { player.controls().setPause(true) }

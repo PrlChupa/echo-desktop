@@ -182,8 +182,15 @@ private fun start() {
     val player = Player.create(resolve = server::url)
     val settings = Settings(File(dataDir(), "settings.properties"))
     player?.setVolume(settings.volume)
-    // Headphones unplugged or Bluetooth gone: pause instead of playing on through the speakers.
-    player?.let { p -> AudioOutputs.watch(onLost = p::pause) }
+    // Headphones unplugged or Bluetooth gone: pause instead of playing on through the speakers,
+    // and play on when they're back.
+    val unplug = UnplugPause()
+    player?.let { p ->
+        AudioOutputs.watch(
+            onLost = { SwingUtilities.invokeLater { if (unplug.lost(p.state.value.playing)) p.pause() } },
+            onBack = { SwingUtilities.invokeLater { if (unplug.back(p.state.value.playing)) p.resume() } },
+        )
+    }
     // The line under "My wave" explains it to newcomers: shown on the first few launches only.
     val showWaveHint = settings.takeWaveHint()
     val shortcuts = Shortcuts()
@@ -213,6 +220,10 @@ private fun start() {
 
         LaunchedEffect(shows) { if (shows > 0) show() }
         LaunchedEffect(quits) { if (quits > 0) quit() }
+        // Music started some other way after the headphones went: they no longer bring it back.
+        LaunchedEffect(player) {
+            player?.state?.map { it.playing }?.distinctUntilChanged()?.collect { if (it) unplug.played() }
+        }
         // The volume survives a restart; written once it stops changing.
         LaunchedEffect(player) {
             player?.state?.map { it.volume }?.distinctUntilChanged()?.debounce(500)?.collect { settings.volume = it }

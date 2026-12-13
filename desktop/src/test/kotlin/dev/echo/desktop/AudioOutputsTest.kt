@@ -32,6 +32,38 @@ class AudioOutputsTest {
         assertFalse(outputLost(OutputSnapshot(null, emptySet()), speakersOnly))
     }
 
+    @Test
+    fun theSameOutputComingBackIsBack() {
+        // Reconnected and Windows plays through it again.
+        assertTrue(outputBack(headphones, OutputSnapshot(headphones, setOf(speakers, headphones))))
+        // Still gone, even if Windows hasn't moved the default yet.
+        assertFalse(outputBack(headphones, OutputSnapshot(headphones, setOf(speakers))))
+        // Back, but the sound goes to the speakers: not ours to start.
+        assertFalse(outputBack(headphones, OutputSnapshot(speakers, setOf(speakers, headphones))))
+        // Some other headphones.
+        assertFalse(outputBack(headphones, OutputSnapshot("other", setOf(speakers, "other"))))
+    }
+
+    @Test
+    fun musicComesBackOnlyIfTheUnplugStoppedIt() {
+        val guard = UnplugPause()
+        assertTrue("играла — пауза", guard.lost(playing = true))
+        assertTrue("наушники вернулись — играет дальше", guard.back(playing = false))
+        assertFalse("второй раз само не включается", guard.back(playing = false))
+
+        // Was paused already when the headphones went: they don't start it.
+        assertFalse(guard.lost(playing = false))
+        assertFalse(guard.back(playing = false))
+
+        // Started on the speakers in between: nothing to do when the headphones return.
+        guard.lost(playing = true)
+        guard.played()
+        assertFalse(guard.back(playing = true))
+        guard.lost(playing = true)
+        guard.played()
+        assertFalse(guard.back(playing = false))
+    }
+
     /** Asks the real Windows: there is a default output and it's among the working ones. */
     @Test
     fun readsTheOutputsOfThisComputer() {

@@ -29,8 +29,40 @@ fun outputLost(before: OutputSnapshot, after: OutputSnapshot): Boolean {
 }
 
 /**
+ * True when the output lost earlier ([lostId]) works again and Windows plays through it: the same
+ * headphones plugged back in, or Bluetooth reconnected.
+ */
+fun outputBack(lostId: String, now: OutputSnapshot): Boolean = lostId in now.activeIds && now.defaultId == lostId
+
+/**
+ * Whether the music stopped because its output went away, so it can come back with it. Starting
+ * the music any other way in between (on the speakers, another track) forgets it.
+ */
+class UnplugPause {
+    @Volatile private var waiting = false
+
+    /** The output went away: true if the music should pause. */
+    fun lost(playing: Boolean): Boolean {
+        if (playing) waiting = true
+        return playing
+    }
+
+    /** The output is back: true if the music should play again. */
+    fun back(playing: Boolean): Boolean {
+        val resume = waiting && !playing
+        waiting = false
+        return resume
+    }
+
+    /** The music started playing. */
+    fun played() {
+        waiting = false
+    }
+}
+
+/**
  * Watches Windows' sound outputs (Core Audio, through JNA by hand like [MediaControls]) and calls
- * [onLost] when the one in use goes away. Windows reports each change at once; a slow check every
+ * [onLost] when the one in use goes away, [onBack] when that one returns. Windows reports each change at once; a slow check every
  * few seconds covers anything it doesn't. If any of it fails, the app runs without the watch.
  */
 object AudioOutputs {
@@ -41,11 +73,12 @@ object AudioOutputs {
      */
     fun watch(
         onLost: () -> Unit,
+        onBack: () -> Unit = {},
         onWatching: () -> Unit = {},
         onError: (Throwable) -> Unit = { System.err.println("Наушники не отслеживаются: ${it.message}") },
     ) {
         if (!Platform.isWindows()) return
-        Thread({ runCatching { run(onLost, onWatching) }.onFailure(onError) }, "audio-outputs")
+        Thread({ runCatching { run(onLost, onBack, onWatching) }.onFailure(onError) }, "audio-outputs")
             .apply { isDaemon = true }.start()
     }
 
@@ -56,13 +89,14 @@ object AudioOutputs {
         return runCatching { withEnumerator(::snapshotOf) }.getOrNull()
     }
 
-    private fun run(onLost: () -> Unit, onWatching: () -> Unit) {
+    private fun run(onLost: () -> Unit, onBack: () -> Unit, onWatching: () -> Unit) {
         initCom()
         val enumerator = createEnumerator()
         val changes = LinkedBlockingQueue<Unit>()
         val client = NotificationClient { changes.offer(Unit) }
         check(invoke(enumerator, ENUM_REGISTER_CALLBACK, client.self)) { "RegisterEndpointNotificationCallback" }
         var last = snapshotOf(enumerator)
+        var lost: String? = null
         onWatching()
         while (true) {
             // Woken by Windows on any change; otherwise looks again every few seconds anyway.
@@ -71,7 +105,14 @@ object AudioOutputs {
             Thread.sleep(SETTLE_MS)
             changes.clear()
             val now = runCatching { snapshotOf(enumerator) }.getOrNull() ?: continue
-            if (outputLost(last, now)) runCatching(onLost)
+            val gone = lost
+            if (outputLost(last, now)) {
+                lost = last.defaultId
+                runCatching(onLost)
+            } else if (gone != null && outputBack(gone, now)) {
+                lost = null
+                runCatching(onBack)
+            }
             last = now
             client.hashCode() // kept alive for as long as Windows may call it
         }
