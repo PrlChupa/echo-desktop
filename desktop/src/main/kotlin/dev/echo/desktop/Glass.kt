@@ -44,7 +44,7 @@ private fun glassStyle(p: Palette) = HazeBlurStyle {
  * same edge in ink: darkest along the top, fading down, so the capsule is outlined like on dark.
  */
 private fun rimOf(p: Palette) = if (p.light) {
-    Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.5f), Color.Black.copy(alpha = 0.16f)))
+    Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.3f), Color.Black.copy(alpha = 0.16f)))
 } else {
     Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.05f)))
 }
