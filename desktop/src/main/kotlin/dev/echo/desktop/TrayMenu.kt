@@ -220,18 +220,18 @@ fun TrayMenu(state: PlayerState?, player: Player?, onOpen: () -> Unit, onQuit: (
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconAction(AppIcons.Previous, "Предыдущий", size = 40.dp, iconSize = 24.dp, tint = Ink.Text) { player.previous() }
+                IconAction(AppIcons.Previous, S.previous, size = 40.dp, iconSize = 24.dp, tint = Ink.Text) { player.previous() }
                 Spacer(Modifier.width(12.dp))
                 PlayDisc(state) { player.toggle() }
                 Spacer(Modifier.width(12.dp))
-                IconAction(AppIcons.Next, "Следующий", size = 40.dp, iconSize = 24.dp, tint = Ink.Text) { player.next() }
+                IconAction(AppIcons.Next, S.next, size = 40.dp, iconSize = 24.dp, tint = Ink.Text) { player.next() }
             }
             Box(Modifier.fillMaxWidth().height(DividerHeight), contentAlignment = Alignment.Center) {
                 Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp).height(1.dp).background(Ink.Hairline))
             }
         }
-        TrayItem("Открыть Echo", AppIcons.Wave, onOpen)
-        TrayItem("Выйти", AppIcons.Close, onQuit)
+        TrayItem(S.openEcho, AppIcons.Wave, onOpen)
+        TrayItem(S.quit, AppIcons.Close, onQuit)
     }
 }
 

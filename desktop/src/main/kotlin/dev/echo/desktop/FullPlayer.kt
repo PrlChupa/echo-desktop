@@ -123,7 +123,7 @@ fun FullPlayer(
         )
 
         IconAction(
-            AppIcons.ChevronDown, "Свернуть",
+            AppIcons.ChevronDown, S.collapse,
             modifier = Modifier.align(Alignment.TopStart).padding(20.dp),
             size = 44.dp, iconSize = 28.dp, tint = Ink.Text,
         ) { sheet.close() }
@@ -152,7 +152,7 @@ fun FullPlayer(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         NowPlayingText(
                             track,
-                            subtitle = state.error ?: if (state.endless) "Моя волна · ${track.artist}" else track.artist,
+                            subtitle = state.error ?: if (state.endless) S.myWaveWith(track.artist) else track.artist,
                             big = true,
                             modifier = Modifier.weight(1f),
                         )
@@ -164,9 +164,9 @@ fun FullPlayer(
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Transport(state, player, big = true) }
                     Spacer(Modifier.height(24.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
-                        IconAction(AppIcons.PlaylistAdd, "В плейлист", size = 44.dp, iconSize = 22.dp, onClick = onAddToPlaylist)
+                        IconAction(AppIcons.PlaylistAdd, S.addToPlaylist, size = 44.dp, iconSize = 22.dp, onClick = onAddToPlaylist)
                         Spacer(Modifier.width(24.dp))
-                        IconAction(AppIcons.Queue, "Очередь", size = 44.dp, iconSize = 22.dp, onClick = onOpenQueue)
+                        IconAction(AppIcons.Queue, S.queue, size = 44.dp, iconSize = 22.dp, onClick = onOpenQueue)
                     }
                     Spacer(Modifier.height(20.dp))
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {

@@ -103,7 +103,7 @@ class SearchState(private val scope: CoroutineScope, private val historyFile: Fi
                 page = result
                 tracks = result.tracks.distinctBy { it.id }
                 canLoadMore = result.hasMore
-                if (result.tracks.isEmpty()) error = "Ничего не нашлось"
+                if (result.tracks.isEmpty()) error = S.nothingFound
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -168,11 +168,11 @@ class SearchState(private val scope: CoroutineScope, private val historyFile: Fi
     }
 
     private fun describe(e: Exception): String = when (e) {
-        is ReCaptchaException -> "YouTube временно ограничил запросы. Попробуй позже"
-        is IOException -> "Нет соединения с YouTube"
+        is ReCaptchaException -> S.youtubeLimited
+        is IOException -> S.noYoutube
         // YouTube's own "nothing found" (or an age check it won't let us past).
-        is org.schabi.newpipe.extractor.search.SearchExtractor.NothingFoundException -> "Ничего не нашлось"
-        else -> "Ошибка поиска: ${e.message ?: e.javaClass.simpleName}"
+        is org.schabi.newpipe.extractor.search.SearchExtractor.NothingFoundException -> S.nothingFound
+        else -> S.searchError(e.message ?: e.javaClass.simpleName)
     }
 
     private companion object {
@@ -206,14 +206,14 @@ fun SearchScreen(
     ) {
         item(key = "field") {
             Column(Modifier.padding(horizontal = 8.dp).widthIn(max = PageMaxWidth)) {
-                LargeTitle("Поиск")
+                LargeTitle(S.navSearch)
                 SearchField(state)
                 Box(Modifier.height(44.dp), contentAlignment = Alignment.CenterStart) {
                     when {
                         state.loading -> Row(verticalAlignment = Alignment.CenterVertically) {
                             CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 1.5.dp, color = Ink.Muted)
                             Spacer(Modifier.width(8.dp))
-                            Text("Ищу", style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
+                            Text(S.searching, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
                         }
                         state.error != null -> Text(state.error!!, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
                     }
@@ -224,7 +224,7 @@ fun SearchScreen(
             if (state.history.isNotEmpty()) {
                 item(key = "historyTitle") {
                     Text(
-                        "Недавние запросы",
+                        S.recentSearches,
                         style = MaterialTheme.typography.titleMedium,
                         color = Ink.Text,
                         modifier = Modifier.padding(start = 8.dp, bottom = 8.dp),
@@ -274,7 +274,7 @@ private fun SearchField(state: SearchState) {
         Spacer(Modifier.width(10.dp))
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (state.query.isEmpty()) {
-                Text("Артисты и треки", style = MaterialTheme.typography.bodyLarge, color = Ink.Faint)
+                Text(S.searchPlaceholder, style = MaterialTheme.typography.bodyLarge, color = Ink.Faint)
             }
             BasicTextField(
                 value = state.query,
@@ -289,7 +289,7 @@ private fun SearchField(state: SearchState) {
             )
         }
         AnimatedVisibility(state.query.isNotEmpty(), enter = fadeIn(Motion.quick()), exit = fadeOut(Motion.quick())) {
-            IconAction(AppIcons.Close, "Очистить поиск", size = 32.dp, iconSize = 18.dp, onClick = state::clear)
+            IconAction(AppIcons.Close, S.clearSearch, size = 32.dp, iconSize = 18.dp, onClick = state::clear)
         }
     }
 }
@@ -312,6 +312,6 @@ private fun HistoryRow(q: String, state: SearchState) {
         Icon(AppIcons.History, null, Modifier.size(18.dp), tint = Ink.Faint)
         Spacer(Modifier.width(12.dp))
         Text(q, style = MaterialTheme.typography.bodyLarge, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        IconAction(AppIcons.Close, "Убрать запрос", size = 32.dp, iconSize = 16.dp, tint = Ink.Faint) { state.forget(q) }
+        IconAction(AppIcons.Close, S.forgetSearch, size = 32.dp, iconSize = 16.dp, tint = Ink.Faint) { state.forget(q) }
     }
 }

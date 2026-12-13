@@ -175,7 +175,7 @@ fun App(
             if (waveLoading) return
             waveMessage = null
             if (!wave.hasSeeds()) {
-                waveMessage = "Добавь пару треков в избранное или послушай что-нибудь — волна подстроится"
+                waveMessage = S.waveNeedsHistory
                 return
             }
             waveLoading = true
@@ -185,7 +185,7 @@ fun App(
                 waveLoading = false
                 if (batch.isEmpty()) {
                     wave.stop()
-                    waveMessage = "Не получилось собрать волну. Проверь интернет"
+                    waveMessage = S.waveFailed
                 } else {
                     player.play(batch.first(), batch, source = { wave.nextBatch() })
                 }
@@ -194,31 +194,31 @@ fun App(
 
         fun addTo(playlist: Playlist, tracks: List<Track>) {
             val added = library.addToPlaylist(playlist.id, tracks)
-            toast = if (added == 0) "Уже есть в «${playlist.name}»" else "Добавлено в «${playlist.name}»"
+            toast = if (added == 0) S.alreadyIn(playlist.name) else S.addedTo(playlist.name)
         }
 
         /** Menu of a track row; [playlist] adds "Убрать из плейлиста" when the row is inside one. */
         fun trackMenu(playlist: Playlist?): @Composable ColumnScope.(Track, () -> Unit) -> Unit = { track, close ->
-            MenuItem("Играть следующим") {
+            MenuItem(S.playNext) {
                 close()
                 player.playNext(track)
-                toast = "Будет следующим"
+                toast = S.willPlayNext
             }
-            MenuItem("В очередь") {
+            MenuItem(S.addToQueue) {
                 close()
                 player.addToQueue(track)
-                toast = "Добавлено в очередь"
+                toast = S.addedToQueue
             }
-            MenuItem(if (track.id in favoriteIds) "Убрать из избранного" else "В избранное") {
+            MenuItem(if (track.id in favoriteIds) S.removeFavorite else S.addFavorite) {
                 close()
                 library.toggleFavorite(track)
             }
-            MenuItem("В плейлист…") {
+            MenuItem(S.addToPlaylistMenu) {
                 close()
                 dialog = Dialog.AddTo(listOf(track))
             }
             if (playlist != null) {
-                MenuItem("Убрать из плейлиста", Ink.Error) {
+                MenuItem(S.removeFromPlaylist, Ink.Error) {
                     close()
                     library.removeFromPlaylist(playlist.id, track.id)
                 }
@@ -226,8 +226,8 @@ fun App(
         }
 
         val playlistMenu: @Composable ColumnScope.(Playlist, () -> Unit) -> Unit = { playlist, close ->
-            MenuItem("Переименовать") { close(); dialog = Dialog.Rename(playlist) }
-            MenuItem("Удалить плейлист", Ink.Error) { close(); dialog = Dialog.Delete(playlist) }
+            MenuItem(S.rename) { close(); dialog = Dialog.Rename(playlist) }
+            MenuItem(S.deletePlaylist, Ink.Error) { close(); dialog = Dialog.Delete(playlist) }
         }
 
         val bottomInset = if (state.current != null) PlayerBarHeight else 0.dp
@@ -289,7 +289,7 @@ fun App(
                                 bottomInset = bottomInset,
                             )
                             Screen.Favorites -> CollectionScreen(
-                                title = "Избранное",
+                                title = S.favorites,
                                 tracks = favorites,
                                 playingId = playingId,
                                 soundOn = soundOn,
@@ -387,20 +387,20 @@ fun App(
         when (val d = dialog) {
             null -> Unit
             is Dialog.NewPlaylist -> NameDialog(
-                title = "Новый плейлист",
+                title = S.newPlaylist,
                 initial = "",
-                confirm = "Создать",
+                confirm = S.create,
                 onConfirm = { name ->
                     library.createPlaylist(name, d.tracks)
-                    if (d.tracks.isNotEmpty()) toast = "Плейлист создан"
+                    if (d.tracks.isNotEmpty()) toast = S.playlistCreated
                     dialog = null
                 },
                 onDismiss = { dialog = null },
             )
             is Dialog.Rename -> NameDialog(
-                title = "Переименовать",
+                title = S.rename,
                 initial = d.playlist.name,
-                confirm = "Сохранить",
+                confirm = S.save,
                 onConfirm = { name ->
                     library.renamePlaylist(d.playlist.id, name)
                     dialog = null
@@ -443,9 +443,9 @@ private fun Sidebar(selected: Screen, onSelect: (Screen) -> Unit, bottomInset: a
             Spacer(Modifier.width(10.dp))
             Text("Echo", style = MaterialTheme.typography.titleLarge, color = Ink.Text)
         }
-        NavItem("Волна", AppIcons.Wave, selected == Screen.Wave) { onSelect(Screen.Wave) }
-        NavItem("Поиск", AppIcons.Search, selected == Screen.Search) { onSelect(Screen.Search) }
-        NavItem("Моё", AppIcons.Library, selected == Screen.Mine) { onSelect(Screen.Mine) }
+        NavItem(S.navWave, AppIcons.Wave, selected == Screen.Wave) { onSelect(Screen.Wave) }
+        NavItem(S.navSearch, AppIcons.Search, selected == Screen.Search) { onSelect(Screen.Search) }
+        NavItem(S.navMine, AppIcons.Library, selected == Screen.Mine) { onSelect(Screen.Mine) }
         Spacer(Modifier.weight(1f))
         NavItem(S.settings, selected = selected == Screen.Settings, tag = "nav-settings", onClick = { onSelect(Screen.Settings) }) { tint, hovered ->
             FadersIcon(tint, active = hovered || selected == Screen.Settings)

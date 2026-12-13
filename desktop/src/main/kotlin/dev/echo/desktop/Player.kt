@@ -115,7 +115,7 @@ class Player private constructor(
                     retriedId = track.id
                     load(s.queue, s.index)
                 } else {
-                    _state.update { it.copy(playing = false, loading = false, error = "Не удалось воспроизвести трек") }
+                    _state.update { it.copy(playing = false, loading = false, error = S.cantPlay) }
                 }
             }
         })
@@ -258,7 +258,7 @@ class Player private constructor(
         loadJob?.cancel()
         loadJob = scope.launch {
             val url = runCatching { resolve(track.id) }.getOrElse { e ->
-                _state.update { it.copy(loading = false, error = "Ошибка: ${e.message}") }
+                _state.update { it.copy(loading = false, error = S.error(e.message)) }
                 return@launch
             }
             // The URL lookup blocks and ignores cancellation, so check again before touching VLC.
@@ -279,7 +279,7 @@ class Player private constructor(
             if (more.isEmpty()) {
                 if (waitingForMore) {
                     waitingForMore = false
-                    _state.update { it.copy(loading = false, error = "Не получилось подобрать ещё. Проверь интернет") }
+                    _state.update { it.copy(loading = false, error = S.cantFindMore) }
                 }
                 return@launch
             }

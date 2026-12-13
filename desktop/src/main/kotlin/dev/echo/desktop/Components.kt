@@ -213,7 +213,7 @@ fun MoreMenu(
 ) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
-        IconAction(AppIcons.MoreHorizontal, "Ещё", tint = tint) { open = true }
+        IconAction(AppIcons.MoreHorizontal, S.more, tint = tint) { open = true }
         EchoMenu(open, onDismiss = { open = false }) { content { open = false } }
     }
 }

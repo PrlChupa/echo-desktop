@@ -138,7 +138,7 @@ private fun reportCrash(e: Throwable) {
     runCatching {
         javax.swing.JOptionPane.showMessageDialog(
             null,
-            "Echo закрылась из-за ошибки:\n${e}\n\nПодробности в $log",
+            S.crashed(e.toString(), log.toString()),
             "Echo",
             javax.swing.JOptionPane.ERROR_MESSAGE,
         )
@@ -260,7 +260,7 @@ private fun start() {
                 visible = false
                 if (!toldAboutTray) {
                     toldAboutTray = true
-                    tray.notify("Echo свёрнута в трей", "Музыка играет дальше. Открыть или выйти — через значок в трее")
+                    tray.notify(S.inTrayTitle, S.inTrayText)
                 }
             },
             title = "Echo",
@@ -286,7 +286,7 @@ private fun start() {
             }
             if (player == null) {
                 Box(Modifier.fillMaxSize().background(Ink.Background).padding(24.dp), Alignment.Center) {
-                    Text("Для воспроизведения нужен VLC 3 (64-bit): videolan.org", color = Ink.Text)
+                    Text(S.needVlc, color = Ink.Text)
                 }
             } else {
                 App(library, player, wave, File(dataDir(), "search-history.txt"), shortcuts, showWaveHint)

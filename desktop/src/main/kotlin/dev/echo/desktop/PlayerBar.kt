@@ -92,7 +92,7 @@ fun PlayerBar(
                 Modifier
                     .weight(1f, fill = false)
                     .tappable(pressed = 0.97f, onClick = onOpenPlayer)
-                    .semantics(mergeDescendants = false) { contentDescription = "Открыть плеер" },
+                    .semantics(mergeDescendants = false) { contentDescription = S.openPlayer },
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Artwork(track.thumbnail, 52.dp, corner = 8.dp)
@@ -101,8 +101,8 @@ fun PlayerBar(
                     track,
                     subtitle = when {
                         state.error != null -> state.error
-                        state.loading -> if (state.endless) "Моя волна · загрузка" else "Загрузка"
-                        state.endless -> "Моя волна · ${track.artist}"
+                        state.loading -> if (state.endless) S.myWaveLoading else S.loading
+                        state.endless -> S.myWaveWith(track.artist)
                         else -> track.artist
                     },
                     big = false,
@@ -123,9 +123,9 @@ fun PlayerBar(
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
             VolumeControl(state.volume, player, sliderWidth = 96.dp)
             Spacer(Modifier.width(12.dp))
-            IconAction(AppIcons.PlaylistAdd, "В плейлист", onClick = onAddToPlaylist)
+            IconAction(AppIcons.PlaylistAdd, S.addToPlaylist, onClick = onAddToPlaylist)
             Spacer(Modifier.width(4.dp))
-            IconAction(AppIcons.Queue, "Очередь", tint = if (queueOpen) Ink.Text else Ink.Muted, onClick = onOpenQueue)
+            IconAction(AppIcons.Queue, S.queue, tint = if (queueOpen) Ink.Text else Ink.Muted, onClick = onOpenQueue)
         }
     }
 }
@@ -142,19 +142,19 @@ fun Transport(state: PlayerState, player: Player, big: Boolean) {
         Box(Modifier.size(side)) {
             if (!state.endless) {
                 IconAction(
-                    AppIcons.Shuffle, "Перемешать", size = side, iconSize = sideIcon,
+                    AppIcons.Shuffle, S.shuffle, size = side, iconSize = sideIcon,
                     tint = if (state.shuffle) Ink.Text else Ink.Faint,
                 ) { player.toggleShuffle() }
             }
         }
-        IconAction(AppIcons.Previous, "Предыдущий", size = skip, iconSize = skipIcon, tint = Ink.Text) { player.previous() }
+        IconAction(AppIcons.Previous, S.previous, size = skip, iconSize = skipIcon, tint = Ink.Text) { player.previous() }
         PlayButton(state, player, main, big)
-        IconAction(AppIcons.Next, "Следующий", size = skip, iconSize = skipIcon, tint = Ink.Text) { player.next() }
+        IconAction(AppIcons.Next, S.next, size = skip, iconSize = skipIcon, tint = Ink.Text) { player.next() }
         Box(Modifier.size(side)) {
             if (!state.endless) {
                 IconAction(
                     if (state.repeat == Repeat.One) AppIcons.RepeatOne else AppIcons.Repeat,
-                    "Повтор", size = side, iconSize = sideIcon,
+                    S.repeat, size = side, iconSize = sideIcon,
                     tint = if (state.repeat == Repeat.Off) Ink.Faint else Ink.Text,
                 ) { player.cycleRepeat() }
             }
@@ -197,8 +197,8 @@ fun PlayPauseGlyph(state: PlayerState, size: Dp, tint: Color) {
     ) { m ->
         when (m) {
             2 -> CircularProgressIndicator(Modifier.size(size * 0.75f), strokeWidth = 2.dp, color = tint)
-            1 -> Icon(AppIcons.Pause, "Пауза", Modifier.size(size), tint = tint)
-            else -> Icon(AppIcons.Play, "Играть", Modifier.size(size), tint = tint)
+            1 -> Icon(AppIcons.Pause, S.pause, Modifier.size(size), tint = tint)
+            else -> Icon(AppIcons.Play, S.play, Modifier.size(size), tint = tint)
         }
     }
 }
@@ -249,7 +249,7 @@ fun FavoriteButton(isFavorite: Boolean, onToggle: () -> Unit, size: Dp = 36.dp, 
     Box(Modifier.graphicsLayer { scaleX = scale; scaleY = scale }) {
         IconAction(
             if (isFavorite) AppIcons.Heart else AppIcons.HeartOutline,
-            if (isFavorite) "Убрать из избранного" else "В избранное",
+            if (isFavorite) S.removeFavorite else S.addFavorite,
             size = size,
             iconSize = iconSize,
             tint = if (isFavorite) Ink.Text else Ink.Muted,
@@ -382,7 +382,7 @@ fun VolumeControl(volume: Int, player: Player, sliderWidth: Dp, big: Boolean = f
     }
     Row(
         Modifier
-            .semantics { contentDescription = "Громкость" }
+            .semantics { contentDescription = S.volume }
             .onPointerEvent(PointerEventType.Scroll) { event ->
                 val dy = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
                 if (dy != 0f) set(current - (if (dy > 0) 5 else -5), false)
@@ -395,7 +395,7 @@ fun VolumeControl(volume: Int, player: Player, sliderWidth: Dp, big: Boolean = f
                 volume < 50 -> AppIcons.VolumeDown
                 else -> AppIcons.VolumeUp
             },
-            if (volume == 0) "Включить звук" else "Выключить звук",
+            if (volume == 0) S.unmute else S.mute,
             size = if (big) 44.dp else 32.dp,
             iconSize = if (big) 22.dp else 18.dp,
             tint = if (volume == 0) Ink.Faint else Ink.Muted,

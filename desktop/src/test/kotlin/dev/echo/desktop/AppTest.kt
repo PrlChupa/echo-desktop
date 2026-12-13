@@ -51,6 +51,11 @@ class AppTest {
             onNode(hasTestTag("language-1")).performClick()
             onAllNodesWithText("Settings")[0].assertIsDisplayed() // the title and the sidebar
             onNodeWithText("Version ${AppVersion.name}").assertIsDisplayed()
+            // The whole window speaks it, not only this page.
+            onNodeWithText("Wave").assertIsDisplayed()
+            onNodeWithText("Library").performClick()
+            onNodeWithText("Favorites").assertIsDisplayed()
+            onNodeWithText("0 tracks").assertIsDisplayed()
         } finally {
             Ink.mode = ThemeMode.Dark
             Lang.current = Language.Ru

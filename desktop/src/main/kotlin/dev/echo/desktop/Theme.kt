@@ -233,13 +233,5 @@ val Grayscale = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f
 
 fun formatTime(sec: Long): String = "%d:%02d".format(sec / 60, sec % 60)
 
-/** "1 трек", "3 трека", "5 треков". */
-fun tracksLabel(n: Int): String {
-    val word = when {
-        n % 100 in 11..14 -> "треков"
-        n % 10 == 1 -> "трек"
-        n % 10 in 2..4 -> "трека"
-        else -> "треков"
-    }
-    return "$n $word"
-}
+/** "3 трека" or "3 tracks", in the language of the moment. */
+fun tracksLabel(n: Int): String = S.tracks(n)

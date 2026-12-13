@@ -65,7 +65,7 @@ private fun EchoDialog(
     title: String,
     onDismiss: () -> Unit,
     confirm: @Composable () -> Unit,
-    dismiss: @Composable () -> Unit = { DialogButton("Отмена", Ink.Muted, onDismiss) },
+    dismiss: @Composable () -> Unit = { DialogButton(S.cancel, Ink.Muted, onDismiss) },
     text: @Composable () -> Unit,
 ) {
     AlertDialog(
@@ -94,7 +94,7 @@ fun NameDialog(title: String, initial: String, confirm: String, onConfirm: (Stri
         OutlinedTextField(
             value = name,
             onValueChange = { name = it },
-            placeholder = { Text("Название", color = Ink.Faint) },
+            placeholder = { Text(S.playlistName, color = Ink.Faint) },
             singleLine = true,
             shape = RoundedCornerShape(10.dp),
             colors = OutlinedTextFieldDefaults.colors(
@@ -114,23 +114,23 @@ fun NameDialog(title: String, initial: String, confirm: String, onConfirm: (Stri
 @Composable
 fun DeleteDialog(playlist: Playlist, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     EchoDialog(
-        title = "Удалить «${playlist.name}»?",
+        title = S.deleteQuestion(playlist.name),
         onDismiss = onDismiss,
-        confirm = { DialogButton("Удалить", Ink.Error, onConfirm) },
+        confirm = { DialogButton(S.delete, Ink.Error, onConfirm) },
     ) {
-        Text("Треки останутся в поиске и избранном.", style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
+        Text(S.tracksStay, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
     }
 }
 
 @Composable
 fun AddToPlaylistDialog(playlists: List<Playlist>, onPick: (Playlist) -> Unit, onNew: () -> Unit, onDismiss: () -> Unit) {
     EchoDialog(
-        title = "В плейлист",
+        title = S.addToPlaylist,
         onDismiss = onDismiss,
         confirm = {},
     ) {
         Column {
-            PickRow("Новый плейлист", null, onNew)
+            PickRow(S.newPlaylist, null, onNew)
             LazyColumn(Modifier.heightIn(max = 320.dp)) {
                 items(playlists, key = { it.id }) { playlist ->
                     PickRow(playlist.name, tracksLabel(playlist.tracks.size)) { onPick(playlist) }

@@ -110,7 +110,7 @@ fun TrackRow(
         )
         Spacer(Modifier.width(8.dp))
         Box(Modifier.graphicsLayer { alpha = moreAlpha }) {
-            IconAction(AppIcons.MoreHorizontal, "Ещё") { open = true }
+            IconAction(AppIcons.MoreHorizontal, S.more) { open = true }
             EchoMenu(open, onDismiss = { open = false }) { menu { open = false } }
         }
     }

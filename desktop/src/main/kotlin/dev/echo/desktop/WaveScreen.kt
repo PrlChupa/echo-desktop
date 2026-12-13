@@ -246,7 +246,7 @@ fun WaveScreen(
         }
 
         if (recent.isNotEmpty()) {
-            SectionTitle("Недавно")
+            SectionTitle(S.recently)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(20.dp), contentPadding = PaddingValues(end = 8.dp)) {
                 items(recent, key = { it.id }) { track -> RecentTile(track) { onPlayRecent(track, recent) } }
             }
@@ -281,12 +281,12 @@ private fun WaveCard(
             modifier = Modifier.fillMaxWidth().height(200.dp).padding(horizontal = 8.dp),
         )
         Column(Modifier.padding(start = 32.dp, end = 32.dp, bottom = 32.dp)) {
-            Text("Моя волна", style = MaterialTheme.typography.headlineLarge, color = Ink.Text)
+            Text(S.myWave, style = MaterialTheme.typography.headlineLarge, color = Ink.Text)
             // How the wave works, for the first few launches; after that it's known.
             if (showHint) {
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Похожее на то, что ты дослушиваешь. Пропущенное сразу больше не попадётся",
+                    S.waveHint,
                     style = MaterialTheme.typography.bodyLarge,
                     color = Ink.Muted,
                     modifier = Modifier.widthIn(max = 640.dp),
@@ -295,19 +295,19 @@ private fun WaveCard(
             Spacer(Modifier.height(24.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 when (status) {
-                    WaveStatus.Idle -> CapsuleButton("Слушать", AppIcons.Play, primary = true, onClick = onStart)
+                    WaveStatus.Idle -> CapsuleButton(S.listen, AppIcons.Play, primary = true, onClick = onStart)
                     WaveStatus.Loading -> {
-                        CapsuleButton("Подбираю", AppIcons.Play, primary = true, enabled = false) {}
+                        CapsuleButton(S.picking, AppIcons.Play, primary = true, enabled = false) {}
                         Spacer(Modifier.width(8.dp))
                         CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Ink.Muted)
                     }
                     WaveStatus.Playing -> {
-                        CapsuleButton("Пауза", AppIcons.Pause, primary = true, onClick = onToggle)
-                        CapsuleButton("Заново", onClick = onStart)
+                        CapsuleButton(S.pause, AppIcons.Pause, primary = true, onClick = onToggle)
+                        CapsuleButton(S.again, onClick = onStart)
                     }
                     WaveStatus.Paused -> {
-                        CapsuleButton("Продолжить", AppIcons.Play, primary = true, onClick = onToggle)
-                        CapsuleButton("Заново", onClick = onStart)
+                        CapsuleButton(S.resume, AppIcons.Play, primary = true, onClick = onToggle)
+                        CapsuleButton(S.again, onClick = onStart)
                     }
                 }
             }

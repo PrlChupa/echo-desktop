@@ -62,9 +62,9 @@ fun MineScreen(
         horizontalArrangement = Arrangement.spacedBy(24.dp),
         verticalArrangement = Arrangement.spacedBy(28.dp),
     ) {
-        item(span = { GridItemSpan(maxLineSpan) }) { LargeTitle("Моё", modifier = Modifier.padding(bottom = 0.dp)) }
+        item(span = { GridItemSpan(maxLineSpan) }) { LargeTitle(S.navMine, modifier = Modifier.padding(bottom = 0.dp)) }
         item(key = "favorites") {
-            CollectionTile("Избранное", tracksLabel(favorites.size), favorites, onOpenFavorites, emptyIcon = AppIcons.Heart)
+            CollectionTile(S.favorites, tracksLabel(favorites.size), favorites, onOpenFavorites, emptyIcon = AppIcons.Heart)
         }
         items(playlists, key = { it.id }) { playlist ->
             CollectionTile(
@@ -135,7 +135,7 @@ private fun NewPlaylistTile(onClick: () -> Unit) {
             Icon(AppIcons.Add, null, Modifier.size(36.dp), tint = Ink.Muted)
         }
         Text(
-            "Новый плейлист",
+            S.newPlaylist,
             style = MaterialTheme.typography.bodyLarge,
             fontWeight = FontWeight.Medium,
             color = Ink.Muted,
@@ -164,7 +164,7 @@ fun CollectionScreen(
     ) {
         item(key = "header") {
             Column(Modifier.padding(horizontal = 8.dp).widthIn(max = PageMaxWidth)) {
-                IconAction(AppIcons.Back, "Назад", modifier = Modifier.padding(top = 20.dp), tint = Ink.Text, onClick = onBack)
+                IconAction(AppIcons.Back, S.back, modifier = Modifier.padding(top = 20.dp), tint = Ink.Text, onClick = onBack)
                 Row(Modifier.padding(top = 16.dp, bottom = 28.dp), verticalAlignment = Alignment.Bottom) {
                     Collage(tracks, 200.dp, 16.dp, emptyIcon)
                     Spacer(Modifier.width(28.dp))
@@ -175,8 +175,8 @@ fun CollectionScreen(
                         Spacer(Modifier.height(20.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             if (tracks.isNotEmpty()) {
-                                CapsuleButton("Слушать", AppIcons.Play, primary = true) { onPlay(tracks.first(), tracks) }
-                                CapsuleButton("Перемешать", AppIcons.Shuffle) {
+                                CapsuleButton(S.listen, AppIcons.Play, primary = true) { onPlay(tracks.first(), tracks) }
+                                CapsuleButton(S.shuffle, AppIcons.Shuffle) {
                                     val shuffled = tracks.shuffled()
                                     onPlay(shuffled.first(), shuffled)
                                 }
@@ -186,7 +186,7 @@ fun CollectionScreen(
                     }
                 }
                 if (tracks.isEmpty()) {
-                    Text("Пока пусто", style = MaterialTheme.typography.bodyMedium, color = Ink.Faint)
+                    Text(S.empty, style = MaterialTheme.typography.bodyMedium, color = Ink.Faint)
                 }
             }
         }

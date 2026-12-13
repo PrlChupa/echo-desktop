@@ -132,7 +132,7 @@ fun ScrubReadout(modifier: Modifier = Modifier) {
                 val delta = (last - from) / 1000
                 val sign = if (delta >= 0) "+" else "−"
                 Text(
-                    "$sign${formatTime(kotlin.math.abs(delta))}  ·  из ${formatTime(length / 1000)}",
+                    "$sign${formatTime(kotlin.math.abs(delta))}  ·  ${S.ofLength(formatTime(length / 1000))}",
                     style = MaterialTheme.typography.titleMedium.merge(Figures),
                     color = Ink.Muted,
                 )

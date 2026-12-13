@@ -39,26 +39,26 @@ fun QueuePanel(state: PlayerState, player: Player, bottomInset: androidx.compose
     ) {
         Row(Modifier.padding(start = 20.dp, end = 8.dp, top = 16.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Очередь", style = MaterialTheme.typography.titleLarge, color = Ink.Text)
+                Text(S.queue, style = MaterialTheme.typography.titleLarge, color = Ink.Text)
                 Text(
-                    if (state.endless) "Моя волна · подбирается на ходу" else tracksLabel(state.queue.size),
+                    if (state.endless) S.myWaveOnTheGo else tracksLabel(state.queue.size),
                     style = MaterialTheme.typography.bodySmall,
                     color = Ink.Faint,
                 )
             }
             if (state.queue.isNotEmpty()) {
                 Text(
-                    "Очистить",
+                    S.clear,
                     style = MaterialTheme.typography.titleSmall,
                     color = Ink.Muted,
                     modifier = Modifier.clip(RoundedCornerShape(8.dp)).tappable(onClick = onClear).padding(8.dp),
                 )
             }
-            IconAction(AppIcons.Close, "Закрыть очередь", onClick = onClose)
+            IconAction(AppIcons.Close, S.closeQueue, onClick = onClose)
         }
         if (state.queue.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("Пока пусто", style = MaterialTheme.typography.bodyMedium, color = Ink.Faint)
+                Text(S.empty, style = MaterialTheme.typography.bodyMedium, color = Ink.Faint)
             }
             return@Column
         }
@@ -72,7 +72,7 @@ fun QueuePanel(state: PlayerState, player: Player, bottomInset: androidx.compose
                         dimmed = i < state.index,
                         onClick = { player.skipTo(i) },
                     ) { close ->
-                        MenuItem("Убрать из очереди", Ink.Error) {
+                        MenuItem(S.removeFromQueue, Ink.Error) {
                             close()
                             player.remove(i)
                         }

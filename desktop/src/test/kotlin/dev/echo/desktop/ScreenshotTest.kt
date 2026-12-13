@@ -144,8 +144,19 @@ class ScreenshotTest {
             onNodeWithContentDescription("Открыть плеер").performClick()
             mainClock.advanceTimeBy(800)
             shot("17-full-player-light")
+            onNodeWithContentDescription("Свернуть").performClick()
+            mainClock.advanceTimeBy(800)
+            onNodeWithTag("nav-settings").performClick()
+            onNodeWithTag("language-1").performClick()
+            onNodeWithTag("theme-0").performClick()
+            mainClock.advanceTimeBy(800)
+            shot("18-settings-english")
+            onNodeWithText("Wave").performClick()
+            mainClock.advanceTimeBy(800)
+            shot("19-wave-english")
         } finally {
             Ink.mode = ThemeMode.Dark
+            Lang.current = Language.Ru
         }
     }
 
