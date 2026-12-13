@@ -7,6 +7,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
@@ -29,20 +34,30 @@ private fun glassStyle(p: Palette) = HazeBlurStyle {
     noiseFactor(0.04f)
 }
 
-/** Light catching the top edge of the material, fading toward the bottom. */
+/**
+ * The outer edge. On dark it is light catching the top edge; on light, white glass on a white page
+ * would have no edge at all, so it is a fine dark line, a touch deeper at the bottom.
+ */
 private fun rimOf(p: Palette) = if (p.light) {
-    Brush.verticalGradient(listOf(Color.White, Color.Black.copy(alpha = 0.08f)))
+    Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.07f), Color.Black.copy(alpha = 0.13f)))
 } else {
     Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.05f)))
 }
 
+/** The specular line just inside the edge: bright along the top, gone by the middle. */
+private fun highlightOf(p: Palette) = Brush.verticalGradient(
+    0f to Color.White.copy(alpha = if (p.light) 1f else 0.22f),
+    0.55f to Color.Transparent,
+)
+
 /**
- * The sheen of liquid glass: a soft light pooled along the top of the material and gone by its
- * middle, so the surface reads as a thick, curved piece of glass rather than a flat tint.
+ * The body of liquid glass: light pooled along the top, a faint shade at the bottom, so the
+ * surface reads as a thick, curved piece of glass rather than a flat tint.
  */
 private fun sheenOf(p: Palette) = Brush.verticalGradient(
-    0f to Color.White.copy(alpha = if (p.light) 0.55f else 0.07f),
-    0.5f to Color.Transparent,
+    0f to Color.White.copy(alpha = if (p.light) 0.7f else 0.07f),
+    0.45f to Color.Transparent,
+    1f to Color.Black.copy(alpha = if (p.light) 0.035f else 0.18f),
 )
 
 /**
@@ -57,13 +72,20 @@ fun Modifier.glass(shape: Shape = RectangleShape, rim: Boolean = true): Modifier
     val style = remember(palette) { glassStyle(palette) }
     val rimBrush = remember(palette) { rimOf(palette) }
     val sheen = remember(palette) { sheenOf(palette) }
+    val highlight = remember(palette) { highlightOf(palette) }
     val clipped = clip(shape)
     val material = if (haze != null) {
         clipped.hazeBlur(input = HazeInput.Sources(haze), style = style)
     } else {
         clipped.background(palette.glassSolid)
     }
-    val lit = material.background(sheen)
+    val lit = material.background(sheen).drawWithCache {
+        // A second, inner outline, one step in from the edge: the light inside the glass.
+        val inset = 1.5.dp.toPx()
+        val outline = shape.createOutline(Size(size.width - inset * 2, size.height - inset * 2), layoutDirection, this)
+        val stroke = Stroke(1.dp.toPx())
+        onDrawBehind { translate(inset, inset) { drawOutline(outline, highlight, style = stroke) } }
+    }
     val edged = if (rim) lit.border(1.dp, rimBrush, shape) else lit
     return edged.solidToPointer()
 }

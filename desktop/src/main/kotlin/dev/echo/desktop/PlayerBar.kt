@@ -91,7 +91,7 @@ fun PlayerBar(
             .fillMaxWidth()
             .padding(BarMargin)
             .height(BarHeight)
-            .shadow(24.dp, BarShape, ambientColor = Color.Black.copy(alpha = 0.5f), spotColor = Color.Black.copy(alpha = 0.5f))
+            .shadow(24.dp, BarShape, ambientColor = Color.Black.copy(alpha = if (Ink.palette.light) 0.3f else 0.5f), spotColor = Color.Black.copy(alpha = if (Ink.palette.light) 0.3f else 0.5f))
             .glass(BarShape)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
