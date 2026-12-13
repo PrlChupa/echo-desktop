@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runComposeUiTest
@@ -41,17 +42,22 @@ class AppTest {
         try {
             setContent { App(library, player, Wave(library)) }
             onNode(hasTestTag("nav-settings")).performClick()
-            onNodeWithText("Версия ${AppVersion.name}").assertIsDisplayed()
+            onNode(hasTestTag("graphics-1")).performClick()
+            assertEquals(true, Graphics.lite)
+            onNode(hasTestTag("graphics-0")).performClick()
+            assertEquals(false, Graphics.lite)
+
+            onNodeWithText("Версия ${AppVersion.name}").performScrollTo().assertIsDisplayed()
             assertEquals("версия читается из сборки", true, AppVersion.name.matches(Regex("""\d+\.\d+\.\d+""")))
 
-            onNode(hasTestTag("theme-1")).performClick()
+            onNode(hasTestTag("theme-1")).performScrollTo().performClick()
             assertEquals(ThemeMode.Light, Ink.mode)
             assertEquals(Palette.Light.background, Ink.Background)
 
             onNode(hasTestTag("language")).performClick()
             onNode(hasTestTag("language-en")).performClick()
             onAllNodesWithText("Settings")[0].assertIsDisplayed() // the title and the sidebar
-            onNodeWithText("Version ${AppVersion.name}").assertIsDisplayed()
+            onNodeWithText("Version ${AppVersion.name}").performScrollTo().assertIsDisplayed()
             // The whole window speaks it, not only this page.
             onNodeWithText("Wave").assertIsDisplayed()
             onNodeWithText("Library").performClick()
@@ -60,6 +66,7 @@ class AppTest {
         } finally {
             Ink.mode = ThemeMode.Dark
             Lang.current = Language.Ru
+            Graphics.lite = false
         }
     }
 

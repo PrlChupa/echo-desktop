@@ -46,6 +46,19 @@ dependencies {
 compose.desktop {
     application {
         mainClass = "dev.echo.desktop.MainKt"
+        // A music player's heap is small and steady: about 40 MB in use. Java would otherwise take
+        // 1/64 of the computer's memory up front (380 MB on 24 GB) and run a GC thread for every
+        // core. Start small, grow when needed, give memory back, one GC thread: less memory and
+        // less background work, which old and small computers feel most. Pictures live outside
+        // this heap (in Skia), so the cap leaves plenty of room.
+        jvmArgs += listOf(
+            "-Xms48m",
+            "-Xmx768m",
+            "-XX:+UseSerialGC",
+            "-XX:MinHeapFreeRatio=10",
+            "-XX:MaxHeapFreeRatio=30",
+            "-XX:ReservedCodeCacheSize=96m",
+        )
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Exe)
             packageName = "Echo"
@@ -55,7 +68,7 @@ compose.desktop {
             vendor = "Echo"
             // The bundled Java has only the modules listed here; a missing one kills the app at start.
             // Check with `gradlew :desktop:suggestRuntimeModules` after adding a library.
-            modules("java.instrument", "java.net.http", "jdk.dynalink", "jdk.unsupported", "java.naming")
+            modules("java.instrument", "java.net.http", "jdk.dynalink", "jdk.unsupported", "java.naming", "jdk.management")
             windows {
                 // The Echo mark, drawn by tools/IconGen.java (the same as the Android icon).
                 iconFile.set(project.file("icons/icon.ico"))

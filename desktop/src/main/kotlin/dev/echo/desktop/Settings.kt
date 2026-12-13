@@ -32,6 +32,14 @@ class Settings(private val file: File) {
             save()
         }
 
+    /** Light graphics (see [Graphics]); until picked, on for weak computers only. */
+    var liteGraphics: Boolean
+        get() = props.getProperty("liteGraphics")?.toBooleanStrictOrNull() ?: Graphics.weakMachine
+        set(value) {
+            props.setProperty("liteGraphics", value.toString())
+            save()
+        }
+
     /** Launches that have shown the line explaining "My wave"; after a few it's left out. */
     var waveHintShows: Int
         get() = props.getProperty("waveHintShows")?.toIntOrNull()?.coerceAtLeast(0) ?: 0

@@ -209,6 +209,17 @@ fun SettingsScreen(bottomInset: Dp = 0.dp, player: Player? = null, cloud: CloudS
                         )
                     }
                     Hairline()
+                    SettingRow(S.graphics, S.graphicsHint) {
+                        SegmentedControl(
+                            options = listOf(false, true),
+                            selected = Graphics.lite,
+                            label = { if (it) S.graphicsLite else S.graphicsFull },
+                            onSelect = { Graphics.lite = it },
+                            modifier = Modifier.width(240.dp),
+                            tag = "graphics",
+                        )
+                    }
+                    Hairline()
                     SettingRow(S.language, null) { LanguagePicker() }
                 }
 

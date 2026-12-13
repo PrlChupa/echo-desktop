@@ -52,6 +52,10 @@ abstract class Strings {
     abstract val themeLight: String
     abstract val themeSystem: String
     abstract val language: String
+    abstract val graphics: String
+    abstract val graphicsHint: String
+    abstract val graphicsFull: String
+    abstract val graphicsLite: String
     abstract val about: String
     abstract fun version(v: String): String
     abstract val allVersions: String

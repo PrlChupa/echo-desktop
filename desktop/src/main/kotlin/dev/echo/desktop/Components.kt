@@ -4,8 +4,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -31,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -83,19 +82,37 @@ fun LevelMeter(playing: Boolean, modifier: Modifier = Modifier, color: Color = I
     }
 }
 
+/**
+ * Three bars bobbing at their own pace. They are 12dp tall, so about 15 steps a second look just
+ * as lively as every screen refresh, and each step redraws the window (blur included): drawing at
+ * the screen's 60 or 144 a second was most of what Echo cost while music played. They rest when
+ * the window can't be seen.
+ */
 @Composable
 private fun MovingBars(color: Color, modifier: Modifier) {
-    val transition = rememberInfiniteTransition(label = "meter")
-    val phases = listOf(520, 380, 450).mapIndexed { i, period ->
-        transition.animateFloat(
-            initialValue = 0.25f,
-            targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(period, delayMillis = i * 90, easing = LinearEasing), RepeatMode.Reverse),
-            label = "bar$i",
-        )
+    val onScreen = LocalOnScreen.current
+    var ms by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
+    LaunchedEffect(onScreen) {
+        if (!onScreen) return@LaunchedEffect
+        while (true) {
+            // Paused under test, like every endless animation.
+            androidx.compose.animation.core.withInfiniteAnimationFrameNanos { ms = it / 1_000_000 }
+            kotlinx.coroutines.delay(if (Graphics.lite) METER_FRAME_LITE_MS else METER_FRAME_MS)
+        }
     }
-    Bars(color, modifier) { phases[it].value }
+    Bars(color, modifier) { i -> bob(ms + i * 90L, MeterPeriods[i]) }
 }
+
+/** Up and down between a quarter and full height, linearly, every [period] ms each way. */
+internal fun bob(ms: Long, period: Int): Float {
+    val phase = (ms % (2L * period)).toFloat() / period
+    val up = if (phase <= 1f) phase else 2f - phase
+    return 0.25f + 0.75f * up
+}
+
+private val MeterPeriods = intArrayOf(520, 380, 450)
+private const val METER_FRAME_MS = 66L
+private const val METER_FRAME_LITE_MS = 110L
 
 @Composable
 private fun Bars(color: Color, modifier: Modifier, level: (Int) -> Float) {

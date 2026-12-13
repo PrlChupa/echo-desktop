@@ -92,7 +92,10 @@ private fun WaveLines(
     val dataIn by animateFloatAsState(if (levels != null) 1f else 0f, tween(400), label = "levels")
     val currentMusic by rememberUpdatedState(music)
     val clock = rememberPlaybackClock(positionMs, sounding)
-    LaunchedEffect(Unit) {
+    val onScreen = LocalOnScreen.current
+    LaunchedEffect(onScreen) {
+        // Minimized or in the tray: no frames at all until the window is back.
+        if (!onScreen) return@LaunchedEffect
         var last = 0L
         while (true) {
             // Paused under test, like every endless animation.
@@ -105,7 +108,12 @@ private fun WaveLines(
             }
             // The bars follow the beat, so they get every other screen refresh; the arcs alone
             // are slow enough for about 30 a second, and the window can sleep in between.
-            delay(if (currentMusic > 0f) EQ_FRAME_GAP_MS else FRAME_GAP_MS)
+            delay(
+                when {
+                    Graphics.lite -> if (currentMusic > 0f) EQ_FRAME_GAP_LITE_MS else FRAME_GAP_LITE_MS
+                    else -> if (currentMusic > 0f) EQ_FRAME_GAP_MS else FRAME_GAP_MS
+                },
+            )
         }
     }
     // Clipped, so what falls leaves through the bottom edge instead of crossing the text.
@@ -212,6 +220,9 @@ private const val IDLE_LOOPS = 0.07f // a full loop in ~14 s
 private const val FRAME_GAP_MS = 25L // plus the wait for the next screen refresh, ~1/30 s
 private const val EQ_FRAME_GAP_MS = 4L // ~1/50 s and up
 private const val MORPH_MS = 900
+// Light graphics: ~20 a second for the arcs, ~30 for the bars.
+private const val FRAME_GAP_LITE_MS = 45L
+private const val EQ_FRAME_GAP_LITE_MS = 28L
 /** Share of the change spent on the fall of the dot and each arc. */
 private const val DROP_PART = 0.4f
 /** The outermost arc starts falling this much of the change after the dot. */

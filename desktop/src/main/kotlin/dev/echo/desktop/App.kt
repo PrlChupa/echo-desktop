@@ -107,7 +107,9 @@ fun App(
         var screen by remember { mutableStateOf<Screen>(Screen.Wave) }
         var queueOpen by remember { mutableStateOf(false) }
         val sheet = rememberPlayerSheetState()
-        val haze = rememberHazeState()
+        // Light graphics: no blur at all, so nothing needs to be recorded for it either.
+        val hazeState = rememberHazeState()
+        val haze = hazeState.takeUnless { Graphics.lite }
         val scrub = remember { ScrubState() }
         var dialog by remember { mutableStateOf<Dialog?>(null) }
         var toast by remember { mutableStateOf<String?>(null) }
@@ -240,7 +242,7 @@ fun App(
 
         CompositionLocalProvider(LocalHaze provides haze, LocalScrub provides scrub) {
             Box(Modifier.fillMaxSize().background(Ink.Background)) {
-                Row(Modifier.fillMaxSize().scrubFocus().hazeSource(haze)) {
+                Row(Modifier.fillMaxSize().scrubFocus().then(if (haze != null) Modifier.hazeSource(haze) else Modifier)) {
                     Sidebar(
                         selected = when (screen) {
                             Screen.Wave -> Screen.Wave

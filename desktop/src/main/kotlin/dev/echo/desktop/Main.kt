@@ -191,6 +191,7 @@ private fun start() {
     Ink.mode = settings.theme
     Ink.systemLight = windowsAppsAreLight()
     Lang.current = settings.language
+    Graphics.lite = settings.liteGraphics
     player?.setVolume(settings.volume)
     // Headphones unplugged or Bluetooth gone: pause instead of playing on through the speakers,
     // and play on when they're back.
@@ -248,6 +249,7 @@ private fun start() {
         // The theme and the language are remembered as soon as they're picked.
         LaunchedEffect(Unit) { snapshotFlow { Ink.mode }.drop(1).collect { settings.theme = it } }
         LaunchedEffect(Unit) { snapshotFlow { Lang.current }.drop(1).collect { settings.language = it } }
+        LaunchedEffect(Unit) { snapshotFlow { Graphics.lite }.drop(1).collect { settings.liteGraphics = it } }
         // The volume survives a restart; written once it stops changing.
         LaunchedEffect(player) {
             player?.state?.map { it.volume }?.distinctUntilChanged()?.debounce(500)?.collect { settings.volume = it }
@@ -303,7 +305,9 @@ private fun start() {
                     Text(S.needVlc, color = Ink.Text)
                 }
             } else {
-                App(library, player, wave, File(dataDir(), "search-history.txt"), shortcuts, showWaveHint, cloud, login)
+                androidx.compose.runtime.CompositionLocalProvider(LocalOnScreen provides (visible && !windowState.isMinimized)) {
+                    App(library, player, wave, File(dataDir(), "search-history.txt"), shortcuts, showWaveHint, cloud, login)
+                }
                 LaunchedEffect(Unit) { systemMediaControls(window, player) }
             }
         }
