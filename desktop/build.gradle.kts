@@ -13,7 +13,7 @@ kotlin {
 }
 
 /** The version of the app: the installer's and the one shown in settings. */
-val echoVersion = "1.0.23"
+val echoVersion = "1.0.24"
 
 // The app reads its version from a resource written here, so it is the same in tests and in the installer.
 val writeVersion by tasks.registering {
