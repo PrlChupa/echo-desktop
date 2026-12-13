@@ -89,7 +89,7 @@ class Palette(
             faint = Color(0xFFA1A1A6),
             error = Color(0xFFD13B30),
             bright = Color.Black,
-            glassTint = Color(0xFFEFEFF4).copy(alpha = 0.58f),
+            glassTint = Color(0xFFF5F5F8).copy(alpha = 0.38f),
             glassSolid = Color(0xF2F0F0F4),
             rim = Color.White,
         )

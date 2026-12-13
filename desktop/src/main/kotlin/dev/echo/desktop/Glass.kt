@@ -22,13 +22,18 @@ import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.HazeColorEffect
+import dev.chrisbanes.haze.HazePerformanceMode
 import dev.chrisbanes.haze.blur.hazeBlur
 
 /** The content layer that glass surfaces blur. */
 val LocalHaze = staticCompositionLocalOf<HazeState?> { null }
 
+/**
+ * On light the blur is smaller and the tint thinner: frosted white over a white page is just
+ * white, so the covers underneath have to keep their shapes to show there is glass at all.
+ */
 private fun glassStyle(p: Palette) = HazeBlurStyle {
-    blurRadius(28.dp)
+    blurRadius(if (p.light) 14.dp else 28.dp)
     backgroundColor(p.background)
     colorEffects(listOf(HazeColorEffect.tint(p.glassTint)))
     noiseFactor(0.04f)
@@ -55,9 +60,9 @@ private fun highlightOf(p: Palette) = Brush.verticalGradient(
  * surface reads as a thick, curved piece of glass rather than a flat tint.
  */
 private fun sheenOf(p: Palette) = Brush.verticalGradient(
-    0f to Color.White.copy(alpha = if (p.light) 0.7f else 0.07f),
-    0.45f to Color.Transparent,
-    1f to Color.Black.copy(alpha = if (p.light) 0.035f else 0.18f),
+    0f to Color.White.copy(alpha = if (p.light) 0.55f else 0.07f),
+    0.4f to Color.Transparent,
+    1f to Color.Black.copy(alpha = if (p.light) 0.06f else 0.18f),
 )
 
 /**
@@ -75,7 +80,9 @@ fun Modifier.glass(shape: Shape = RectangleShape, rim: Boolean = true): Modifier
     val highlight = remember(palette) { highlightOf(palette) }
     val clipped = clip(shape)
     val material = if (haze != null) {
-        clipped.hazeBlur(input = HazeInput.Sources(haze), style = style)
+        // Balanced blurs a smaller copy of what's underneath and scales it up: a blur hides the
+        // lost detail anyway, and the video card does a fraction of the work.
+        clipped.hazeBlur(input = HazeInput.Sources(haze), style = style, performanceMode = HazePerformanceMode.Balanced)
     } else {
         clipped.background(palette.glassSolid)
     }
