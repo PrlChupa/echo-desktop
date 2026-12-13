@@ -8,8 +8,8 @@ import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.ScrollableState
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
@@ -28,12 +28,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerIcon
@@ -50,6 +52,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.awt.Cursor
@@ -125,12 +128,14 @@ fun Modifier.dragToScroll(state: ScrollableState): Modifier {
  */
 @Composable
 fun GlassScrollbar(adapter: ScrollbarAdapter, modifier: Modifier = Modifier, vertical: Boolean = true, tag: String? = null) {
-    val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val hoverSource = remember { MutableInteractionSource() }
     val hovered by hoverSource.collectIsHoveredAsState()
     var dragging by remember { mutableStateOf(false) }
     var moving by remember { mutableStateOf(false) }
+    // Only the latest place matters: moves that come faster than the list scrolls are dropped.
+    val requests = remember(adapter) { Channel<Double>(Channel.CONFLATED) }
+    LaunchedEffect(adapter) { for (offset in requests) adapter.scrollTo(offset) }
 
     // Shows while the page moves, and for a moment after.
     LaunchedEffect(adapter) {
@@ -166,14 +171,49 @@ fun GlassScrollbar(adapter: ScrollbarAdapter, modifier: Modifier = Modifier, ver
         val travel = (track - thumb).coerceAtLeast(1f)
         val at = (adapter.scrollOffset / range * travel).toFloat().coerceIn(0f, travel)
 
-        fun scrollToThumb(start: Float) {
-            scope.launch { adapter.scrollTo((start / travel * range).coerceIn(0.0, range)) }
-        }
+        // Read fresh on every move: the list keeps refining its length as rows get measured, and
+        // restarting the gesture on that would drop the grab mid-drag.
+        val geometry by rememberUpdatedState(Geometry(at, thumb, travel, range))
 
-        // The track: a click jumps the thumb's middle to the click.
+        // The whole strip takes the mouse, not the thumb: the thumb moves under the pointer, so
+        // measuring the drag against it would feed its own movement back in. Here a press on the
+        // thumb keeps the spot it was grabbed at; a press beside it brings the thumb's middle
+        // there, and from then on it follows the same way.
         Box(
-            Modifier.matchParentSize().pointerInput(adapter, track) {
-                detectTapGestures { p -> scrollToThumb((if (vertical) p.y else p.x) - thumb / 2) }
+            Modifier.matchParentSize().pointerInput(adapter, vertical) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    down.consume()
+                    fun along(p: Offset) = if (vertical) p.y else p.x
+                    val g = geometry
+                    val pressed = along(down.position)
+                    val grab = if (pressed >= g.at && pressed <= g.at + g.thumb) pressed - g.at else g.thumb / 2
+                    fun follow(p: Float) {
+                        val now = geometry
+                        val start = (p - grab).coerceIn(0f, now.travel)
+                        requests.trySend((start / now.travel * now.range).coerceIn(0.0, now.range))
+                    }
+                    dragging = true
+                    try {
+                        follow(pressed)
+                        var last = pressed
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (!change.pressed) break
+                            change.consume()
+                            // When the page moves under a still mouse, a move arrives at the same
+                            // spot; following it again would chase the list's shifting estimate.
+                            val now = along(change.position)
+                            if (now != last) {
+                                last = now
+                                follow(now)
+                            }
+                        }
+                    } finally {
+                        dragging = false
+                    }
+                }
             },
         )
         val thumbLength = with(density) { thumb.toDp() }
@@ -182,19 +222,7 @@ fun GlassScrollbar(adapter: ScrollbarAdapter, modifier: Modifier = Modifier, ver
             Modifier
                 .align(if (vertical) Alignment.TopCenter else Alignment.CenterStart)
                 .offset { if (vertical) IntOffset(0, at.roundToInt()) else IntOffset(at.roundToInt(), 0) }
-                .then(if (vertical) Modifier.width(16.dp).height(thumbLength) else Modifier.height(16.dp).width(thumbLength))
-                .pointerInput(adapter, travel) {
-                    var start = 0f
-                    detectDragGestures(
-                        onDragStart = { start = (adapter.scrollOffset / range * travel).toFloat(); dragging = true },
-                        onDragEnd = { dragging = false },
-                        onDragCancel = { dragging = false },
-                    ) { change, drag ->
-                        change.consume()
-                        start += if (vertical) drag.y else drag.x
-                        scrollToThumb(start)
-                    }
-                },
+                .then(if (vertical) Modifier.width(16.dp).height(thumbLength) else Modifier.height(16.dp).width(thumbLength)),
             contentAlignment = Alignment.Center,
         ) {
             val p = Ink.palette
@@ -208,6 +236,8 @@ fun GlassScrollbar(adapter: ScrollbarAdapter, modifier: Modifier = Modifier, ver
         }
     }
 }
+
+private class Geometry(val at: Float, val thumb: Float, val travel: Float, val range: Double)
 
 /** The page's scrollbar, at its right edge, clear of the floating player at the bottom. */
 @Composable

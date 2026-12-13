@@ -31,6 +31,20 @@ class LibraryTest {
     }
 
     @Test
+    fun favoritesKeepTheOrderTheyWereDraggedInto() {
+        val file = tempFile()
+        val library = Library(file)
+        listOf("a", "b", "c", "d").forEach { library.toggleFavorite(track(it)) } // newest first: d c b a
+        library.moveFavorite(from = 0, to = 2) // d goes below b
+        library.moveFavorite(from = 3, to = 0) // a to the top
+        library.moveFavorite(from = 9, to = 0) // out of range: nothing
+        assertEquals(listOf("a", "c", "b", "d"), library.favorites.value.map { it.id })
+
+        Thread.sleep(1200)
+        assertEquals(listOf("a", "c", "b", "d"), Library(file).favorites.value.map { it.id })
+    }
+
+    @Test
     fun laterSavesReplaceTheFile() {
         val file = File(File.createTempFile("library", "").apply { delete() }, "nested/library.json")
         val library = Library(file)

@@ -88,4 +88,39 @@ class ScrollingTest {
         waitForIdle()
         assertTrue("страница прокрутилась, первая строка $first", first > 20)
     }
+
+    /** Rows of different heights, like search: the list's length estimate shifts as it scrolls. */
+    @Test
+    fun thumbFollowsTheMouseSteadilyOverUnevenRows() = runDesktopComposeUiTest {
+        lateinit var list: androidx.compose.foundation.lazy.LazyListState
+        setContent {
+            EchoTheme {
+                Box(Modifier.size(400.dp, 300.dp)) {
+                    list = rememberLazyListState()
+                    androidx.compose.foundation.lazy.LazyColumn(state = list) {
+                        items(150) { i ->
+                            val h = if (i % 7 == 0) 140.dp else if (i % 3 == 0) 64.dp else 30.dp
+                            androidx.compose.material3.Text("Row $i", Modifier.size(300.dp, h))
+                        }
+                    }
+                    PageScrollbar(androidx.compose.foundation.rememberScrollbarAdapter(list))
+                }
+            }
+        }
+        fun position() = list.firstVisibleItemIndex * 100_000 + list.firstVisibleItemScrollOffset
+        val seen = mutableListOf(position())
+        onNodeWithTag("scrollbar").performMouseInput {
+            moveTo(Offset(width - 8f, 20f))
+            press()
+        }
+        repeat(40) {
+            onNodeWithTag("scrollbar").performMouseInput { moveBy(Offset(0f, 5f)) }
+            waitForIdle()
+            seen += position()
+        }
+        onNodeWithTag("scrollbar").performMouseInput { release() }
+        val back = seen.zipWithNext().filter { (a, b) -> b < a }
+        assertTrue("страница ни разу не дёрнулась назад: $back", back.isEmpty())
+        assertTrue("страница ушла вниз: ${list.firstVisibleItemIndex}", list.firstVisibleItemIndex > 30)
+    }
 }

@@ -299,6 +299,7 @@ fun App(
                                 menu = trackMenu(null),
                                 emptyIcon = AppIcons.Heart,
                                 bottomInset = bottomInset,
+                                onMove = library::moveFavorite,
                             )
                             is Screen.PlaylistScreen -> {
                                 val playlist = playlists.find { it.id == s.id }
@@ -316,6 +317,7 @@ fun App(
                                         menu = trackMenu(playlist),
                                         headerMenu = { close -> playlistMenu(playlist, close) },
                                         bottomInset = bottomInset,
+                                        onMove = { from, to -> library.moveInPlaylist(playlist.id, from, to) },
                                     )
                                 }
                             }

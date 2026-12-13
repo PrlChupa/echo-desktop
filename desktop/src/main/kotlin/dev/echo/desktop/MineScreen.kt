@@ -34,6 +34,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -165,11 +171,30 @@ fun CollectionScreen(
     headerMenu: (@Composable ColumnScope.(close: () -> Unit) -> Unit)? = null,
     emptyIcon: androidx.compose.ui.graphics.vector.ImageVector = AppIcons.Note,
     bottomInset: Dp = 0.dp,
+    onMove: ((from: Int, to: Int) -> Unit)? = null,
 ) {
     val list = rememberLazyListState()
+    // The order on screen: while a row is being dragged it runs ahead of the library, which
+    // hears about the move once the row is let go. A change from outside starts it afresh.
+    var order by remember(tracks) { mutableStateOf(tracks) }
+    val (reorder, reorderable) = rememberReorder(
+        list,
+        canMove = { onMove != null && it != "header" },
+        onMove = { from, to ->
+            val a = order.indexOfFirst { it.id == from }
+            val b = order.indexOfFirst { it.id == to }
+            if (a >= 0 && b >= 0) order = order.toMutableList().apply { add(b, removeAt(a)) }
+        },
+        onDrop = { key ->
+            val from = tracks.indexOfFirst { it.id == key }
+            val to = order.indexOfFirst { it.id == key }
+            if (from >= 0 && to >= 0 && from != to) onMove?.invoke(from, to)
+        },
+        bottomInset = bottomInset,
+    )
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
-            Modifier.fillMaxSize(),
+            Modifier.fillMaxSize().then(reorderable).testTag("collection"),
             state = list,
             contentPadding = PaddingValues(start = PagePadding - 8.dp, end = PagePadding - 8.dp, bottom = bottomInset + 32.dp),
         ) {
@@ -185,10 +210,10 @@ fun CollectionScreen(
                             Text(tracksLabel(tracks.size), style = MaterialTheme.typography.bodyMedium, color = Ink.Faint)
                             Spacer(Modifier.height(20.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                if (tracks.isNotEmpty()) {
-                                    CapsuleButton(S.listen, AppIcons.Play, primary = true) { onPlay(tracks.first(), tracks) }
+                                if (order.isNotEmpty()) {
+                                    CapsuleButton(S.listen, AppIcons.Play, primary = true) { onPlay(order.first(), order) }
                                     CapsuleButton(S.shuffle, AppIcons.Shuffle) {
-                                        val shuffled = tracks.shuffled()
+                                        val shuffled = order.shuffled()
                                         onPlay(shuffled.first(), shuffled)
                                     }
                                 }
@@ -201,9 +226,24 @@ fun CollectionScreen(
                     }
                 }
             }
-            items(tracks, key = { it.id }) { track ->
-                Box(Modifier.widthIn(max = PageMaxWidth + 16.dp).animateItem(fadeInSpec = null, placementSpec = Motion.smooth())) {
-                    TrackRow(track, track.id == playingId, soundOn = soundOn, onClick = { onPlay(track, tracks) }) { close -> menu(track, close) }
+            items(order, key = { it.id }) { track ->
+                val held = reorder.dragged == track.id
+                val lift by animateFloatAsState(if (held) 1f else 0f, Motion.quick(), label = "lift")
+                Box(
+                    Modifier
+                        .widthIn(max = PageMaxWidth + 16.dp)
+                        // The row in hand follows the pointer itself; only the others glide.
+                        .animateItem(fadeInSpec = null, placementSpec = if (held) null else Motion.smooth())
+                        .zIndex(if (held || reorder.settlingKey == track.id) 1f else 0f)
+                        .graphicsLayer {
+                            translationY = reorder.offsetOf(track.id)
+                            shadowElevation = lift * 16.dp.toPx()
+                            shape = RoundedCornerShape(10.dp)
+                            clip = false
+                        }
+                        .background(Ink.Raised.copy(alpha = lift), RoundedCornerShape(10.dp)),
+                ) {
+                    TrackRow(track, track.id == playingId, soundOn = soundOn, onClick = { onPlay(track, order) }) { close -> menu(track, close) }
                 }
             }
         }
