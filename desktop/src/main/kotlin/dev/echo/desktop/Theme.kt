@@ -186,7 +186,15 @@ fun EchoTheme(content: @Composable () -> Unit) {
     LaunchedEffect(systemDark) { Ink.systemLight = !systemDark }
     val palette = Ink.palette
     val colors = remember(palette) { colorsOf(palette) }
-    MaterialTheme(colorScheme = colors, typography = Type, content = content)
+    MaterialTheme(colorScheme = colors, typography = Type) {
+        // Right-click menus of text fields: Echo's glass, in Echo's language.
+        val words = S
+        androidx.compose.runtime.CompositionLocalProvider(
+            androidx.compose.foundation.LocalContextMenuRepresentation provides EchoContextMenu,
+            androidx.compose.ui.platform.LocalLocalization provides remember(words) { EchoLocalization(words) },
+            content = content,
+        )
+    }
 }
 
 /**

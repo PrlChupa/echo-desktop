@@ -93,7 +93,7 @@ fun NameDialog(title: String, initial: String, confirm: String, onConfirm: (Stri
     ) {
         OutlinedTextField(
             value = name,
-            onValueChange = { name = it },
+            onValueChange = { name = oneLine(it) },
             placeholder = { Text(S.playlistName, color = Ink.Faint) },
             singleLine = true,
             shape = RoundedCornerShape(10.dp),

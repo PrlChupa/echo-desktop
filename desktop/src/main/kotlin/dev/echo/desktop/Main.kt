@@ -174,6 +174,7 @@ private fun start() {
     val quitRequests = kotlinx.coroutines.flow.MutableStateFlow(0)
     if (!SingleInstance.claim(dataDir(), onQuit = { quitRequests.value++ }) { showRequests.value++ }) return
 
+    EchoContextMenu.install()
     YouTube.init(OkHttpDownloader(http))
     val library = Library(File(dataDir(), "library.json"))
     val wave = Wave(library)

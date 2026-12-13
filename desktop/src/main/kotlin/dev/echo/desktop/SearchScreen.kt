@@ -282,7 +282,7 @@ private fun SearchField(state: SearchState) {
             }
             BasicTextField(
                 value = state.query,
-                onValueChange = { state.query = it },
+                onValueChange = { state.query = oneLine(it) },
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = Ink.Text),
                 cursorBrush = SolidColor(Ink.Text),

@@ -158,6 +158,10 @@ abstract class Strings {
     abstract val pasteScreenshotHere: String
     abstract val details: String
     abstract val problemIn: String
+    abstract val copy: String
+    abstract val cut: String
+    abstract val paste: String
+    abstract val selectAll: String
     abstract val account: String
     abstract val accountTitle: String
     abstract val accountHint: String
