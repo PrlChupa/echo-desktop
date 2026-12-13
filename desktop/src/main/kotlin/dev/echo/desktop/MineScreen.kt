@@ -1,5 +1,8 @@
 package dev.echo.desktop
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -55,27 +58,32 @@ fun MineScreen(
     playlistMenu: @Composable ColumnScope.(Playlist, close: () -> Unit) -> Unit,
     bottomInset: Dp = 0.dp,
 ) {
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(184.dp),
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = PagePadding, end = PagePadding, bottom = bottomInset + 32.dp),
-        horizontalArrangement = Arrangement.spacedBy(24.dp),
-        verticalArrangement = Arrangement.spacedBy(28.dp),
-    ) {
-        item(span = { GridItemSpan(maxLineSpan) }) { LargeTitle(S.navMine, modifier = Modifier.padding(bottom = 0.dp)) }
-        item(key = "favorites") {
-            CollectionTile(S.favorites, tracksLabel(favorites.size), favorites, onOpenFavorites, emptyIcon = AppIcons.Heart)
+    val grid = rememberLazyGridState()
+    Box(Modifier.fillMaxSize()) {
+        LazyVerticalGrid(
+            state = grid,
+            columns = GridCells.Adaptive(184.dp),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = PagePadding, end = PagePadding, bottom = bottomInset + 32.dp),
+            horizontalArrangement = Arrangement.spacedBy(24.dp),
+            verticalArrangement = Arrangement.spacedBy(28.dp),
+        ) {
+            item(span = { GridItemSpan(maxLineSpan) }) { LargeTitle(S.navMine, modifier = Modifier.padding(bottom = 0.dp)) }
+            item(key = "favorites") {
+                CollectionTile(S.favorites, tracksLabel(favorites.size), favorites, onOpenFavorites, emptyIcon = AppIcons.Heart)
+            }
+            items(playlists, key = { it.id }) { playlist ->
+                CollectionTile(
+                    playlist.name,
+                    tracksLabel(playlist.tracks.size),
+                    playlist.tracks,
+                    onClick = { onOpenPlaylist(playlist) },
+                    menu = { close -> playlistMenu(playlist, close) },
+                )
+            }
+            item(key = "new") { NewPlaylistTile(onNewPlaylist) }
         }
-        items(playlists, key = { it.id }) { playlist ->
-            CollectionTile(
-                playlist.name,
-                tracksLabel(playlist.tracks.size),
-                playlist.tracks,
-                onClick = { onOpenPlaylist(playlist) },
-                menu = { close -> playlistMenu(playlist, close) },
-            )
-        }
-        item(key = "new") { NewPlaylistTile(onNewPlaylist) }
+        PageScrollbar(rememberScrollbarAdapter(grid), bottomInset)
     }
 }
 
@@ -158,42 +166,47 @@ fun CollectionScreen(
     emptyIcon: androidx.compose.ui.graphics.vector.ImageVector = AppIcons.Note,
     bottomInset: Dp = 0.dp,
 ) {
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = PagePadding - 8.dp, end = PagePadding - 8.dp, bottom = bottomInset + 32.dp),
-    ) {
-        item(key = "header") {
-            Column(Modifier.padding(horizontal = 8.dp).widthIn(max = PageMaxWidth)) {
-                IconAction(AppIcons.Back, S.back, modifier = Modifier.padding(top = 20.dp), tint = Ink.Text, onClick = onBack)
-                Row(Modifier.padding(top = 16.dp, bottom = 28.dp), verticalAlignment = Alignment.Bottom) {
-                    Collage(tracks, 200.dp, 16.dp, emptyIcon)
-                    Spacer(Modifier.width(28.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(title, style = MaterialTheme.typography.displaySmall, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Spacer(Modifier.height(4.dp))
-                        Text(tracksLabel(tracks.size), style = MaterialTheme.typography.bodyMedium, color = Ink.Faint)
-                        Spacer(Modifier.height(20.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            if (tracks.isNotEmpty()) {
-                                CapsuleButton(S.listen, AppIcons.Play, primary = true) { onPlay(tracks.first(), tracks) }
-                                CapsuleButton(S.shuffle, AppIcons.Shuffle) {
-                                    val shuffled = tracks.shuffled()
-                                    onPlay(shuffled.first(), shuffled)
+    val list = rememberLazyListState()
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            state = list,
+            contentPadding = PaddingValues(start = PagePadding - 8.dp, end = PagePadding - 8.dp, bottom = bottomInset + 32.dp),
+        ) {
+            item(key = "header") {
+                Column(Modifier.padding(horizontal = 8.dp).widthIn(max = PageMaxWidth)) {
+                    IconAction(AppIcons.Back, S.back, modifier = Modifier.padding(top = 20.dp), tint = Ink.Text, onClick = onBack)
+                    Row(Modifier.padding(top = 16.dp, bottom = 28.dp), verticalAlignment = Alignment.Bottom) {
+                        Collage(tracks, 200.dp, 16.dp, emptyIcon)
+                        Spacer(Modifier.width(28.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(title, style = MaterialTheme.typography.displaySmall, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Spacer(Modifier.height(4.dp))
+                            Text(tracksLabel(tracks.size), style = MaterialTheme.typography.bodyMedium, color = Ink.Faint)
+                            Spacer(Modifier.height(20.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                if (tracks.isNotEmpty()) {
+                                    CapsuleButton(S.listen, AppIcons.Play, primary = true) { onPlay(tracks.first(), tracks) }
+                                    CapsuleButton(S.shuffle, AppIcons.Shuffle) {
+                                        val shuffled = tracks.shuffled()
+                                        onPlay(shuffled.first(), shuffled)
+                                    }
                                 }
+                                if (headerMenu != null) MoreMenu(content = headerMenu)
                             }
-                            if (headerMenu != null) MoreMenu(content = headerMenu)
                         }
                     }
+                    if (tracks.isEmpty()) {
+                        Text(S.empty, style = MaterialTheme.typography.bodyMedium, color = Ink.Faint)
+                    }
                 }
-                if (tracks.isEmpty()) {
-                    Text(S.empty, style = MaterialTheme.typography.bodyMedium, color = Ink.Faint)
+            }
+            items(tracks, key = { it.id }) { track ->
+                Box(Modifier.widthIn(max = PageMaxWidth + 16.dp).animateItem(fadeInSpec = null, placementSpec = Motion.smooth())) {
+                    TrackRow(track, track.id == playingId, soundOn = soundOn, onClick = { onPlay(track, tracks) }) { close -> menu(track, close) }
                 }
             }
         }
-        items(tracks, key = { it.id }) { track ->
-            Box(Modifier.widthIn(max = PageMaxWidth + 16.dp).animateItem(fadeInSpec = null, placementSpec = Motion.smooth())) {
-                TrackRow(track, track.id == playingId, soundOn = soundOn, onClick = { onPlay(track, tracks) }) { close -> menu(track, close) }
-            }
-        }
+        PageScrollbar(rememberScrollbarAdapter(list), bottomInset)
     }
 }

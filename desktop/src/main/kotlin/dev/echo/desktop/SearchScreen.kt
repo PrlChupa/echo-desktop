@@ -1,5 +1,6 @@
 package dev.echo.desktop
 
+import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
@@ -199,55 +200,58 @@ fun SearchScreen(
     }
     LaunchedEffect(nearEnd, state.tracks.size) { if (nearEnd && state.tracks.isNotEmpty()) state.loadMore() }
 
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        state = list,
-        contentPadding = PaddingValues(start = PagePadding - 8.dp, end = PagePadding - 8.dp, bottom = bottomInset + 32.dp),
-    ) {
-        item(key = "field") {
-            Column(Modifier.padding(horizontal = 8.dp).widthIn(max = PageMaxWidth)) {
-                LargeTitle(S.navSearch)
-                SearchField(state)
-                Box(Modifier.height(44.dp), contentAlignment = Alignment.CenterStart) {
-                    when {
-                        state.loading -> Row(verticalAlignment = Alignment.CenterVertically) {
-                            CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 1.5.dp, color = Ink.Muted)
-                            Spacer(Modifier.width(8.dp))
-                            Text(S.searching, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            state = list,
+            contentPadding = PaddingValues(start = PagePadding - 8.dp, end = PagePadding - 8.dp, bottom = bottomInset + 32.dp),
+        ) {
+            item(key = "field") {
+                Column(Modifier.padding(horizontal = 8.dp).widthIn(max = PageMaxWidth)) {
+                    LargeTitle(S.navSearch)
+                    SearchField(state)
+                    Box(Modifier.height(44.dp), contentAlignment = Alignment.CenterStart) {
+                        when {
+                            state.loading -> Row(verticalAlignment = Alignment.CenterVertically) {
+                                CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 1.5.dp, color = Ink.Muted)
+                                Spacer(Modifier.width(8.dp))
+                                Text(S.searching, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
+                            }
+                            state.error != null -> Text(state.error!!, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
                         }
-                        state.error != null -> Text(state.error!!, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
+                    }
+                }
+            }
+            if (state.tracks.isEmpty() && !state.loading) {
+                if (state.history.isNotEmpty()) {
+                    item(key = "historyTitle") {
+                        Text(
+                            S.recentSearches,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = Ink.Text,
+                            modifier = Modifier.padding(start = 8.dp, bottom = 8.dp),
+                        )
+                    }
+                    items(state.history, key = { "q:$it" }) { q -> HistoryRow(q, state) }
+                }
+            } else {
+                items(state.tracks, key = { it.id }) { track ->
+                    Box(Modifier.widthIn(max = PageMaxWidth + 16.dp)) {
+                        TrackRow(track, track.id == playingId, soundOn = soundOn, onClick = { onPlay(track, state.tracks) }) { close ->
+                            menu(track, close)
+                        }
+                    }
+                }
+                if (state.loadingMore) {
+                    item(key = "more") {
+                        Box(Modifier.widthIn(max = PageMaxWidth).fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Ink.Muted)
+                        }
                     }
                 }
             }
         }
-        if (state.tracks.isEmpty() && !state.loading) {
-            if (state.history.isNotEmpty()) {
-                item(key = "historyTitle") {
-                    Text(
-                        S.recentSearches,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = Ink.Text,
-                        modifier = Modifier.padding(start = 8.dp, bottom = 8.dp),
-                    )
-                }
-                items(state.history, key = { "q:$it" }) { q -> HistoryRow(q, state) }
-            }
-        } else {
-            items(state.tracks, key = { it.id }) { track ->
-                Box(Modifier.widthIn(max = PageMaxWidth + 16.dp)) {
-                    TrackRow(track, track.id == playingId, soundOn = soundOn, onClick = { onPlay(track, state.tracks) }) { close ->
-                        menu(track, close)
-                    }
-                }
-            }
-            if (state.loadingMore) {
-                item(key = "more") {
-                    Box(Modifier.widthIn(max = PageMaxWidth).fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Ink.Muted)
-                    }
-                }
-            }
-        }
+        PageScrollbar(rememberScrollbarAdapter(list), bottomInset)
     }
 }
 

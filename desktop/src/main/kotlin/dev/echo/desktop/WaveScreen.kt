@@ -1,5 +1,8 @@
 package dev.echo.desktop
 
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollbarAdapter
+import androidx.compose.ui.platform.testTag
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -230,28 +233,40 @@ fun WaveScreen(
     levels: Levels? = null,
     showHint: Boolean = true,
 ) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(start = PagePadding, end = PagePadding, bottom = bottomInset + 32.dp),
-    ) {
-        Column(Modifier.widthIn(max = PageMaxWidth)) {
-            Spacer(Modifier.height(32.dp))
-            WaveCard(status, onStart, onToggle, sounding, positionMs, levels, showHint)
-            message?.let {
-                Text(it, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, modifier = Modifier.padding(top = 16.dp))
+    val scroll = rememberScrollState()
+    Box(Modifier.fillMaxSize()) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(scroll)
+                .padding(start = PagePadding, end = PagePadding, bottom = bottomInset + 32.dp),
+        ) {
+            Column(Modifier.widthIn(max = PageMaxWidth)) {
+                Spacer(Modifier.height(32.dp))
+                WaveCard(status, onStart, onToggle, sounding, positionMs, levels, showHint)
+                message?.let {
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted, modifier = Modifier.padding(top = 16.dp))
+                }
+
+            }
+
+            if (recent.isNotEmpty()) {
+                SectionTitle(S.recently)
+                val row = rememberLazyListState()
+                // Grab a cover and pull the row along; let go and it coasts.
+                LazyRow(
+                    Modifier.dragToScroll(row).testTag("recent-row"),
+                    state = row,
+                    horizontalArrangement = Arrangement.spacedBy(20.dp),
+                    contentPadding = PaddingValues(end = 8.dp),
+                ) {
+                    items(recent, key = { it.id }) { track -> RecentTile(track) { onPlayRecent(track, recent) } }
+                }
+                GlassScrollbar(rememberScrollbarAdapter(row), Modifier.padding(top = 6.dp), vertical = false, tag = "recent-scrollbar")
             }
 
         }
-
-        if (recent.isNotEmpty()) {
-            SectionTitle(S.recently)
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(20.dp), contentPadding = PaddingValues(end = 8.dp)) {
-                items(recent, key = { it.id }) { track -> RecentTile(track) { onPlayRecent(track, recent) } }
-            }
-        }
-
+        PageScrollbar(rememberScrollbarAdapter(scroll), bottomInset)
     }
 }
 

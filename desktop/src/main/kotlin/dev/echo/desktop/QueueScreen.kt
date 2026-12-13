@@ -1,5 +1,6 @@
 package dev.echo.desktop
 
+import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -62,23 +63,26 @@ fun QueuePanel(state: PlayerState, player: Player, bottomInset: androidx.compose
             }
             return@Column
         }
-        LazyColumn(state = list, contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 8.dp)) {
-            itemsIndexed(state.queue, key = { _, t -> t.id }) { i, track ->
-                Box(Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = Motion.smooth())) {
-                    TrackRow(
-                        track,
-                        playing = i == state.index,
-                        soundOn = state.playing,
-                        dimmed = i < state.index,
-                        onClick = { player.skipTo(i) },
-                    ) { close ->
-                        MenuItem(S.removeFromQueue, Ink.Error) {
-                            close()
-                            player.remove(i)
+        Box(Modifier.fillMaxSize()) {
+            LazyColumn(state = list, contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 8.dp)) {
+                itemsIndexed(state.queue, key = { _, t -> t.id }) { i, track ->
+                    Box(Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = Motion.smooth())) {
+                        TrackRow(
+                            track,
+                            playing = i == state.index,
+                            soundOn = state.playing,
+                            dimmed = i < state.index,
+                            onClick = { player.skipTo(i) },
+                        ) { close ->
+                            MenuItem(S.removeFromQueue, Ink.Error) {
+                                close()
+                                player.remove(i)
+                            }
                         }
                     }
                 }
             }
+            PageScrollbar(rememberScrollbarAdapter(list), 0.dp)
         }
     }
 }

@@ -1,5 +1,6 @@
 package dev.echo.desktop
 
+import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -165,42 +166,46 @@ fun <T> SegmentedControl(
 /** Settings: the theme, the language, and which Echo this is. */
 @Composable
 fun SettingsScreen(bottomInset: Dp = 0.dp, player: Player? = null) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(start = PagePadding, end = PagePadding, bottom = bottomInset + 32.dp),
-    ) {
-        Column(Modifier.widthIn(max = 640.dp)) {
-            LargeTitle(S.settings)
+    val scroll = rememberScrollState()
+    Box(Modifier.fillMaxSize()) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(scroll)
+                .padding(start = PagePadding, end = PagePadding, bottom = bottomInset + 32.dp),
+        ) {
+            Column(Modifier.widthIn(max = 640.dp)) {
+                LargeTitle(S.settings)
 
-            Group(S.appearance) {
-                SettingRow(S.theme, S.themeHint) {
-                    SegmentedControl(
-                        options = listOf(ThemeMode.Dark, ThemeMode.Light, ThemeMode.System),
-                        selected = Ink.mode,
-                        label = {
-                            when (it) {
-                                ThemeMode.Dark -> S.themeDark
-                                ThemeMode.Light -> S.themeLight
-                                ThemeMode.System -> S.themeSystem
-                            }
-                        },
-                        onSelect = { Ink.mode = it },
-                        modifier = Modifier.width(360.dp),
-                        tag = "theme",
-                    )
+                Group(S.appearance) {
+                    SettingRow(S.theme, S.themeHint) {
+                        SegmentedControl(
+                            options = listOf(ThemeMode.Dark, ThemeMode.Light, ThemeMode.System),
+                            selected = Ink.mode,
+                            label = {
+                                when (it) {
+                                    ThemeMode.Dark -> S.themeDark
+                                    ThemeMode.Light -> S.themeLight
+                                    ThemeMode.System -> S.themeSystem
+                                }
+                            },
+                            onSelect = { Ink.mode = it },
+                            modifier = Modifier.width(360.dp),
+                            tag = "theme",
+                        )
+                    }
+                    Hairline()
+                    SettingRow(S.language, null) { LanguagePicker() }
                 }
-                Hairline()
-                SettingRow(S.language, null) { LanguagePicker() }
+
+                Spacer(Modifier.height(28.dp))
+                Group(S.help) { ReportProblem(player) }
+
+                Spacer(Modifier.height(28.dp))
+                Group(S.about) { About() }
             }
-
-            Spacer(Modifier.height(28.dp))
-            Group(S.help) { ReportProblem(player) }
-
-            Spacer(Modifier.height(28.dp))
-            Group(S.about) { About() }
         }
+        PageScrollbar(rememberScrollbarAdapter(scroll), bottomInset)
     }
 }
 
