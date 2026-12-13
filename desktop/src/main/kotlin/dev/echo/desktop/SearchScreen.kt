@@ -47,7 +47,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -69,8 +78,24 @@ import java.io.IOException
  * Lives above the screen, so results survive switching tabs.
  * Recent queries are kept in [historyFile], one per line; without a file they last for the session.
  */
-class SearchState(private val scope: CoroutineScope, private val historyFile: File? = null) {
+class SearchState(
+    private val scope: CoroutineScope,
+    private val historyFile: File? = null,
+    /** What people search for that starts like the text; YouTube's own suggestions by default. */
+    private val suggest: (String) -> List<String> = YouTube::suggestions,
+) {
     var query by mutableStateOf("")
+        private set
+    /** The query whose results are on screen; while the text differs, suggestions show instead. */
+    var searched by mutableStateOf<String?>(null)
+        private set
+    /** Completions of what is being typed: past searches that fit first, then YouTube's. */
+    var suggestions by mutableStateOf(emptyList<Suggestion>())
+        private set
+    /** The suggestion picked with the arrow keys, or -1 for the typed text itself. */
+    var highlighted by mutableStateOf(-1)
+        private set
+    val suggesting: Boolean get() = query.isNotBlank() && query.trim() != searched
     var tracks by mutableStateOf(emptyList<Track>())
         private set
     var loading by mutableStateOf(false)
@@ -86,11 +111,66 @@ class SearchState(private val scope: CoroutineScope, private val historyFile: Fi
 
     private var page: SearchPage? = null
     private var job: Job? = null
+    private var suggestJob: Job? = null
+
+    /** Every keystroke: the text changes at once, suggestions follow a moment later. */
+    fun type(text: String) {
+        if (text == query) return
+        query = text
+        highlighted = -1
+        suggestJob?.cancel()
+        val q = text.trim()
+        if (q.isEmpty()) {
+            suggestions = emptyList()
+            return
+        }
+        // Past searches answer instantly; YouTube's list replaces the rest when it arrives.
+        val mine = history.filter { it.startsWith(q, ignoreCase = true) && !it.equals(q, ignoreCase = true) }.take(MAX_MINE)
+        suggestions = mine.map { Suggestion(it, mine = true) } +
+            suggestions.filter { !it.mine && it.text.startsWith(q, ignoreCase = true) && it.text !in mine }
+        suggestJob = scope.launch {
+            // Fast typists don't need a request for every letter; a short pause is enough.
+            kotlinx.coroutines.delay(SUGGEST_PAUSE_MS)
+            val theirs = try {
+                withContext(Dispatchers.IO) { suggest(q) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                return@launch // No network: keep whatever is shown.
+            }
+            val lower = mine.map { it.lowercase() }.toSet()
+            suggestions = (mine.map { Suggestion(it, mine = true) } +
+                theirs.filter { it.lowercase() !in lower && !it.equals(q, ignoreCase = true) }.map { Suggestion(it, mine = false) })
+                .take(MAX_SUGGESTIONS)
+            if (highlighted >= suggestions.size) highlighted = -1
+        }
+    }
+
+    /** Arrow keys walk the suggestions; past either end is the typed text again. */
+    fun move(step: Int) {
+        if (!suggesting || suggestions.isEmpty()) return
+        val next = highlighted + step
+        highlighted = when {
+            next < -1 -> suggestions.lastIndex
+            next > suggestions.lastIndex -> -1
+            else -> next
+        }
+    }
+
+    /** Enter: the highlighted suggestion, or what was typed. */
+    fun submit() {
+        val pick = suggestions.getOrNull(highlighted)?.text
+        search(pick ?: query)
+    }
 
     fun search(text: String = query) {
         val q = text.trim()
         if (q.isEmpty()) return
+        suggestJob?.cancel()
         query = q
+        searched = q
+        suggestions = emptyList()
+        highlighted = -1
         remember(q)
         job?.cancel()
         page = null
@@ -138,8 +218,12 @@ class SearchState(private val scope: CoroutineScope, private val historyFile: Fi
 
     fun clear() {
         job?.cancel()
+        suggestJob?.cancel()
         page = null
         query = ""
+        searched = null
+        suggestions = emptyList()
+        highlighted = -1
         tracks = emptyList()
         error = null
         loading = false
@@ -178,8 +262,14 @@ class SearchState(private val scope: CoroutineScope, private val historyFile: Fi
 
     private companion object {
         const val MAX_HISTORY = 20
+        const val MAX_MINE = 3
+        const val MAX_SUGGESTIONS = 8
+        const val SUGGEST_PAUSE_MS = 120L
     }
 }
+
+/** One line under the field while typing; [mine] marks a past search of this user's. */
+data class Suggestion(val text: String, val mine: Boolean)
 
 @Composable
 fun SearchScreen(
@@ -222,7 +312,11 @@ fun SearchScreen(
                     }
                 }
             }
-            if (state.tracks.isEmpty() && !state.loading) {
+            if (state.suggesting) {
+                items(state.suggestions, key = { "s:${it.mine}:${it.text}" }) { s ->
+                    SuggestionRow(s, state.query.trim(), state.suggestions.indexOf(s) == state.highlighted) { state.search(s.text) }
+                }
+            } else if (state.tracks.isEmpty() && !state.loading) {
                 if (state.history.isNotEmpty()) {
                     item(key = "historyTitle") {
                         Text(
@@ -264,6 +358,10 @@ private fun SearchField(state: SearchState) {
     val shape = RoundedCornerShape(12.dp)
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    // The field keeps its own cursor; when the text is replaced from outside (a suggestion
+    // picked, the field cleared), the cursor goes to the end of the new text.
+    var field by remember { mutableStateOf(TextFieldValue(state.query, TextRange(state.query.length))) }
+    if (field.text != state.query) field = TextFieldValue(state.query, TextRange(state.query.length))
     Row(
         Modifier
             .fillMaxWidth()
@@ -281,20 +379,76 @@ private fun SearchField(state: SearchState) {
                 Text(S.searchPlaceholder, style = MaterialTheme.typography.bodyLarge, color = Ink.Faint)
             }
             BasicTextField(
-                value = state.query,
-                onValueChange = { state.query = oneLine(it) },
+                value = field,
+                onValueChange = {
+                    field = it.copy(text = oneLine(it.text))
+                    state.type(field.text)
+                },
                 singleLine = true,
                 textStyle = MaterialTheme.typography.bodyLarge.copy(color = Ink.Text),
                 cursorBrush = SolidColor(Ink.Text),
                 interactionSource = source,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                keyboardActions = KeyboardActions(onSearch = { state.search() }),
-                modifier = Modifier.fillMaxWidth().focusRequester(focus).textInput(),
+                keyboardActions = KeyboardActions(onSearch = { state.submit() }),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(focus)
+                    .onPreviewKeyEvent { e ->
+                        if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                        when (e.key) {
+                            Key.DirectionDown -> { state.move(1); state.suggesting }
+                            Key.DirectionUp -> { state.move(-1); state.suggesting }
+                            Key.Escape -> if (state.highlighted >= 0) { state.move(-state.highlighted - 1); true } else false
+                            else -> false
+                        }
+                    }
+                    .testTag("search-field")
+                    .textInput(),
             )
         }
         AnimatedVisibility(state.query.isNotEmpty(), enter = fadeIn(Motion.quick()), exit = fadeOut(Motion.quick())) {
             IconAction(AppIcons.Close, S.clearSearch, size = 32.dp, iconSize = 18.dp, onClick = state::clear)
         }
+    }
+}
+
+/**
+ * A completion: the part already typed stays quiet, what it adds is bright, so the eye goes
+ * straight to the difference ("bl" → bl**inding lights**). Hover or the arrow keys light it.
+ */
+@Composable
+private fun SuggestionRow(s: Suggestion, typed: String, highlighted: Boolean, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val background by animateColorAsState(
+        if (highlighted || source.hovered()) Ink.Hover else androidx.compose.ui.graphics.Color.Transparent, Motion.quick(), label = "s",
+    )
+    val quiet = Ink.Muted
+    val text = remember(s.text, typed, quiet) {
+        androidx.compose.ui.text.buildAnnotatedString {
+            val starts = typed.isNotEmpty() && s.text.startsWith(typed, ignoreCase = true)
+            if (starts) {
+                withStyle(androidx.compose.ui.text.SpanStyle(color = quiet)) { append(s.text.substring(0, typed.length)) }
+                append(s.text.substring(typed.length))
+            } else {
+                append(s.text)
+            }
+        }
+    }
+    Row(
+        Modifier
+            .widthIn(max = PageMaxWidth + 16.dp)
+            .fillMaxWidth()
+            .height(44.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(background)
+            .tappable(pressed = 0.99f, source = source, onClick = onClick)
+            .padding(start = 8.dp, end = 12.dp)
+            .testTag("suggestion"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(if (s.mine) AppIcons.History else AppIcons.Search, null, Modifier.size(18.dp), tint = Ink.Faint)
+        Spacer(Modifier.width(12.dp))
+        Text(text, style = MaterialTheme.typography.bodyLarge, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

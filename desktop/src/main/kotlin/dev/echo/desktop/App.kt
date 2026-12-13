@@ -389,46 +389,49 @@ fun App(
             }
         }
 
-        when (val d = dialog) {
-            null -> Unit
-            is Dialog.NewPlaylist -> NameDialog(
-                title = S.newPlaylist,
-                initial = "",
-                confirm = S.create,
-                onConfirm = { name ->
-                    library.createPlaylist(name, d.tracks)
-                    if (d.tracks.isNotEmpty()) toast = S.playlistCreated
-                    dialog = null
-                },
-                onDismiss = { dialog = null },
-            )
-            is Dialog.Rename -> NameDialog(
-                title = S.rename,
-                initial = d.playlist.name,
-                confirm = S.save,
-                onConfirm = { name ->
-                    library.renamePlaylist(d.playlist.id, name)
-                    dialog = null
-                },
-                onDismiss = { dialog = null },
-            )
-            is Dialog.Delete -> DeleteDialog(
-                d.playlist,
-                onConfirm = {
-                    library.deletePlaylist(d.playlist.id)
-                    dialog = null
-                },
-                onDismiss = { dialog = null },
-            )
-            is Dialog.AddTo -> AddToPlaylistDialog(
-                playlists = playlists,
-                onPick = { playlist ->
-                    addTo(playlist, d.tracks)
-                    dialog = null
-                },
-                onNew = { dialog = Dialog.NewPlaylist(d.tracks) },
-                onDismiss = { dialog = null },
-            )
+        // Dialogs float over the page as glass: they blur what the window shows.
+        CompositionLocalProvider(LocalHaze provides haze) {
+            when (val d = dialog) {
+                null -> Unit
+                is Dialog.NewPlaylist -> NameDialog(
+                    title = S.newPlaylist,
+                    initial = "",
+                    confirm = S.create,
+                    onConfirm = { name ->
+                        library.createPlaylist(name, d.tracks)
+                        if (d.tracks.isNotEmpty()) toast = S.playlistCreated
+                        dialog = null
+                    },
+                    onDismiss = { dialog = null },
+                )
+                is Dialog.Rename -> NameDialog(
+                    title = S.rename,
+                    initial = d.playlist.name,
+                    confirm = S.save,
+                    onConfirm = { name ->
+                        library.renamePlaylist(d.playlist.id, name)
+                        dialog = null
+                    },
+                    onDismiss = { dialog = null },
+                )
+                is Dialog.Delete -> DeleteDialog(
+                    d.playlist,
+                    onConfirm = {
+                        library.deletePlaylist(d.playlist.id)
+                        dialog = null
+                    },
+                    onDismiss = { dialog = null },
+                )
+                is Dialog.AddTo -> AddToPlaylistDialog(
+                    playlists = playlists,
+                    onPick = { playlist ->
+                        addTo(playlist, d.tracks)
+                        dialog = null
+                    },
+                    onNew = { dialog = Dialog.NewPlaylist(d.tracks) },
+                    onDismiss = { dialog = null },
+                )
+            }
         }
     }
 }

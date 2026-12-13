@@ -1,6 +1,14 @@
 package dev.echo.desktop
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,11 +22,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -47,38 +52,87 @@ sealed interface Dialog {
     data class AddTo(val tracks: List<Track>) : Dialog
 }
 
-private val DialogShape = RoundedCornerShape(20.dp)
+private val DialogShape = RoundedCornerShape(22.dp)
 
-/** A text button in the dialog's corner: the confirming one is white, cancel is quiet. */
-@Composable
-private fun DialogButton(text: String, color: Color = Ink.Text, onClick: () -> Unit) {
-    Text(
-        text,
-        style = MaterialTheme.typography.titleSmall,
-        color = color,
-        modifier = Modifier.clip(RoundedCornerShape(8.dp)).tappable(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
-    )
-}
-
+/**
+ * Echo's dialog: a pane of the same liquid glass as the player bar, floating over the dimmed
+ * window. It settles in from slightly smaller, as if set down on the page; Esc or a click
+ * outside closes it. Buttons are capsules, the confirming one bright, on the right.
+ */
 @Composable
 private fun EchoDialog(
     title: String,
     onDismiss: () -> Unit,
-    confirm: @Composable () -> Unit,
-    dismiss: @Composable () -> Unit = { DialogButton(S.cancel, Ink.Muted, onDismiss) },
+    confirm: (@Composable () -> Unit)?,
+    dismiss: @Composable () -> Unit = { CapsuleButton(S.cancel, onClick = onDismiss, modifier = Modifier.testTag("dialog-cancel")) },
     text: @Composable () -> Unit,
 ) {
-    AlertDialog(
+    androidx.compose.ui.window.Dialog(
         onDismissRequest = onDismiss,
-        title = { Text(title, style = MaterialTheme.typography.titleLarge, color = Ink.Text) },
-        text = text,
-        confirmButton = confirm,
-        dismissButton = dismiss,
-        shape = DialogShape,
-        containerColor = Ink.SurfaceHigh,
-        tonalElevation = 0.dp,
-        modifier = Modifier.width(400.dp),
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        val settle = remember { androidx.compose.animation.core.Animatable(0f) }
+        LaunchedEffect(Unit) { settle.animateTo(1f, Motion.smooth()) }
+        Column(
+            Modifier
+                .width(420.dp)
+                .graphicsLayer {
+                    alpha = settle.value
+                    val s = 0.96f + 0.04f * settle.value
+                    scaleX = s
+                    scaleY = s
+                }
+                .shadow(32.dp, DialogShape, ambientColor = Color.Black.copy(alpha = 0.5f), spotColor = Color.Black.copy(alpha = 0.5f))
+                .glass(DialogShape)
+                .padding(start = 24.dp, end = 20.dp, top = 22.dp, bottom = 20.dp)
+                .testTag("dialog"),
+        ) {
+            Text(title, style = MaterialTheme.typography.titleLarge, color = Ink.Text, modifier = Modifier.padding(end = 4.dp))
+            Spacer(Modifier.height(16.dp))
+            Box(Modifier.padding(end = 4.dp)) { text() }
+            if (confirm != null) {
+                Spacer(Modifier.height(20.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                    dismiss()
+                    confirm()
+                }
+            }
+        }
+    }
+}
+
+/** A one-line field in a dialog: the same quiet well as the search field. */
+@Composable
+private fun DialogField(value: String, onValueChange: (String) -> Unit, placeholder: String, onDone: () -> Unit, modifier: Modifier = Modifier) {
+    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
+    val border by androidx.compose.animation.animateColorAsState(
+        if (focused) Ink.Muted.copy(alpha = 0.6f) else Ink.Hairline, Motion.quick(), label = "dialog-field",
     )
+    val shape = RoundedCornerShape(12.dp)
+    Box(
+        modifier
+            .fillMaxWidth()
+            .height(46.dp)
+            .clip(shape)
+            .background(Ink.Background.copy(alpha = 0.35f))
+            .border(1.dp, border, shape)
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        if (value.isEmpty()) Text(placeholder, style = MaterialTheme.typography.bodyLarge, color = Ink.Faint)
+        androidx.compose.foundation.text.BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            singleLine = true,
+            textStyle = MaterialTheme.typography.bodyLarge.copy(color = Ink.Text),
+            cursorBrush = androidx.compose.ui.graphics.SolidColor(Ink.Text),
+            interactionSource = source,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { onDone() }),
+            modifier = Modifier.fillMaxWidth().testTag("dialog-field").textInput(),
+        )
+    }
 }
 
 @Composable
@@ -89,24 +143,14 @@ fun NameDialog(title: String, initial: String, confirm: String, onConfirm: (Stri
     EchoDialog(
         title = title,
         onDismiss = onDismiss,
-        confirm = { DialogButton(confirm) { onConfirm(name) } },
+        confirm = { CapsuleButton(confirm, primary = true, modifier = Modifier.testTag("dialog-confirm")) { onConfirm(name) } },
     ) {
-        OutlinedTextField(
+        DialogField(
             value = name,
             onValueChange = { name = oneLine(it) },
-            placeholder = { Text(S.playlistName, color = Ink.Faint) },
-            singleLine = true,
-            shape = RoundedCornerShape(10.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = Ink.Muted,
-                unfocusedBorderColor = Ink.SurfaceHighest,
-                cursorColor = Ink.Text,
-                focusedTextColor = Ink.Text,
-                unfocusedTextColor = Ink.Text,
-            ),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { onConfirm(name) }),
-            modifier = Modifier.fillMaxWidth().focusRequester(focus).textInput(),
+            placeholder = S.playlistName,
+            onDone = { onConfirm(name) },
+            modifier = Modifier.focusRequester(focus),
         )
     }
 }
@@ -116,7 +160,7 @@ fun DeleteDialog(playlist: Playlist, onConfirm: () -> Unit, onDismiss: () -> Uni
     EchoDialog(
         title = S.deleteQuestion(playlist.name),
         onDismiss = onDismiss,
-        confirm = { DialogButton(S.delete, Ink.Error, onConfirm) },
+        confirm = { CapsuleButton(S.delete, primary = true, danger = true, modifier = Modifier.testTag("dialog-confirm"), onClick = onConfirm) },
     ) {
         Text(S.tracksStay, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
     }
@@ -127,7 +171,7 @@ fun AddToPlaylistDialog(playlists: List<Playlist>, onPick: (Playlist) -> Unit, o
     EchoDialog(
         title = S.addToPlaylist,
         onDismiss = onDismiss,
-        confirm = {},
+        confirm = null,
     ) {
         Column {
             PickRow(S.newPlaylist, null, onNew)

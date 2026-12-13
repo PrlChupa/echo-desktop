@@ -147,12 +147,15 @@ fun CapsuleButton(
     primary: Boolean = false,
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
+    /** A primary button for something that can't be undone, like deleting: red instead of white. */
+    danger: Boolean = false,
     onClick: () -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
     val hovered = source.hovered()
     val background by animateColorAsState(
         when {
+            primary && danger -> if (hovered) Ink.Error.copy(alpha = 0.85f) else Ink.Error
             primary -> if (hovered) Ink.Bright else Ink.Text
             hovered -> Ink.SurfaceHighest
             else -> Ink.SurfaceHigh
@@ -160,7 +163,7 @@ fun CapsuleButton(
         Motion.quick(),
         label = "capsule",
     )
-    val content = (if (primary) Ink.Background else Ink.Text).copy(alpha = if (enabled) 1f else 0.4f)
+    val content = (if (primary && danger) Color.White else if (primary) Ink.Background else Ink.Text).copy(alpha = if (enabled) 1f else 0.4f)
     Row(
         modifier
             .tappable(pressed = 0.95f, source = source, enabled = enabled, onClick = onClick)
