@@ -98,6 +98,8 @@ fun App(
     searchHistory: File? = null,
     shortcuts: Shortcuts? = null,
     showWaveHint: Boolean = true,
+    cloud: dev.echo.player.sync.CloudSync? = null,
+    login: Login? = null,
 ) {
     EchoTheme {
         val scope = rememberCoroutineScope()
@@ -278,7 +280,7 @@ fun App(
                                 levels = levels?.takeIf { it.first == playingId }?.second,
                                 showHint = showWaveHint,
                             )
-                            Screen.Settings -> SettingsScreen(bottomInset, player)
+                            Screen.Settings -> SettingsScreen(bottomInset, player, cloud, login)
                             Screen.Search -> SearchScreen(search, playingId, play, trackMenu(null), soundOn, bottomInset)
                             Screen.Mine -> MineScreen(
                                 favorites = favorites,

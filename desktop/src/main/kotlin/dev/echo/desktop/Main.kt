@@ -202,6 +202,13 @@ private fun start() {
     }
     // The line under "My wave" explains it to newcomers: shown on the first few launches only.
     val showWaveHint = settings.takeWaveHint()
+    // Optional account: signed in, favorites and playlists follow the listener between devices.
+    val cloudScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
+    val supabase = dev.echo.player.sync.Supabase(http)
+    val cloud = dev.echo.player.sync.CloudSync(library, supabase, dev.echo.player.sync.SessionFile(File(dataDir(), "account.json")), cloudScope)
+    cloud.onError = { ErrorLog.add("Sync: $it") }
+    cloud.start()
+    val login = Login(cloud, supabase, cloudScope, onSignedIn = { showRequests.value++ })
     val shortcuts = Shortcuts()
     application {
         /** The cross only hides the window: music keeps playing, Echo stays in the tray. */
@@ -295,7 +302,7 @@ private fun start() {
                     Text(S.needVlc, color = Ink.Text)
                 }
             } else {
-                App(library, player, wave, File(dataDir(), "search-history.txt"), shortcuts, showWaveHint)
+                App(library, player, wave, File(dataDir(), "search-history.txt"), shortcuts, showWaveHint, cloud, login)
                 LaunchedEffect(Unit) { systemMediaControls(window, player) }
             }
         }

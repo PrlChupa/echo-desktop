@@ -158,6 +158,30 @@ abstract class Strings {
     abstract val pasteScreenshotHere: String
     abstract val details: String
     abstract val problemIn: String
+    abstract val account: String
+    abstract val accountTitle: String
+    abstract val accountHint: String
+    abstract val accountExpired: String
+    abstract val signInGitHub: String
+    abstract val signInEmail: String
+    abstract val emailPlaceholder: String
+    abstract val sendLink: String
+    abstract val finishInBrowser: String
+    abstract val signingIn: String
+    abstract val loginPortBusy: String
+    abstract val noConnection: String
+    abstract val loginDoneTitle: String
+    abstract val loginDoneText: String
+    abstract val loginFailedTitle: String
+    abstract val syncNow: String
+    abstract val signOut: String
+    abstract val syncing: String
+    abstract val syncWaiting: String
+    abstract val syncFailed: String
+    abstract val signedIn: String
+    abstract fun linkSent(email: String): String
+    abstract fun loginFailed(reason: String): String
+    abstract fun syncedAt(time: String): String
     /** "1 трек", "3 трека", "5 треков"; "1 track", "3 tracks". */
     abstract fun tracks(n: Int): String
 }

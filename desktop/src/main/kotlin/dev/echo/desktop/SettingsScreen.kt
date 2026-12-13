@@ -19,6 +19,15 @@ import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontFamily
 import java.awt.image.BufferedImage
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import dev.echo.player.sync.Account
+import dev.echo.player.sync.CloudSync
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -163,9 +172,9 @@ fun <T> SegmentedControl(
     }
 }
 
-/** Settings: the theme, the language, and which Echo this is. */
+/** Settings: the account, the theme, the language, and which Echo this is. */
 @Composable
-fun SettingsScreen(bottomInset: Dp = 0.dp, player: Player? = null) {
+fun SettingsScreen(bottomInset: Dp = 0.dp, player: Player? = null, cloud: CloudSync? = null, login: Login? = null) {
     val scroll = rememberScrollState()
     Box(Modifier.fillMaxSize()) {
         Column(
@@ -176,6 +185,11 @@ fun SettingsScreen(bottomInset: Dp = 0.dp, player: Player? = null) {
         ) {
             Column(Modifier.widthIn(max = 640.dp)) {
                 LargeTitle(S.settings)
+
+                if (cloud != null && login != null) {
+                    Group(S.account) { AccountCard(cloud, login) }
+                    Spacer(Modifier.height(28.dp))
+                }
 
                 Group(S.appearance) {
                     SettingRow(S.theme, S.themeHint) {
@@ -446,3 +460,117 @@ private fun chooseImage(title: String): BufferedImage? = runCatching {
     val name = dialog.file ?: return null
     javax.imageio.ImageIO.read(java.io.File(dialog.directory, name))
 }.getOrNull()
+
+/**
+ * Optional sign-in. Signed out: two ways in, GitHub or a link by mail. Signed in: who, how the
+ * sync is going, and a way out (the library stays here either way).
+ */
+@Composable
+private fun AccountCard(cloud: CloudSync, login: Login) {
+    val account by cloud.account.collectAsState()
+    val step by login.step.collectAsState()
+    val scope = rememberCoroutineScope()
+    Column(Modifier.fillMaxWidth().padding(20.dp).testTag("account")) {
+        when (val a = account) {
+            is Account.SignedIn -> {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f).padding(end = 16.dp)) {
+                        Text(a.email ?: S.signedIn, style = MaterialTheme.typography.bodyLarge, color = Ink.Text, modifier = Modifier.testTag("account-email"))
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            when {
+                                a.syncing -> S.syncing
+                                a.failed -> S.syncFailed
+                                a.syncedAt != null -> S.syncedAt(clockTime(a.syncedAt!!))
+                                else -> S.syncWaiting
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Ink.Faint,
+                            modifier = Modifier.testTag("account-status"),
+                        )
+                    }
+                    CapsuleButton(S.syncNow, enabled = !a.syncing, modifier = Modifier.testTag("account-sync")) {
+                        scope.launch { cloud.syncNow() }
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    CapsuleButton(S.signOut, modifier = Modifier.testTag("account-signout")) {
+                        login.cancel()
+                        scope.launch { cloud.signOut() }
+                    }
+                }
+            }
+            is Account.SignedOut -> {
+                Text(S.accountTitle, style = MaterialTheme.typography.bodyLarge, color = Ink.Text)
+                Spacer(Modifier.height(2.dp))
+                Text(if (a.expired) S.accountExpired else S.accountHint, style = MaterialTheme.typography.bodySmall, color = Ink.Faint)
+                Spacer(Modifier.height(14.dp))
+                SignIn(login, step)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SignIn(login: Login, step: Login.Step) {
+    var byMail by remember { mutableStateOf(false) }
+    var email by remember { mutableStateOf("") }
+    when (step) {
+        is Login.Step.InBrowser, is Login.Step.LinkSent, is Login.Step.Finishing -> {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    when (step) {
+                        is Login.Step.LinkSent -> S.linkSent(step.email)
+                        is Login.Step.Finishing -> S.signingIn
+                        else -> S.finishInBrowser
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Ink.Muted,
+                    modifier = Modifier.weight(1f).padding(end = 16.dp).testTag("login-waiting"),
+                )
+                if (step !is Login.Step.Finishing) CapsuleButton(S.cancel) { login.cancel() }
+            }
+        }
+        else -> {
+            if (byMail) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    val send = { if (email.contains('@')) login.withEmail(email) }
+                    OutlinedTextField(
+                        value = email,
+                        onValueChange = { email = it.trim() },
+                        placeholder = { Text(S.emailPlaceholder, color = Ink.Faint) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(10.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Ink.Muted,
+                            unfocusedBorderColor = Ink.SurfaceHighest,
+                            cursorColor = Ink.Text,
+                            focusedTextColor = Ink.Text,
+                            unfocusedTextColor = Ink.Text,
+                        ),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Send),
+                        keyboardActions = KeyboardActions(onSend = { send() }),
+                        modifier = Modifier.weight(1f).testTag("login-email").textInput(),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    CapsuleButton(S.sendLink, primary = true, enabled = email.contains('@'), modifier = Modifier.testTag("login-send")) { send() }
+                    Spacer(Modifier.width(8.dp))
+                    CapsuleButton(S.cancel) { byMail = false }
+                }
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CapsuleButton(S.signInGitHub, primary = true, modifier = Modifier.testTag("login-github")) { login.withGitHub() }
+                    CapsuleButton(S.signInEmail, modifier = Modifier.testTag("login-mail")) { byMail = true }
+                }
+            }
+            if (step is Login.Step.Failed) {
+                Spacer(Modifier.height(10.dp))
+                Text(S.loginFailed(step.reason), style = MaterialTheme.typography.bodySmall, color = Ink.Muted, modifier = Modifier.testTag("login-failed"))
+            }
+        }
+    }
+}
+
+/** "21:40": the time of day, as this computer shows it. */
+private fun clockTime(millis: Long): String =
+    java.time.format.DateTimeFormatter.ofPattern("HH:mm")
+        .format(java.time.Instant.ofEpochMilli(millis).atZone(java.time.ZoneId.systemDefault()))
