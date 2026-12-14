@@ -83,21 +83,22 @@ fun LevelMeter(playing: Boolean, modifier: Modifier = Modifier, color: Color = I
 }
 
 /**
- * Three bars bobbing at their own pace. They are 12dp tall, so about 15 steps a second look just
- * as lively as every screen refresh, and each step redraws the window (blur included): drawing at
- * the screen's 60 or 144 a second was most of what Echo cost while music played. They rest when
- * the window can't be seen.
+ * Three bars bobbing at their own pace. Full graphics draw them on every screen refresh, as
+ * smooth as the rest of Echo. Light graphics step them about 9 times a second: each step redraws
+ * the window, and on a weak computer that is what music playing costs most. Either way they rest
+ * while the window can't be seen.
  */
 @Composable
 private fun MovingBars(color: Color, modifier: Modifier) {
     val onScreen = LocalOnScreen.current
     var ms by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
-    LaunchedEffect(onScreen) {
+    val lite = Graphics.lite
+    LaunchedEffect(onScreen, lite) {
         if (!onScreen) return@LaunchedEffect
         while (true) {
             // Paused under test, like every endless animation.
             androidx.compose.animation.core.withInfiniteAnimationFrameNanos { ms = it / 1_000_000 }
-            kotlinx.coroutines.delay(if (Graphics.lite) METER_FRAME_LITE_MS else METER_FRAME_MS)
+            if (lite) kotlinx.coroutines.delay(METER_FRAME_LITE_MS)
         }
     }
     Bars(color, modifier) { i -> bob(ms + i * 90L, MeterPeriods[i]) }
@@ -111,7 +112,6 @@ internal fun bob(ms: Long, period: Int): Float {
 }
 
 private val MeterPeriods = intArrayOf(520, 380, 450)
-private const val METER_FRAME_MS = 66L
 private const val METER_FRAME_LITE_MS = 110L
 
 @Composable

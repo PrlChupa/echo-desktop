@@ -46,18 +46,16 @@ dependencies {
 compose.desktop {
     application {
         mainClass = "dev.echo.desktop.MainKt"
-        // A music player's heap is small and steady: about 40 MB in use. Java would otherwise take
-        // 1/64 of the computer's memory up front (380 MB on 24 GB) and run a GC thread for every
-        // core. Start small, grow when needed, give memory back, one GC thread: less memory and
-        // less background work, which old and small computers feel most. Pictures live outside
-        // this heap (in Skia), so the cap leaves plenty of room.
+        // A music player's heap is small: about 40 MB in use. Java would otherwise take 1/64 of
+        // the computer's memory up front (380 MB on 24 GB). Start small and give memory back
+        // when idle; the default collector (G1) stays, it keeps pauses short for smooth motion.
+        // Pictures live outside this heap (in Skia), so the cap leaves plenty of room.
         jvmArgs += listOf(
-            "-Xms48m",
+            "-Xms64m",
             "-Xmx768m",
-            "-XX:+UseSerialGC",
             "-XX:MinHeapFreeRatio=10",
             "-XX:MaxHeapFreeRatio=30",
-            "-XX:ReservedCodeCacheSize=96m",
+            "-XX:G1PeriodicGCInterval=60000",
         )
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Exe)

@@ -98,11 +98,14 @@ class Player private constructor(
             override fun paused(mediaPlayer: MediaPlayer) = _state.update { it.copy(playing = false) }
 
             // VLC tells the time many times a second; each change redraws the player bar (and the
-            // glass over it). A few times a second is all the bar needs: what moves smoothly
+            // glass over it). Full graphics take every one. Light graphics a few a second, which
+            // is all the bar needs on a weak computer: what must move smoothly (the equalizer)
             // counts on from the last report by itself.
             override fun timeChanged(mediaPlayer: MediaPlayer, newTime: Long) {
                 val shown = _state.value.positionMs
-                if (newTime < shown || newTime - shown >= TIME_STEP_MS) _state.update { it.copy(positionMs = newTime) }
+                if (!Graphics.lite || newTime < shown || newTime - shown >= TIME_STEP_MS) {
+                    _state.update { it.copy(positionMs = newTime) }
+                }
             }
 
             override fun lengthChanged(mediaPlayer: MediaPlayer, newLength: Long) =
@@ -438,7 +441,7 @@ class Player private constructor(
         const val SKIP_MS = 30_000L
         /** An endless queue asks for more once this few tracks are left ahead. */
         const val PREFETCH_AHEAD = 3
-        /** The position on screen moves on in steps this long (see timeChanged). */
+        /** With light graphics the position on screen moves on in steps this long (see timeChanged). */
         const val TIME_STEP_MS = 200L
 
         /** Null when libVLC was not found on this computer. [muted] is for tests. */
