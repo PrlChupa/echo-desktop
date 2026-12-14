@@ -187,18 +187,6 @@ internal object Avatars {
     fun cached(path: String, version: Int): ImageBitmap? = cache["$version|$path"]
 }
 
-/** The system's own file picker, for pictures; null if nothing was picked. Blocks while it's open. */
-private fun choosePicture(title: String): File? {
-    val owner = java.awt.Frame.getFrames().firstOrNull { it.isActive } ?: java.awt.Frame.getFrames().firstOrNull { it.isVisible }
-    val dialog = java.awt.FileDialog(owner, title, java.awt.FileDialog.LOAD)
-    // Windows filters by this pattern; elsewhere the filter does.
-    dialog.file = Avatars.extensions.joinToString(";") { "*.$it" }
-    dialog.setFilenameFilter { _, name -> name.substringAfterLast('.', "").lowercase() in Avatars.extensions }
-    dialog.isVisible = true
-    val name = dialog.file ?: return null
-    return File(dialog.directory, name)
-}
-
 /** Your avatar, round: the picture you chose, or the first letter of your name. */
 @Composable
 fun ProfileAvatar(size: Dp, hovered: Boolean = false) {
@@ -314,7 +302,7 @@ private fun Identity() {
         scope.launch {
             try {
                 // The picker is modal: it keeps the window painting while it's open.
-                val file = choosePicture(S.profilePhotoTitle) ?: return@launch
+                val file = pickPicture(S.profilePhotoTitle, Avatars.extensions) ?: return@launch
                 val saved = withContext(Dispatchers.IO) { runCatching { Avatars.import(file, dataDir()) }.getOrNull() }
                 failed = saved == null
                 if (saved != null) {

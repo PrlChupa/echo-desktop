@@ -184,27 +184,6 @@ fun Backdrop() {
     }
 }
 
-/**
- * The system's own open-file window, for pictures. Shown from the UI thread: a modal AWT dialog
- * keeps the window's events flowing while it's open, so Echo goes on drawing behind it.
- */
-private fun pickPicture(title: String): File? {
-    val owner = KeyboardFocusManager.getCurrentKeyboardFocusManager().activeWindow as? Frame
-    val dialog = FileDialog(owner, title, FileDialog.LOAD)
-    // Windows filters by this pattern; other systems by the filter below.
-    dialog.file = BackdropFiles.extensions.joinToString(";") { "*.$it" }
-    dialog.setFilenameFilter { _, name -> BackdropFiles.isPicture(File(name)) }
-    dialog.isMultipleMode = false
-    try {
-        dialog.isVisible = true
-        val name = dialog.file ?: return null
-        val dir = dialog.directory ?: return null
-        return File(dir, name).takeIf { it.isFile && BackdropFiles.isPicture(it) }
-    } finally {
-        dialog.dispose()
-    }
-}
-
 /** The Settings row: choose a picture, or go back to plain. */
 @Composable
 fun BackdropRow() {
@@ -225,7 +204,7 @@ fun BackdropRow() {
             }
             CapsuleButton(S.backdropChoose, enabled = !busy, modifier = Modifier.testTag("backdrop-choose")) {
                 scope.launch {
-                    val source = pickPicture(S.backdropPickTitle) ?: return@launch
+                    val source = pickPicture(S.backdropPickTitle, BackdropFiles.extensions) ?: return@launch
                     busy = true
                     try {
                         val installed = withContext(Dispatchers.IO) {

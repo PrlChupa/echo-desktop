@@ -4,3 +4,6 @@ build/
 local.properties
 *.iml
 .idea/
+
+# Agent worktrees (temporary copies of the project)
+.claude/worktrees/
