@@ -33,6 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,6 +41,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
@@ -274,6 +276,7 @@ fun FavoriteButton(isFavorite: Boolean, onToggle: () -> Unit, size: Dp = 36.dp, 
 }
 
 /** Times on both sides of the scrubber; while dragging they follow the finger, not the player. */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun TimeScrubber(state: PlayerState, player: Player, compact: Boolean) {
     var preview by remember { mutableStateOf<Float?>(null) }
@@ -287,6 +290,33 @@ fun TimeScrubber(state: PlayerState, player: Player, compact: Boolean) {
     }
     val shown = preview?.let { (it * length).toLong() } ?: state.positionMs
     val time = MaterialTheme.typography.labelSmall.merge(Figures)
+    // The mouse wheel over the bar steps through the track, like it steps the volume: up is
+    // forward, down is back, 5 seconds a notch. The time shows large for a moment, as it does
+    // while dragging; quick notches add up from where the last one landed.
+    var wheelAt by remember { mutableStateOf<Long?>(null) }
+    var wheelTouch by remember { mutableStateOf(0) }
+    val current by rememberUpdatedState(state)
+    LaunchedEffect(wheelTouch) {
+        if (wheelAt == null) return@LaunchedEffect
+        delay(WHEEL_SEEK_LINGER_MS)
+        wheelAt = null
+        onPreview(null)
+    }
+    val wheel = Modifier.onPointerEvent(PointerEventType.Scroll) { event ->
+        val dy = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
+        val s = current
+        if (dy == 0f || s.lengthMs <= 0 || s.current == null) return@onPointerEvent
+        val from = wheelAt ?: s.positionMs
+        // A fast spin can arrive as one event of several notches: each still counts.
+        val notches = kotlin.math.round(dy).toInt().takeIf { it != 0 } ?: (if (dy > 0) 1 else -1)
+        val to = (from - notches * WHEEL_SEEK_MS).coerceIn(0L, (s.lengthMs - 1_000).coerceAtLeast(0L))
+        if (wheelAt == null) scrub.fromMs = s.positionMs
+        wheelAt = to
+        onPreview(to.toFloat() / s.lengthMs)
+        player.seek(to)
+        wheelTouch++
+        event.changes.forEach { it.consume() }
+    }
     if (compact) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             TimeLabel(formatTime(shown / 1000), time, Modifier.width(40.dp), Alignment.CenterEnd)
@@ -294,7 +324,7 @@ fun TimeScrubber(state: PlayerState, player: Player, compact: Boolean) {
                 progress = (state.positionMs.toFloat() / length).coerceIn(0f, 1f),
                 onPreview = onPreview,
                 onSeek = { player.seek((it * length).toLong()) },
-                modifier = Modifier.weight(1f).padding(horizontal = 8.dp).testTag("time-scrubber"),
+                modifier = Modifier.weight(1f).then(wheel).padding(horizontal = 8.dp).testTag("time-scrubber"),
             )
             TimeLabel(formatTime(state.lengthMs / 1000), time, Modifier.width(40.dp), Alignment.CenterStart)
         }
@@ -304,7 +334,7 @@ fun TimeScrubber(state: PlayerState, player: Player, compact: Boolean) {
                 progress = (state.positionMs.toFloat() / length).coerceIn(0f, 1f),
                 onPreview = onPreview,
                 onSeek = { player.seek((it * length).toLong()) },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().then(wheel).testTag("time-scrubber-big"),
                 thin = 5.dp,
                 thick = 10.dp,
             )
@@ -316,6 +346,11 @@ fun TimeScrubber(state: PlayerState, player: Player, compact: Boolean) {
         }
     }
 }
+
+/** One notch of the wheel over the time bar. */
+internal const val WHEEL_SEEK_MS = 5_000L
+/** How long the time stays large after the last notch. */
+private const val WHEEL_SEEK_LINGER_MS = 700L
 
 @Composable
 private fun TimeLabel(text: String, style: TextStyle, modifier: Modifier, alignment: Alignment) {

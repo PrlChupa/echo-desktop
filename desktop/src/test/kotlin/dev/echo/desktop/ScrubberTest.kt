@@ -48,4 +48,42 @@ class ScrubberTest {
         waitForIdle()
         assertEquals(138_500.0, seekedTo.toDouble(), 2_000.0)
     }
+
+    /** The wheel over the time bar steps 5 seconds a notch: up forward, down back, never past the ends. */
+    @Test
+    fun wheelStepsThroughTheTrack() = runDesktopComposeUiTest {
+        val player = Player.create(muted = true)!!
+        try {
+            val track = dev.echo.player.data.Track("t", "Песня", "Артист", 200, null)
+            val state = PlayerState(queue = listOf(track), index = 0, positionMs = 60_000, lengthMs = 200_000)
+            setContent {
+                EchoTheme {
+                    androidx.compose.foundation.layout.Box(Modifier.width(600.dp)) {
+                        TimeScrubber(state, player, compact = true)
+                    }
+                }
+            }
+            // The clock stands still: notches come quicker than the time takes to hide.
+            mainClock.autoAdvance = false
+            mainClock.advanceTimeByFrame()
+            val bar = onNodeWithTag("time-scrubber")
+            bar.performMouseInput { moveTo(center); scroll(-1f) } // up: forward
+            mainClock.advanceTimeByFrame()
+            assertEquals(65_000L, player.state.value.positionMs)
+            bar.performMouseInput { moveTo(center); scroll(-1f) } // notches add up from the last one
+            mainClock.advanceTimeByFrame()
+            assertEquals(70_000L, player.state.value.positionMs)
+            bar.performMouseInput { moveTo(center); scroll(1f); scroll(1f); scroll(1f) } // down: back
+            mainClock.advanceTimeByFrame()
+            assertEquals(55_000L, player.state.value.positionMs)
+            bar.performMouseInput { moveTo(center); scroll(-2f) } // two notches in one event
+            mainClock.advanceTimeByFrame()
+            assertEquals(65_000L, player.state.value.positionMs)
+            repeat(20) { bar.performMouseInput { moveTo(center); scroll(1f) } }
+            mainClock.advanceTimeByFrame()
+            assertEquals(0L, player.state.value.positionMs)
+        } finally {
+            player.release()
+        }
+    }
 }

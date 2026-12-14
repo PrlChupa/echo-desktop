@@ -68,11 +68,12 @@ fun MineScreen(
     Box(Modifier.fillMaxSize()) {
         LazyVerticalGrid(
             state = grid,
-            columns = GridCells.Adaptive(184.dp),
+            // Compact tiles: a shelf of covers, not a wall of posters.
+            columns = GridCells.Adaptive(TILE_MIN),
             modifier = Modifier.fillMaxSize().smoothWheel(grid),
             contentPadding = PaddingValues(start = PagePadding, end = PagePadding, bottom = bottomInset + 32.dp),
-            horizontalArrangement = Arrangement.spacedBy(24.dp),
-            verticalArrangement = Arrangement.spacedBy(28.dp),
+            horizontalArrangement = Arrangement.spacedBy(18.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
             item(span = { GridItemSpan(maxLineSpan) }) { LargeTitle(S.navMine, modifier = Modifier.padding(bottom = 0.dp)) }
             item(key = "favorites") {
@@ -124,11 +125,11 @@ private fun CollectionTile(
 ) {
     Column {
         androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().tappable(pressed = 0.97f, onClick = onClick)) {
-            Collage(tracks, maxWidth, 12.dp, emptyIcon)
+            Collage(tracks, maxWidth, 10.dp, emptyIcon)
         }
-        Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).tappable(pressed = 1f, onClick = onClick)) {
-                Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Ink.Muted)
             }
             if (menu != null) MoreMenu(content = menu)
@@ -140,20 +141,20 @@ private fun CollectionTile(
 private fun NewPlaylistTile(onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val background by animateColorAsState(if (source.hovered()) Ink.Surface else Ink.Raised, Motion.quick(), label = "new")
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(10.dp)
     Column(Modifier.tappable(pressed = 0.97f, source = source, onClick = onClick)) {
         Box(
             Modifier.fillMaxWidth().aspectRatio(1f).clip(shape).background(background).border(0.75.dp, Ink.Hairline, shape),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(AppIcons.Add, null, Modifier.size(36.dp), tint = Ink.Muted)
+            Icon(AppIcons.Add, null, Modifier.size(26.dp), tint = Ink.Muted)
         }
         Text(
             S.newPlaylist,
-            style = MaterialTheme.typography.bodyLarge,
+            style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium,
             color = Ink.Muted,
-            modifier = Modifier.padding(top = 10.dp),
+            modifier = Modifier.padding(top = 8.dp),
         )
     }
 }
@@ -250,3 +251,6 @@ fun CollectionScreen(
         PageScrollbar(rememberScrollbarAdapter(list), bottomInset)
     }
 }
+
+/** The narrowest a library tile gets; the grid fits as many as the width allows. */
+private val TILE_MIN = 136.dp
