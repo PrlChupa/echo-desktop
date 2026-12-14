@@ -291,7 +291,7 @@ fun App(
                                 mixes = { MixesRow(library, onOpen = { screen = Screen.Mix(it) }) },
                             )
                             Screen.Settings -> SettingsScreen(bottomInset, player, cloud, login)
-                            Screen.Profile -> ProfileScreen(bottomInset, cloud, login)
+                            Screen.Profile -> ProfileScreen(library, bottomInset, cloud, login)
                             is Screen.Mix -> MixScreen(
                                 index = s.index,
                                 library = library,

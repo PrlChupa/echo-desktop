@@ -160,6 +160,18 @@ object KoStrings : Strings() {
     override val backdropPickTitle = "배경 사진"
     // endregion backdrop
     // region profile
+    override val profilePhotoChoose = "사진 선택"
+    override val profilePhotoChange = "사진 변경"
+    override val profilePhotoRemove = "삭제"
+    override val profilePhotoTitle = "사진을 선택하세요"
+    override val profilePhotoFailed = "이 이미지를 열 수 없어요"
+    override val profileNameHint = "이름이 뭐예요"
+    override val profileYourMusic = "나의 음악"
+    override val profileTopArtists = "가장 많이 듣는 아티스트"
+    override val profileNoListens = "곡을 끝까지 들으면 여기에 아티스트가 나타나요"
+    override fun profileListensWord(n: Int) = "회 재생"
+    override fun profileFavoritesWord(n: Int) = "즐겨찾기"
+    override fun profilePlaylistsWord(n: Int) = "플레이리스트"
     // endregion profile
     override fun tracks(n: Int) = "${n}곡"
 }

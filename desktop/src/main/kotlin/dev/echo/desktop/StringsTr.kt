@@ -160,6 +160,18 @@ object TrStrings : Strings() {
     override val backdropPickTitle = "Arka plan resmi"
     // endregion backdrop
     // region profile
+    override val profilePhotoChoose = "Fotoğraf seç"
+    override val profilePhotoChange = "Fotoğrafı değiştir"
+    override val profilePhotoRemove = "Kaldır"
+    override val profilePhotoTitle = "Bir fotoğraf seç"
+    override val profilePhotoFailed = "Bu resim açılamadı"
+    override val profileNameHint = "Adın ne"
+    override val profileYourMusic = "Müziğin"
+    override val profileTopArtists = "En çok dinlediklerin"
+    override val profileNoListens = "Bir şeyi sonuna kadar dinle, sanatçıların burada görünecek"
+    override fun profileListensWord(n: Int) = "dinleme"
+    override fun profileFavoritesWord(n: Int) = "favori"
+    override fun profilePlaylistsWord(n: Int) = "çalma listesi"
     // endregion profile
     override fun tracks(n: Int) = "$n şarkı"
 }
