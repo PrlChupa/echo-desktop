@@ -468,14 +468,14 @@ private fun Sidebar(
         RailIcon(S.navWave, AppIcons.Wave, place == Screen.Wave, "nav-wave") { onSelect(Screen.Wave) }
         RailIcon(S.navSearch, AppIcons.Search, place == Screen.Search, "nav-search") { onSelect(Screen.Search) }
         RailIcon(S.navMine, AppIcons.Library, place == Screen.Mine, "nav-mine") { onSelect(Screen.Mine) }
-        Box(Modifier.padding(vertical = 10.dp).width(32.dp).height(1.dp).background(Ink.Hairline))
+        Box(Modifier.padding(vertical = 10.dp).width(28.dp).height(1.dp).background(Ink.Hairline))
         val shelf = androidx.compose.foundation.rememberScrollState()
         Column(
             Modifier.weight(1f).fillMaxWidth().smoothWheel(shelf).verticalScroll(shelf),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             RailItem(S.favorites, screen == Screen.Favorites, "rail-favorites", onClick = { onSelect(Screen.Favorites) }) {
-                Collage(favorites, RailButton, 14.dp, AppIcons.Heart)
+                Collage(favorites, RailButton, 12.dp, AppIcons.Heart)
             }
             for (playlist in playlists) {
                 RailItem(
@@ -483,24 +483,24 @@ private fun Sidebar(
                     (screen as? Screen.PlaylistScreen)?.id == playlist.id,
                     "rail-playlist",
                     onClick = { onSelect(Screen.PlaylistScreen(playlist.id)) },
-                ) { Collage(playlist.tracks, RailButton, 14.dp) }
+                ) { Collage(playlist.tracks, RailButton, 12.dp) }
             }
             RailIcon(S.newPlaylist, AppIcons.Add, false, "rail-new", onClick = onNewPlaylist)
         }
         RailItem(S.settings, place == Screen.Settings, "nav-settings", onClick = { onSelect(Screen.Settings) }) { hovered ->
-            IconWell(place == Screen.Settings, hovered) { tint -> FadersIcon(tint, active = hovered || place == Screen.Settings, Modifier.size(22.dp)) }
+            IconWell(place == Screen.Settings, hovered) { tint -> FadersIcon(tint, active = hovered || place == Screen.Settings) }
         }
     }
 }
 
-private val RailWidth = 84.dp
-private val RailButton = 54.dp
+private val RailWidth = 72.dp
+private val RailButton = 44.dp
 
 /** One of the places, drawn as an icon in a soft square. */
 @Composable
 private fun RailIcon(name: String, icon: ImageVector, selected: Boolean, tag: String, onClick: () -> Unit) =
     RailItem(name, selected, tag, onClick) { hovered ->
-        IconWell(selected, hovered) { tint -> Icon(icon, null, Modifier.size(24.dp), tint = tint) }
+        IconWell(selected, hovered) { tint -> Icon(icon, null, Modifier.size(20.dp), tint = tint) }
     }
 
 @Composable
@@ -516,7 +516,7 @@ private fun IconWell(selected: Boolean, hovered: Boolean, icon: @Composable (Col
     )
     val tint by animateColorAsState(if (selected || hovered) Ink.Text else Ink.Muted, Motion.quick(), label = "railTint")
     Box(
-        Modifier.size(RailButton).clip(RoundedCornerShape(14.dp)).background(background),
+        Modifier.size(RailButton).clip(RoundedCornerShape(12.dp)).background(background),
         contentAlignment = Alignment.Center,
     ) { icon(tint) }
 }
@@ -538,8 +538,8 @@ private fun RailItem(
     val hovered = source.hovered()
     val bar by androidx.compose.animation.core.animateDpAsState(
         when {
-            selected -> 30.dp
-            hovered -> 10.dp
+            selected -> 24.dp
+            hovered -> 8.dp
             else -> 0.dp
         },
         Motion.smooth(),
