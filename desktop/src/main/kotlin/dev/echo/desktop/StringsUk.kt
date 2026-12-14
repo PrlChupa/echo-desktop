@@ -153,6 +153,11 @@ object UkStrings : Strings() {
     override fun mixTitle(n: Int) = "Мікс $n"
     // endregion mixes
     // region backdrop
+    override val backdropTitle = "Тло"
+    override val backdropHint = "Своя картинка за застосунком"
+    override val backdropChoose = "Вибрати…"
+    override val backdropRemove = "Прибрати"
+    override val backdropPickTitle = "Картинка для тла"
     // endregion backdrop
     // region profile
     // endregion profile

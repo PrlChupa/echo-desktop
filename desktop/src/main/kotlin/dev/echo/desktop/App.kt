@@ -478,7 +478,7 @@ private fun Sidebar(
         Modifier
             .width(RailWidth)
             .fillMaxHeight()
-            .background(Ink.Raised)
+            .background(if (BackdropImage.showing) Ink.Raised.copy(alpha = 0.55f) else Ink.Raised)
             .padding(top = 20.dp, bottom = bottomInset + 14.dp)
             .testTag("rail"),
         horizontalAlignment = Alignment.CenterHorizontally,

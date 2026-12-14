@@ -153,6 +153,11 @@ object ItStrings : Strings() {
     override fun mixTitle(n: Int) = "Mix $n"
     // endregion mixes
     // region backdrop
+    override val backdropTitle = "Sfondo"
+    override val backdropHint = "Una tua immagine dietro l’app"
+    override val backdropChoose = "Scegli…"
+    override val backdropRemove = "Rimuovi"
+    override val backdropPickTitle = "Immagine per lo sfondo"
     // endregion backdrop
     // region profile
     // endregion profile

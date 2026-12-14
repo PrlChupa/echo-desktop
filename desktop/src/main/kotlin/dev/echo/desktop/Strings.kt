@@ -198,6 +198,11 @@ abstract class Strings {
     abstract fun mixTitle(n: Int): String
     // endregion mixes
     // region backdrop
+    abstract val backdropTitle: String
+    abstract val backdropHint: String
+    abstract val backdropChoose: String
+    abstract val backdropRemove: String
+    abstract val backdropPickTitle: String
     // endregion backdrop
     // region profile
     // endregion profile
