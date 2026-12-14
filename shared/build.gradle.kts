@@ -26,3 +26,14 @@ dependencies {
     testImplementation("org.json:json:20260814")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
 }
+
+// Tests write their scratch files (libraries, caches, settings) under build/, not the system
+// %TEMP%: it was left with thousands of them. Cleared before every run.
+tasks.withType<Test>().configureEach {
+    val scratch = layout.buildDirectory.dir("test-tmp").get().asFile
+    systemProperty("java.io.tmpdir", scratch.absolutePath)
+    doFirst {
+        scratch.deleteRecursively()
+        scratch.mkdirs()
+    }
+}

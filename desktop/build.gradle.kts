@@ -106,3 +106,14 @@ tasks.withType<org.jetbrains.compose.desktop.application.tasks.AbstractJPackageT
         inputs.dir(installerResources)
         freeArgs.addAll("--resource-dir", installerResources.get().asFile.absolutePath)
     }
+
+// Tests write their scratch files (libraries, caches, settings) under build/, not the system
+// %TEMP%: it was left with thousands of them. Cleared before every run.
+tasks.withType<Test>().configureEach {
+    val scratch = layout.buildDirectory.dir("test-tmp").get().asFile
+    systemProperty("java.io.tmpdir", scratch.absolutePath)
+    doFirst {
+        scratch.deleteRecursively()
+        scratch.mkdirs()
+    }
+}
