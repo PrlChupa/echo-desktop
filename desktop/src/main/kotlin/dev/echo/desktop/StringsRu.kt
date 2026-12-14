@@ -148,6 +148,13 @@ object RuStrings : Strings() {
     override fun linkSent(email: String) = "Письмо со ссылкой отправлено на ${email}. Открой её на этом компьютере"
     override fun loginFailed(reason: String) = "Не получилось войти: ${reason}"
     override fun syncedAt(time: String) = "Синхронизировано в ${time}"
+    override val profile = "Профиль"
+    // region mixes
+    // endregion mixes
+    // region backdrop
+    // endregion backdrop
+    // region profile
+    // endregion profile
     override fun tracks(n: Int): String {
         val word = when {
             n % 100 in 11..14 -> "треков"

@@ -148,5 +148,12 @@ object EnStrings : Strings() {
     override fun linkSent(email: String) = "A sign-in link was sent to ${email}. Open it on this computer"
     override fun loginFailed(reason: String) = "Couldn't sign in: ${reason}"
     override fun syncedAt(time: String) = "Synced at ${time}"
+    override val profile = "Profile"
+    // region mixes
+    // endregion mixes
+    // region backdrop
+    // endregion backdrop
+    // region profile
+    // endregion profile
     override fun tracks(n: Int) = if (n == 1) "1 track" else "$n tracks"
 }

@@ -88,6 +88,10 @@ sealed interface Screen {
     data object Favorites : Screen
     data object Settings : Screen
     data class PlaylistScreen(val id: String) : Screen
+    /** Your profile: avatar, name (see Profile.kt). */
+    data object Profile : Screen
+    /** One of "Your mixes", by its place in the row (see Mixes.kt). */
+    data class Mix(val index: Int) : Screen
 }
 
 /**
@@ -246,6 +250,8 @@ fun App(
 
         CompositionLocalProvider(LocalHaze provides haze, LocalScrub provides scrub) {
             Box(Modifier.fillMaxSize().background(Ink.Background)) {
+                // Your own picture behind the app, if you chose one (see Backdrop.kt).
+                Backdrop()
                 Row(Modifier.fillMaxSize().scrubFocus().then(if (haze != null) Modifier.hazeSource(haze) else Modifier)) {
                     Sidebar(
                         screen = screen,
@@ -282,8 +288,20 @@ fun App(
                                 positionMs = state.positionMs,
                                 levels = levels?.takeIf { it.first == playingId }?.second,
                                 showHint = showWaveHint,
+                                mixes = { MixesRow(library, onOpen = { screen = Screen.Mix(it) }) },
                             )
                             Screen.Settings -> SettingsScreen(bottomInset, player, cloud, login)
+                            Screen.Profile -> ProfileScreen(bottomInset, cloud, login)
+                            is Screen.Mix -> MixScreen(
+                                index = s.index,
+                                library = library,
+                                playingId = playingId,
+                                soundOn = soundOn,
+                                onBack = { screen = Screen.Wave },
+                                onPlay = play,
+                                menu = trackMenu(null),
+                                bottomInset = bottomInset,
+                            )
                             Screen.Search -> SearchScreen(search, playingId, play, trackMenu(null), soundOn, bottomInset)
                             Screen.Mine -> MineScreen(
                                 favorites = favorites,
@@ -453,7 +471,7 @@ private fun Sidebar(
     bottomInset: androidx.compose.ui.unit.Dp,
 ) {
     val place = when (screen) {
-        Screen.Wave, Screen.Search, Screen.Settings, Screen.Mine -> screen
+        Screen.Wave, Screen.Search, Screen.Settings, Screen.Mine, Screen.Profile -> screen
         else -> null
     }
     Column(
@@ -468,14 +486,17 @@ private fun Sidebar(
         RailIcon(S.navWave, AppIcons.Wave, place == Screen.Wave, "nav-wave") { onSelect(Screen.Wave) }
         RailIcon(S.navSearch, AppIcons.Search, place == Screen.Search, "nav-search") { onSelect(Screen.Search) }
         RailIcon(S.navMine, AppIcons.Library, place == Screen.Mine, "nav-mine") { onSelect(Screen.Mine) }
+        RailItem(S.settings, place == Screen.Settings, "nav-settings", onClick = { onSelect(Screen.Settings) }) { hovered ->
+            IconWell(place == Screen.Settings, hovered) { tint -> FadersIcon(tint, active = hovered || place == Screen.Settings) }
+        }
         Box(Modifier.padding(vertical = 10.dp).width(28.dp).height(1.dp).background(Ink.Hairline))
         val shelf = androidx.compose.foundation.rememberScrollState()
         Column(
             Modifier.weight(1f).fillMaxWidth().smoothWheel(shelf).verticalScroll(shelf),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            RailItem(S.favorites, screen == Screen.Favorites, "rail-favorites", onClick = { onSelect(Screen.Favorites) }) {
-                Collage(favorites, RailButton, 12.dp, AppIcons.Heart)
+            RailItem(S.favorites, screen == Screen.Favorites, "rail-favorites", onClick = { onSelect(Screen.Favorites) }) { hovered ->
+                FavoritesTile(screen == Screen.Favorites || hovered)
             }
             for (playlist in playlists) {
                 RailItem(
@@ -487,10 +508,24 @@ private fun Sidebar(
             }
             RailIcon(S.newPlaylist, AppIcons.Add, false, "rail-new", onClick = onNewPlaylist)
         }
-        RailItem(S.settings, place == Screen.Settings, "nav-settings", onClick = { onSelect(Screen.Settings) }) { hovered ->
-            IconWell(place == Screen.Settings, hovered) { tint -> FadersIcon(tint, active = hovered || place == Screen.Settings) }
+        // You, at the foot of the rail: the avatar opens the profile.
+        RailItem(S.profile, screen == Screen.Profile, "nav-profile", onClick = { onSelect(Screen.Profile) }) { hovered ->
+            ProfileAvatar(RailButton, hovered)
         }
     }
+}
+
+/** Favorites as their own mark, not a playlist: a heart on a soft tile that lifts under the pointer. */
+@Composable
+private fun FavoritesTile(lit: Boolean) {
+    val top by animateColorAsState(if (lit) Ink.Text.copy(alpha = 0.22f) else Ink.Text.copy(alpha = 0.14f), Motion.quick(), label = "favTop")
+    Box(
+        Modifier
+            .size(RailButton)
+            .clip(RoundedCornerShape(12.dp))
+            .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(top, Ink.Text.copy(alpha = 0.05f)))),
+        contentAlignment = Alignment.Center,
+    ) { Icon(AppIcons.Heart, null, Modifier.size(20.dp), tint = Ink.Text) }
 }
 
 private val RailWidth = 72.dp

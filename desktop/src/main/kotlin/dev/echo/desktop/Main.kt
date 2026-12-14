@@ -192,6 +192,9 @@ private fun start() {
     Ink.systemLight = windowsAppsAreLight()
     Lang.current = settings.language
     Graphics.lite = settings.liteGraphics
+    BackdropImage.path = settings.backdrop
+    Me.name = settings.profileName
+    Me.avatar = settings.avatar
     player?.setVolume(settings.volume)
     // Headphones unplugged or Bluetooth gone: pause instead of playing on through the speakers,
     // and play on when they're back.
@@ -250,6 +253,9 @@ private fun start() {
         LaunchedEffect(Unit) { snapshotFlow { Ink.mode }.drop(1).collect { settings.theme = it } }
         LaunchedEffect(Unit) { snapshotFlow { Lang.current }.drop(1).collect { settings.language = it } }
         LaunchedEffect(Unit) { snapshotFlow { Graphics.lite }.drop(1).collect { settings.liteGraphics = it } }
+        LaunchedEffect(Unit) { snapshotFlow { BackdropImage.path }.drop(1).collect { settings.backdrop = it } }
+        LaunchedEffect(Unit) { snapshotFlow { Me.name }.drop(1).collect { settings.profileName = it } }
+        LaunchedEffect(Unit) { snapshotFlow { Me.avatar }.drop(1).collect { settings.avatar = it } }
         // The volume survives a restart; written once it stops changing.
         LaunchedEffect(player) {
             player?.state?.map { it.volume }?.distinctUntilChanged()?.debounce(500)?.collect { settings.volume = it }

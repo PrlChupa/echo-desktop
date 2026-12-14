@@ -147,6 +147,13 @@ object UkStrings : Strings() {
     override fun linkSent(email: String) = "Лист із посиланням надіслано на ${email}. Відкрий його на цьому комп’ютері"
     override fun loginFailed(reason: String) = "Не вдалося увійти: ${reason}"
     override fun syncedAt(time: String) = "Синхронізовано о ${time}"
+    override val profile = "Профіль"
+    // region mixes
+    // endregion mixes
+    // region backdrop
+    // endregion backdrop
+    // region profile
+    // endregion profile
     override fun tracks(n: Int): String {
         val word = when {
             n % 100 in 11..14 -> "треків"

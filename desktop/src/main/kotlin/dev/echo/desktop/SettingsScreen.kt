@@ -222,6 +222,8 @@ fun SettingsScreen(bottomInset: Dp = 0.dp, player: Player? = null, cloud: CloudS
                     }
                     Hairline()
                     SettingRow(S.language, null) { LanguagePicker() }
+                    Hairline()
+                    BackdropRow()
                 }
 
                 Spacer(Modifier.height(28.dp))
@@ -253,7 +255,7 @@ private fun Group(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun SettingRow(title: String, hint: String?, control: @Composable () -> Unit) {
+internal fun SettingRow(title: String, hint: String?, control: @Composable () -> Unit) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -270,7 +272,7 @@ private fun SettingRow(title: String, hint: String?, control: @Composable () -> 
 }
 
 @Composable
-private fun Hairline() {
+internal fun Hairline() {
     Box(Modifier.padding(start = 20.dp).fillMaxWidth().height(1.dp).background(Ink.Hairline))
 }
 

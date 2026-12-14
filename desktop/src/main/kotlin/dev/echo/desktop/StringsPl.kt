@@ -147,6 +147,13 @@ object PlStrings : Strings() {
     override fun linkSent(email: String) = "Link do logowania wysłano na ${email}. Otwórz go na tym komputerze"
     override fun loginFailed(reason: String) = "Nie udało się zalogować: ${reason}"
     override fun syncedAt(time: String) = "Zsynchronizowano o ${time}"
+    override val profile = "Profil"
+    // region mixes
+    // endregion mixes
+    // region backdrop
+    // endregion backdrop
+    // region profile
+    // endregion profile
     override fun tracks(n: Int): String {
         val word = when {
             n == 1 -> "utwór"

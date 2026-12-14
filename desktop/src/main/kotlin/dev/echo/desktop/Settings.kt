@@ -55,6 +55,30 @@ class Settings(private val file: File) {
         return true
     }
 
+    /** Your own picture behind the app (a copy in the data folder); null: none. See Backdrop.kt. */
+    var backdrop: String?
+        get() = props.getProperty("backdrop")?.takeIf { it.isNotBlank() }
+        set(value) {
+            if (value == null) props.remove("backdrop") else props.setProperty("backdrop", value)
+            save()
+        }
+
+    /** The name shown in your profile; empty until you give one. See Profile.kt. */
+    var profileName: String
+        get() = props.getProperty("profileName").orEmpty()
+        set(value) {
+            props.setProperty("profileName", value.trim())
+            save()
+        }
+
+    /** Your avatar (a copy in the data folder); null: the letter of your name. See Profile.kt. */
+    var avatar: String?
+        get() = props.getProperty("avatar")?.takeIf { it.isNotBlank() }
+        set(value) {
+            if (value == null) props.remove("avatar") else props.setProperty("avatar", value)
+            save()
+        }
+
     private fun save() {
         runCatching {
             file.parentFile?.mkdirs()

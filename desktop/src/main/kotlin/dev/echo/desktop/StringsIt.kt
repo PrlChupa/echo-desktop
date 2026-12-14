@@ -147,5 +147,12 @@ object ItStrings : Strings() {
     override fun linkSent(email: String) = "Un link di accesso è stato inviato a ${email}. Aprilo su questo computer"
     override fun loginFailed(reason: String) = "Accesso non riuscito: ${reason}"
     override fun syncedAt(time: String) = "Sincronizzato alle ${time}"
+    override val profile = "Profilo"
+    // region mixes
+    // endregion mixes
+    // region backdrop
+    // endregion backdrop
+    // region profile
+    // endregion profile
     override fun tracks(n: Int) = if (n == 1) "1 brano" else "$n brani"
 }

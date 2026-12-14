@@ -147,5 +147,12 @@ object EsStrings : Strings() {
     override fun linkSent(email: String) = "Enviamos un enlace a ${email}. Ábrelo en este ordenador"
     override fun loginFailed(reason: String) = "No se pudo iniciar sesión: ${reason}"
     override fun syncedAt(time: String) = "Sincronizado a las ${time}"
+    override val profile = "Perfil"
+    // region mixes
+    // endregion mixes
+    // region backdrop
+    // endregion backdrop
+    // region profile
+    // endregion profile
     override fun tracks(n: Int) = if (n == 1) "1 canción" else "$n canciones"
 }

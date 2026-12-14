@@ -147,5 +147,12 @@ object TrStrings : Strings() {
     override fun linkSent(email: String) = "Giriş bağlantısı ${email} adresine gönderildi. Bu bilgisayarda aç"
     override fun loginFailed(reason: String) = "Giriş yapılamadı: ${reason}"
     override fun syncedAt(time: String) = "${time} itibarıyla senkronize"
+    override val profile = "Profil"
+    // region mixes
+    // endregion mixes
+    // region backdrop
+    // endregion backdrop
+    // region profile
+    // endregion profile
     override fun tracks(n: Int) = "$n şarkı"
 }

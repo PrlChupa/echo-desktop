@@ -190,6 +190,13 @@ abstract class Strings {
     abstract fun linkSent(email: String): String
     abstract fun loginFailed(reason: String): String
     abstract fun syncedAt(time: String): String
+    abstract val profile: String
+    // region mixes
+    // endregion mixes
+    // region backdrop
+    // endregion backdrop
+    // region profile
+    // endregion profile
     /** "1 трек", "3 трека", "5 треков"; "1 track", "3 tracks". */
     abstract fun tracks(n: Int): String
 }

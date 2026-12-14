@@ -147,5 +147,12 @@ object JaStrings : Strings() {
     override fun linkSent(email: String) = "サインイン用のリンクを ${email} に送りました。このパソコンで開いてください"
     override fun loginFailed(reason: String) = "サインインできませんでした: ${reason}"
     override fun syncedAt(time: String) = "${time} に同期済み"
+    override val profile = "プロフィール"
+    // region mixes
+    // endregion mixes
+    // region backdrop
+    // endregion backdrop
+    // region profile
+    // endregion profile
     override fun tracks(n: Int) = "$n 曲"
 }

@@ -147,5 +147,12 @@ object PtStrings : Strings() {
     override fun linkSent(email: String) = "Um link de acesso foi enviado para ${email}. Abra-o neste computador"
     override fun loginFailed(reason: String) = "Não foi possível entrar: ${reason}"
     override fun syncedAt(time: String) = "Sincronizado às ${time}"
+    override val profile = "Perfil"
+    // region mixes
+    // endregion mixes
+    // region backdrop
+    // endregion backdrop
+    // region profile
+    // endregion profile
     override fun tracks(n: Int) = if (n == 1) "1 faixa" else "$n faixas"
 }

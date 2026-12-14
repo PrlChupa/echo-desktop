@@ -147,5 +147,12 @@ object DeStrings : Strings() {
     override fun linkSent(email: String) = "Ein Anmeldelink wurde an ${email} gesendet. Öffne ihn auf diesem Computer"
     override fun loginFailed(reason: String) = "Anmeldung fehlgeschlagen: ${reason}"
     override fun syncedAt(time: String) = "Synchronisiert um ${time}"
+    override val profile = "Profil"
+    // region mixes
+    // endregion mixes
+    // region backdrop
+    // endregion backdrop
+    // region profile
+    // endregion profile
     override fun tracks(n: Int) = if (n == 1) "1 Titel" else "$n Titel"
 }

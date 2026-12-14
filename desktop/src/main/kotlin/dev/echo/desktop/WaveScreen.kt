@@ -243,6 +243,8 @@ fun WaveScreen(
     positionMs: Long = 0L,
     levels: Levels? = null,
     showHint: Boolean = true,
+    /** "Your mixes", under the wave card (see Mixes.kt). */
+    mixes: @Composable () -> Unit = {},
 ) {
     val scroll = rememberScrollState()
     Box(Modifier.fillMaxSize()) {
@@ -261,6 +263,8 @@ fun WaveScreen(
                 }
 
             }
+
+            mixes()
 
             if (recent.isNotEmpty()) {
                 SectionTitle(S.recently)

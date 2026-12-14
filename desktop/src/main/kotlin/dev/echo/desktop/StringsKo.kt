@@ -147,5 +147,12 @@ object KoStrings : Strings() {
     override fun linkSent(email: String) = "로그인 링크를 ${email}(으)로 보냈습니다. 이 컴퓨터에서 여세요"
     override fun loginFailed(reason: String) = "로그인하지 못했습니다: ${reason}"
     override fun syncedAt(time: String) = "${time}에 동기화됨"
+    override val profile = "프로필"
+    // region mixes
+    // endregion mixes
+    // region backdrop
+    // endregion backdrop
+    // region profile
+    // endregion profile
     override fun tracks(n: Int) = "${n}곡"
 }

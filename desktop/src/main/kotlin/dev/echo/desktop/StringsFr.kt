@@ -147,5 +147,12 @@ object FrStrings : Strings() {
     override fun linkSent(email: String) = "Un lien de connexion a été envoyé à ${email}. Ouvre-le sur cet ordinateur"
     override fun loginFailed(reason: String) = "Connexion impossible : ${reason}"
     override fun syncedAt(time: String) = "Synchronisé à ${time}"
+    override val profile = "Profil"
+    // region mixes
+    // endregion mixes
+    // region backdrop
+    // endregion backdrop
+    // region profile
+    // endregion profile
     override fun tracks(n: Int) = if (n <= 1) "$n titre" else "$n titres"
 }

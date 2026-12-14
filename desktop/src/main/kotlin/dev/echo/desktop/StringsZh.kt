@@ -147,5 +147,12 @@ object ZhStrings : Strings() {
     override fun linkSent(email: String) = "登录链接已发送到 ${email}，请在这台电脑上打开"
     override fun loginFailed(reason: String) = "无法登录：${reason}"
     override fun syncedAt(time: String) = "已于 ${time} 同步"
+    override val profile = "个人资料"
+    // region mixes
+    // endregion mixes
+    // region backdrop
+    // endregion backdrop
+    // region profile
+    // endregion profile
     override fun tracks(n: Int) = "$n 首"
 }
