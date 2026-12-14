@@ -32,6 +32,8 @@ data class PlayerState(
     val error: String? = null,
     /** The queue tops itself up as it runs low ("My wave"). */
     val endless: Boolean = false,
+    /** An endless queue is fetching its next batch right now. */
+    val growing: Boolean = false,
     /** Upcoming tracks are in random order; turning it off restores the original order. */
     val shuffle: Boolean = false,
     val repeat: Repeat = Repeat.Off,
@@ -277,28 +279,48 @@ class Player private constructor(
 
     /** Keeps a few tracks queued ahead while the queue is endless. */
     private fun extendIfLow() {
-        val source = source ?: return
         val s = _state.value
         if (s.queue.size - 1 - s.index > PREFETCH_AHEAD) return
+        grow()
+    }
+
+    /**
+     * The next batch of an endless queue now, however many tracks are still ahead: the list was
+     * scrolled to its end, and the listener wants to see what comes next. At most
+     * [MAX_AHEAD] wait ahead, so a long scroll doesn't fetch forever.
+     */
+    fun loadMore() {
+        val s = _state.value
+        if (s.queue.size - 1 - s.index >= MAX_AHEAD) return
+        grow()
+    }
+
+    private fun grow() {
+        val source = source ?: return
         if (extendJob?.isActive == true) return
+        _state.update { it.copy(growing = true) }
         extendJob = scope.launch {
-            val more = runCatching { source() }.getOrDefault(emptyList())
-            if (this@Player.source !== source) return@launch // another queue started meanwhile
-            if (more.isEmpty()) {
+            try {
+                val more = runCatching { source() }.getOrDefault(emptyList())
+                if (this@Player.source !== source) return@launch // another queue started meanwhile
+                if (more.isEmpty()) {
+                    if (waitingForMore) {
+                        waitingForMore = false
+                        _state.update { it.copy(loading = false, error = S.cantFindMore) }
+                    }
+                    return@launch
+                }
+                _state.update { st ->
+                    val present = st.queue.map { it.id }.toHashSet()
+                    st.copy(queue = st.queue + more.filter { it.id !in present })
+                }
                 if (waitingForMore) {
                     waitingForMore = false
-                    _state.update { it.copy(loading = false, error = S.cantFindMore) }
+                    val st = _state.value
+                    load(st.queue, st.index + 1)
                 }
-                return@launch
-            }
-            _state.update { st ->
-                val present = st.queue.map { it.id }.toHashSet()
-                st.copy(queue = st.queue + more.filter { it.id !in present })
-            }
-            if (waitingForMore) {
-                waitingForMore = false
-                val st = _state.value
-                load(st.queue, st.index + 1)
+            } finally {
+                _state.update { it.copy(growing = false) }
             }
         }
     }
@@ -441,6 +463,8 @@ class Player private constructor(
         const val SKIP_MS = 30_000L
         /** An endless queue asks for more once this few tracks are left ahead. */
         const val PREFETCH_AHEAD = 3
+        /** Scrolling to the end of an endless queue fetches more until this many wait ahead. */
+        const val MAX_AHEAD = 300
         /** With light graphics the position on screen moves on in steps this long (see timeChanged). */
         const val TIME_STEP_MS = 200L
 

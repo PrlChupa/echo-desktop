@@ -69,7 +69,7 @@ fun MineScreen(
         LazyVerticalGrid(
             state = grid,
             columns = GridCells.Adaptive(184.dp),
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().smoothWheel(grid),
             contentPadding = PaddingValues(start = PagePadding, end = PagePadding, bottom = bottomInset + 32.dp),
             horizontalArrangement = Arrangement.spacedBy(24.dp),
             verticalArrangement = Arrangement.spacedBy(28.dp),
@@ -194,7 +194,7 @@ fun CollectionScreen(
     )
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
-            Modifier.fillMaxSize().then(reorderable).testTag("collection"),
+            Modifier.fillMaxSize().smoothWheel(list).then(reorderable).testTag("collection"),
             state = list,
             contentPadding = PaddingValues(start = PagePadding - 8.dp, end = PagePadding - 8.dp, bottom = bottomInset + 32.dp),
         ) {

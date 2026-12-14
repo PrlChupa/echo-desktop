@@ -22,6 +22,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+
+/** Rows left below the last visible one when the next batch of "My wave" is asked for. */
+private const val LOAD_AHEAD_ROWS = 4
 
 /** What plays now and next, in a glass panel on the right: click jumps, the menu removes, "Очистить" empties it. */
 @Composable
@@ -29,6 +38,17 @@ fun QueuePanel(state: PlayerState, player: Player, bottomInset: androidx.compose
     val list = rememberLazyListState()
     // Open on the playing track rather than the top of a long queue.
     LaunchedEffect(Unit) { if (state.index > 1) list.scrollToItem(state.index - 1) }
+    // "My wave" never ends: scrolled near the bottom, the next tracks are fetched by themselves.
+    val nearEnd by remember {
+        derivedStateOf {
+            val info = list.layoutInfo
+            val last = info.visibleItemsInfo.lastOrNull()?.index ?: 0
+            info.totalItemsCount > 0 && last >= info.totalItemsCount - 1 - LOAD_AHEAD_ROWS
+        }
+    }
+    LaunchedEffect(nearEnd, state.queue.size, state.endless) {
+        if (nearEnd && state.endless) player.loadMore()
+    }
 
     Column(
         Modifier
@@ -64,7 +84,11 @@ fun QueuePanel(state: PlayerState, player: Player, bottomInset: androidx.compose
             return@Column
         }
         Box(Modifier.fillMaxSize()) {
-            LazyColumn(state = list, contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 8.dp)) {
+            LazyColumn(
+                Modifier.smoothWheel(list).testTag("queue-list"),
+                state = list,
+                contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 8.dp),
+            ) {
                 itemsIndexed(state.queue, key = { _, t -> t.id }) { i, track ->
                     Box(Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = Motion.smooth())) {
                         TrackRow(
@@ -78,6 +102,13 @@ fun QueuePanel(state: PlayerState, player: Player, bottomInset: androidx.compose
                                 close()
                                 player.remove(i)
                             }
+                        }
+                    }
+                }
+                if (state.endless && state.growing) {
+                    item(key = "growing") {
+                        Box(Modifier.fillMaxWidth().padding(14.dp).testTag("queue-growing"), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Ink.Muted)
                         }
                     }
                 }

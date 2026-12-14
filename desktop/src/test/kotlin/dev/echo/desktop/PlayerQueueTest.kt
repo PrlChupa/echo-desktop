@@ -23,6 +23,31 @@ class PlayerQueueTest {
     fun tearDown() = player.release()
 
     @Test
+    fun anEndlessQueueGrowsWhenAskedEvenWithTracksAhead() {
+        var batch = 0
+        val asked = java.util.concurrent.atomic.AtomicInteger()
+        player.play(abcde[0], abcde) {
+            asked.incrementAndGet()
+            batch++
+            (1..5).map { track("w$batch-$it") }
+        }
+        // Four tracks ahead: more than the queue keeps by itself, so it doesn't grow yet.
+        Thread.sleep(300)
+        assertEquals(0, asked.get())
+        // Scrolled to the end of the list: the next batch comes now.
+        player.loadMore()
+        val until = System.currentTimeMillis() + 3_000
+        while (player.state.value.queue.size < 10 && System.currentTimeMillis() < until) Thread.sleep(20)
+        assertEquals(10, player.state.value.queue.size)
+        assertFalse(player.state.value.growing)
+        // Not an endless queue: nothing to ask.
+        player.play(abcde[0], abcde)
+        player.loadMore()
+        Thread.sleep(200)
+        assertEquals(1, asked.get())
+    }
+
+    @Test
     fun playNextGoesRightAfterTheCurrentTrack() {
         player.play(abcde[1], abcde) // playing "b"
         player.playNext(track("x"))

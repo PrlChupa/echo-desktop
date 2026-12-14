@@ -175,7 +175,8 @@ fun AddToPlaylistDialog(playlists: List<Playlist>, onPick: (Playlist) -> Unit, o
     ) {
         Column {
             PickRow(S.newPlaylist, null, onNew)
-            LazyColumn(Modifier.heightIn(max = 320.dp)) {
+            val picks = androidx.compose.foundation.lazy.rememberLazyListState()
+            LazyColumn(Modifier.heightIn(max = 320.dp).smoothWheel(picks), state = picks) {
                 items(playlists, key = { it.id }) { playlist ->
                     PickRow(playlist.name, tracksLabel(playlist.tracks.size)) { onPick(playlist) }
                 }

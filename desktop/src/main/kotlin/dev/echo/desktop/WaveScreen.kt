@@ -249,6 +249,7 @@ fun WaveScreen(
         Column(
             Modifier
                 .fillMaxSize()
+                .smoothWheel(scroll)
                 .verticalScroll(scroll)
                 .padding(start = PagePadding, end = PagePadding, bottom = bottomInset + 32.dp),
         ) {

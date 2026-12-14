@@ -44,6 +44,9 @@ import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
 import androidx.compose.ui.input.pointer.isPrimaryPressed
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.onPointerEvent
+import androidx.compose.ui.input.pointer.isShiftPressed
+import androidx.compose.ui.input.pointer.isCtrlPressed
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
@@ -248,3 +251,67 @@ fun androidx.compose.foundation.layout.BoxScope.PageScrollbar(adapter: Scrollbar
         tag = "scrollbar",
     )
 }
+
+/**
+ * The mouse wheel glides instead of jumping. Each notch adds to where the list is heading, and
+ * the list eases toward it (fast at first, slowing into place, like a browser): quick spins add
+ * up into one long glide, and turning the wheel back stops it at once. Touchpads already scroll
+ * smoothly and pinch or shift-scroll mean something else, so those are left as they are.
+ */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+@Composable
+fun Modifier.smoothWheel(state: ScrollableState): Modifier {
+    val scope = rememberCoroutineScope()
+    val notch = with(LocalDensity.current) { WHEEL_NOTCH.toPx() }
+    val glide = remember(state) { WheelGlide(state, scope) }
+    return onPointerEvent(androidx.compose.ui.input.pointer.PointerEventType.Scroll, PointerEventPass.Initial) { event ->
+        val change = event.changes.firstOrNull() ?: return@onPointerEvent
+        val dy = change.scrollDelta.y
+        if (dy == 0f || change.isConsumed) return@onPointerEvent
+        if (event.keyboardModifiers.isShiftPressed || event.keyboardModifiers.isCtrlPressed) return@onPointerEvent
+        val awt = event.nativeEvent as? java.awt.event.MouseWheelEvent
+        // A touchpad sends fractions of a notch, many times a second: it glides by itself.
+        if (awt != null && awt.preciseWheelRotation != awt.wheelRotation.toDouble()) return@onPointerEvent
+        glide.add(dy * notch)
+        change.consume()
+    }
+}
+
+private class WheelGlide(private val state: ScrollableState, private val scope: kotlinx.coroutines.CoroutineScope) {
+    /** How far the list still has to go, in pixels. */
+    private var pending = 0f
+    private var job: Job? = null
+
+    fun add(delta: Float) {
+        // The other way: what was left of the old glide no longer matters.
+        if (pending != 0f && kotlin.math.sign(delta) != kotlin.math.sign(pending)) pending = 0f
+        pending += delta
+        if (job?.isActive == true) return
+        job = scope.launch {
+            try {
+                state.scroll(androidx.compose.foundation.MutatePriority.UserInput) {
+                    var last = androidx.compose.runtime.withFrameNanos { it }
+                    while (abs(pending) > 0.5f) {
+                        val now = androidx.compose.runtime.withFrameNanos { it }
+                        val dt = ((now - last) / 1_000_000_000f).coerceIn(0f, 0.1f)
+                        last = now
+                        // Closes this share of the distance each frame: an ease-out of ~1/4 s.
+                        var step = pending * (1f - kotlin.math.exp(-dt / GLIDE_SECONDS))
+                        if (abs(step) < 0.5f) step = pending
+                        val moved = scrollBy(step)
+                        pending -= step
+                        // At the top or the bottom: stop instead of pressing on.
+                        if (abs(moved - step) > 0.5f) pending = 0f
+                    }
+                }
+            } finally {
+                pending = 0f
+            }
+        }
+    }
+}
+
+/** One notch of the wheel: about three rows of a list. */
+private val WHEEL_NOTCH = 120.dp
+/** The glide's time constant: 95% of the way in three of these. */
+private const val GLIDE_SECONDS = 0.075f

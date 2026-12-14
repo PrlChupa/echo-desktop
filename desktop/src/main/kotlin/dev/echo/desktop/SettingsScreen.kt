@@ -180,6 +180,7 @@ fun SettingsScreen(bottomInset: Dp = 0.dp, player: Player? = null, cloud: CloudS
         Column(
             Modifier
                 .fillMaxSize()
+                .smoothWheel(scroll)
                 .verticalScroll(scroll)
                 .padding(start = PagePadding, end = PagePadding, bottom = bottomInset + 32.dp),
         ) {
