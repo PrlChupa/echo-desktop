@@ -1,5 +1,7 @@
 package dev.echo.desktop
 
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
@@ -56,11 +58,11 @@ class AppTest {
 
             onNode(hasTestTag("language")).performClick()
             onNode(hasTestTag("language-en")).performClick()
-            onAllNodesWithText("Settings")[0].assertIsDisplayed() // the title and the sidebar
+            onNodeWithTag("nav-settings").assertContentDescriptionEquals("Settings")
             onNodeWithText("Version ${AppVersion.name}").performScrollTo().assertIsDisplayed()
             // The whole window speaks it, not only this page.
-            onNodeWithText("Wave").assertIsDisplayed()
-            onNodeWithText("Library").performClick()
+            onNodeWithTag("nav-wave").assertContentDescriptionEquals("Wave")
+            onNodeWithTag("nav-mine").assertContentDescriptionEquals("Library").performClick()
             onNodeWithText("Favorites").assertIsDisplayed()
             onNodeWithText("0 tracks").assertIsDisplayed()
         } finally {
@@ -76,7 +78,7 @@ class AppTest {
         library.toggleFavorite(track("b"))
         setContent { App(library, player, Wave(library)) }
 
-        onNodeWithText("Моё").performClick()
+        onNodeWithTag("nav-mine").performClick()
         onNodeWithText("2 трека").assertIsDisplayed()
         onNodeWithText("Избранное").performClick()
         onNodeWithText("Песня a").assertIsDisplayed()
@@ -94,7 +96,7 @@ class AppTest {
         setContent { App(library, player, Wave(library)) }
 
         // Create an empty playlist.
-        onNodeWithText("Моё").performClick()
+        onNodeWithTag("nav-mine").performClick()
         onNodeWithText("Новый плейлист").performClick()
         onNode(hasSetTextAction()).performTextInput("Ночь")
         onNodeWithText("Создать").performClick()
@@ -147,7 +149,7 @@ class AppTest {
         library.toggleFavorite(track("b")) // favorites: b, a
         setContent { App(library, player, Wave(library)) }
 
-        onNodeWithText("Моё").performClick()
+        onNodeWithTag("nav-mine").performClick()
         onNodeWithText("Избранное").performClick()
         onAllNodesWithContentDescription("Ещё")[1].performClick()
         onNodeWithText("В очередь").performClick() // empty queue: "a" starts

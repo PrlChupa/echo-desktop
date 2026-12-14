@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -51,7 +52,7 @@ class ScreenshotTest {
     fun tearDown() = player.release()
 
     private fun SemanticsNodeInteractionsProvider.shot(name: String) {
-        ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", File(out, "$name.png"))
+        ImageIO.write(onAllNodes(isRoot())[0].captureToImage().toAwtImage(), "png", File(out, "$name.png"))
     }
 
     @Test
@@ -100,7 +101,7 @@ class ScreenshotTest {
         mainClock.advanceTimeBy(1500)
         onNodeWithTag("volume-readout").assertDoesNotExist()
 
-        onNodeWithText("Моё").performClick()
+        onNodeWithTag("nav-mine").performClick()
         shot("3-mine")
 
         onNodeWithText("Ночь").performClick()
@@ -110,7 +111,7 @@ class ScreenshotTest {
         shot("5-queue")
         onNodeWithContentDescription("Закрыть очередь").performClick()
 
-        onNodeWithText("Поиск").performClick()
+        onNodeWithTag("nav-search").performClick()
         shot("6-search")
 
         onNodeWithContentDescription("Открыть плеер").performClick()
@@ -132,10 +133,10 @@ class ScreenshotTest {
             onNodeWithTag("theme-1").performClick()
             mainClock.advanceTimeBy(800)
             shot("13-settings-light")
-            onNodeWithText("Волна").performClick()
+            onNodeWithTag("nav-wave").performClick()
             mainClock.advanceTimeBy(800)
             shot("14-wave-light")
-            onNodeWithText("Моё").performClick()
+            onNodeWithTag("nav-mine").performClick()
             mainClock.advanceTimeBy(800)
             shot("15-mine-light")
             onNodeWithContentDescription("Очередь").performClick()
@@ -153,7 +154,7 @@ class ScreenshotTest {
             onNodeWithTag("theme-0").performClick()
             mainClock.advanceTimeBy(800)
             shot("18-settings-english")
-            onNodeWithText("Wave").performClick()
+            onNodeWithTag("nav-wave").performClick()
             mainClock.advanceTimeBy(800)
             shot("19-wave-english")
             // Languages in other scripts: the fonts must have their letters.

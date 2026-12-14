@@ -11,6 +11,10 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -244,13 +248,11 @@ fun App(
             Box(Modifier.fillMaxSize().background(Ink.Background)) {
                 Row(Modifier.fillMaxSize().scrubFocus().then(if (haze != null) Modifier.hazeSource(haze) else Modifier)) {
                     Sidebar(
-                        selected = when (screen) {
-                            Screen.Wave -> Screen.Wave
-                            Screen.Search -> Screen.Search
-                            Screen.Settings -> Screen.Settings
-                            else -> Screen.Mine
-                        },
+                        screen = screen,
                         onSelect = { screen = it },
+                        favorites = favorites,
+                        playlists = playlists,
+                        onNewPlaylist = { dialog = Dialog.NewPlaylist() },
                         bottomInset = bottomInset,
                         soundOn = soundOn,
                     )
@@ -438,45 +440,78 @@ fun App(
     }
 }
 
-/** Wordmark (its bars move while music plays) and the three places. The selection is a quiet surface step, not a color. */
+/**
+ * A narrow rail, the way chat apps keep their servers: the moving bars as the mark, the three
+ * places as icons, then your favorites and playlists as small covers, one click away.
+ * Names show beside the pointer. The selection is a short bar on the edge and a surface step.
+ */
 @Composable
-private fun Sidebar(selected: Screen, onSelect: (Screen) -> Unit, bottomInset: androidx.compose.ui.unit.Dp, soundOn: Boolean) {
+private fun Sidebar(
+    screen: Screen,
+    onSelect: (Screen) -> Unit,
+    favorites: List<Track>,
+    playlists: List<Playlist>,
+    onNewPlaylist: () -> Unit,
+    bottomInset: androidx.compose.ui.unit.Dp,
+    soundOn: Boolean,
+) {
+    val place = when (screen) {
+        Screen.Wave, Screen.Search, Screen.Settings, Screen.Mine -> screen
+        else -> null
+    }
     Column(
         Modifier
-            .width(232.dp)
+            .width(RailWidth)
             .fillMaxHeight()
             .background(Ink.Raised)
-            .padding(start = 12.dp, end = 12.dp, top = 24.dp, bottom = bottomInset + 16.dp),
+            .padding(top = 22.dp, bottom = bottomInset + 14.dp)
+            .testTag("rail"),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Row(Modifier.padding(start = 12.dp, bottom = 28.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.height(32.dp).padding(bottom = 6.dp), contentAlignment = Alignment.Center) {
             LevelMeter(playing = soundOn, color = Ink.Text)
-            Spacer(Modifier.width(10.dp))
-            Text("Echo", style = MaterialTheme.typography.titleLarge, color = Ink.Text)
         }
-        NavItem(S.navWave, AppIcons.Wave, selected == Screen.Wave) { onSelect(Screen.Wave) }
-        NavItem(S.navSearch, AppIcons.Search, selected == Screen.Search) { onSelect(Screen.Search) }
-        NavItem(S.navMine, AppIcons.Library, selected == Screen.Mine) { onSelect(Screen.Mine) }
-        Spacer(Modifier.weight(1f))
-        NavItem(S.settings, selected = selected == Screen.Settings, tag = "nav-settings", onClick = { onSelect(Screen.Settings) }) { tint, hovered ->
-            FadersIcon(tint, active = hovered || selected == Screen.Settings)
+        Spacer(Modifier.height(14.dp))
+        RailIcon(S.navWave, AppIcons.Wave, place == Screen.Wave, "nav-wave") { onSelect(Screen.Wave) }
+        RailIcon(S.navSearch, AppIcons.Search, place == Screen.Search, "nav-search") { onSelect(Screen.Search) }
+        RailIcon(S.navMine, AppIcons.Library, place == Screen.Mine, "nav-mine") { onSelect(Screen.Mine) }
+        Box(Modifier.padding(vertical = 10.dp).width(28.dp).height(1.dp).background(Ink.Hairline))
+        val shelf = androidx.compose.foundation.rememberScrollState()
+        Column(
+            Modifier.weight(1f).fillMaxWidth().smoothWheel(shelf).verticalScroll(shelf),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            RailItem(S.favorites, screen == Screen.Favorites, "rail-favorites", onClick = { onSelect(Screen.Favorites) }) {
+                Collage(favorites, RailButton, 12.dp, AppIcons.Heart)
+            }
+            for (playlist in playlists) {
+                RailItem(
+                    playlist.name,
+                    (screen as? Screen.PlaylistScreen)?.id == playlist.id,
+                    "rail-playlist",
+                    onClick = { onSelect(Screen.PlaylistScreen(playlist.id)) },
+                ) { Collage(playlist.tracks, RailButton, 12.dp) }
+            }
+            RailIcon(S.newPlaylist, AppIcons.Add, false, "rail-new", onClick = onNewPlaylist)
+        }
+        RailItem(S.settings, place == Screen.Settings, "nav-settings", onClick = { onSelect(Screen.Settings) }) { hovered ->
+            IconWell(place == Screen.Settings, hovered) { tint -> FadersIcon(tint, active = hovered || place == Screen.Settings) }
         }
     }
 }
 
+private val RailWidth = 72.dp
+private val RailButton = 44.dp
+
+/** One of the places, drawn as an icon in a soft square. */
 @Composable
-private fun NavItem(text: String, icon: ImageVector, selected: Boolean, onClick: () -> Unit) =
-    NavItem(text, selected, onClick = onClick) { tint, _ -> Icon(icon, null, Modifier.size(18.dp), tint = tint) }
+private fun RailIcon(name: String, icon: ImageVector, selected: Boolean, tag: String, onClick: () -> Unit) =
+    RailItem(name, selected, tag, onClick) { hovered ->
+        IconWell(selected, hovered) { tint -> Icon(icon, null, Modifier.size(20.dp), tint = tint) }
+    }
 
 @Composable
-private fun NavItem(
-    text: String,
-    selected: Boolean,
-    tag: String? = null,
-    onClick: () -> Unit,
-    icon: @Composable (tint: Color, hovered: Boolean) -> Unit,
-) {
-    val source = remember { MutableInteractionSource() }
-    val hovered = source.hovered()
+private fun IconWell(selected: Boolean, hovered: Boolean, icon: @Composable (Color) -> Unit) {
     val background by animateColorAsState(
         when {
             selected -> Ink.SurfaceHigh
@@ -484,29 +519,82 @@ private fun NavItem(
             else -> Color.Transparent
         },
         Motion.quick(),
-        label = "nav",
+        label = "rail",
     )
-    val content by animateColorAsState(if (selected) Ink.Text else Ink.Muted, Motion.quick(), label = "navText")
-    Row(
-        Modifier
-            .padding(vertical = 2.dp)
-            .fillMaxWidth()
-            .height(36.dp)
-            .then(if (tag != null) Modifier.testTag(tag) else Modifier)
-            .clip(RoundedCornerShape(8.dp))
-            .background(background)
-            .tappable(pressed = 0.98f, source = source, onClick = onClick)
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    val tint by animateColorAsState(if (selected || hovered) Ink.Text else Ink.Muted, Motion.quick(), label = "railTint")
+    Box(
+        Modifier.size(RailButton).clip(RoundedCornerShape(12.dp)).background(background),
+        contentAlignment = Alignment.Center,
+    ) { icon(tint) }
+}
+
+/**
+ * A rail slot: the edge bar (a dot under the pointer, a tall bar when selected), the content
+ * in the middle, and the name in a small glass label beside it while the pointer rests there.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun RailItem(
+    name: String,
+    selected: Boolean,
+    tag: String,
+    onClick: () -> Unit,
+    content: @Composable (hovered: Boolean) -> Unit,
+) {
+    val source = remember { MutableInteractionSource() }
+    val hovered = source.hovered()
+    val bar by androidx.compose.animation.core.animateDpAsState(
+        when {
+            selected -> 24.dp
+            hovered -> 8.dp
+            else -> 0.dp
+        },
+        Motion.smooth(),
+        label = "railBar",
+    )
+    androidx.compose.foundation.TooltipArea(
+        tooltip = { RailLabel(name) },
+        delayMillis = 350,
+        tooltipPlacement = androidx.compose.foundation.TooltipPlacement.ComponentRect(
+            anchor = Alignment.CenterEnd,
+            alignment = Alignment.CenterEnd,
+            offset = androidx.compose.ui.unit.DpOffset((-6).dp, 0.dp),
+        ),
     ) {
-        icon(content, hovered)
-        Spacer(Modifier.width(12.dp))
-        Text(
-            text,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-            color = content,
-        )
+        Box(Modifier.fillMaxWidth().height(RailButton + 8.dp), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier
+                    .align(Alignment.CenterStart)
+                    .width(4.dp)
+                    .height(bar)
+                    .clip(RoundedCornerShape(topEnd = 2.dp, bottomEnd = 2.dp))
+                    .background(Ink.Text),
+            )
+            Box(
+                Modifier
+                    .size(RailButton)
+                    .testTag(tag)
+                    .semantics { contentDescription = name }
+                    .tappable(pressed = 0.94f, source = source, onClick = onClick),
+                contentAlignment = Alignment.Center,
+            ) { content(hovered) }
+        }
+    }
+}
+
+@Composable
+private fun RailLabel(name: String) {
+    val shape = RoundedCornerShape(8.dp)
+    Box(
+        Modifier
+            .padding(8.dp)
+            .shadow(12.dp, shape)
+            .clip(shape)
+            .background(Ink.SurfaceHigh)
+            .border(0.75.dp, Ink.Hairline, shape)
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+    ) {
+        Text(name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = Ink.Text, maxLines = 1)
     }
 }
 
