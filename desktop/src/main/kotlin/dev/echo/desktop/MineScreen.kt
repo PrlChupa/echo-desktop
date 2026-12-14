@@ -53,47 +53,6 @@ import androidx.compose.animation.animateColorAsState
 import dev.echo.player.data.Playlist
 import dev.echo.player.data.Track
 
-/** The "Моё" page: favorites, the playlists, and a tile to start a new one. */
-@Composable
-fun MineScreen(
-    favorites: List<Track>,
-    playlists: List<Playlist>,
-    onOpenFavorites: () -> Unit,
-    onOpenPlaylist: (Playlist) -> Unit,
-    onNewPlaylist: () -> Unit,
-    playlistMenu: @Composable ColumnScope.(Playlist, close: () -> Unit) -> Unit,
-    bottomInset: Dp = 0.dp,
-) {
-    val grid = rememberLazyGridState()
-    Box(Modifier.fillMaxSize()) {
-        LazyVerticalGrid(
-            state = grid,
-            // Compact tiles: a shelf of covers, not a wall of posters.
-            columns = GridCells.Adaptive(TILE_MIN),
-            modifier = Modifier.fillMaxSize().smoothWheel(grid),
-            contentPadding = PaddingValues(start = PagePadding, end = PagePadding, bottom = bottomInset + 32.dp),
-            horizontalArrangement = Arrangement.spacedBy(18.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
-        ) {
-            item(span = { GridItemSpan(maxLineSpan) }) { LargeTitle(S.navMine, modifier = Modifier.padding(bottom = 0.dp)) }
-            item(key = "favorites") {
-                CollectionTile(S.favorites, tracksLabel(favorites.size), favorites, onOpenFavorites, emptyIcon = AppIcons.Heart)
-            }
-            items(playlists, key = { it.id }) { playlist ->
-                CollectionTile(
-                    playlist.name,
-                    tracksLabel(playlist.tracks.size),
-                    playlist.tracks,
-                    onClick = { onOpenPlaylist(playlist) },
-                    menu = { close -> playlistMenu(playlist, close) },
-                )
-            }
-            item(key = "new") { NewPlaylistTile(onNewPlaylist) }
-        }
-        PageScrollbar(rememberScrollbarAdapter(grid), bottomInset)
-    }
-}
-
 /** A square of covers: one, or four in a grid once there are enough. */
 @Composable
 fun Collage(tracks: List<Track>, size: Dp, corner: Dp, emptyIcon: androidx.compose.ui.graphics.vector.ImageVector = AppIcons.Note) {
@@ -111,51 +70,6 @@ fun Collage(tracks: List<Track>, size: Dp, corner: Dp, emptyIcon: androidx.compo
             covers.isNotEmpty() -> AsyncImage(covers.first(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, colorFilter = Grayscale)
             else -> Icon(emptyIcon, null, Modifier.size(size / 4), tint = Ink.Faint)
         }
-    }
-}
-
-@Composable
-private fun CollectionTile(
-    title: String,
-    subtitle: String,
-    tracks: List<Track>,
-    onClick: () -> Unit,
-    emptyIcon: androidx.compose.ui.graphics.vector.ImageVector = AppIcons.Note,
-    menu: (@Composable ColumnScope.(close: () -> Unit) -> Unit)? = null,
-) {
-    Column {
-        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().tappable(pressed = 0.97f, onClick = onClick)) {
-            Collage(tracks, maxWidth, 10.dp, emptyIcon)
-        }
-        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).tappable(pressed = 1f, onClick = onClick)) {
-                Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = Ink.Muted)
-            }
-            if (menu != null) MoreMenu(content = menu)
-        }
-    }
-}
-
-@Composable
-private fun NewPlaylistTile(onClick: () -> Unit) {
-    val source = remember { MutableInteractionSource() }
-    val background by animateColorAsState(if (source.hovered()) Ink.Surface else Ink.Raised, Motion.quick(), label = "new")
-    val shape = RoundedCornerShape(10.dp)
-    Column(Modifier.tappable(pressed = 0.97f, source = source, onClick = onClick)) {
-        Box(
-            Modifier.fillMaxWidth().aspectRatio(1f).clip(shape).background(background).border(0.75.dp, Ink.Hairline, shape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(AppIcons.Add, null, Modifier.size(26.dp), tint = Ink.Muted)
-        }
-        Text(
-            S.newPlaylist,
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Medium,
-            color = Ink.Muted,
-            modifier = Modifier.padding(top = 8.dp),
-        )
     }
 }
 
@@ -261,6 +175,3 @@ fun CollectionScreen(
         PageScrollbar(rememberScrollbarAdapter(list), bottomInset)
     }
 }
-
-/** The narrowest a library tile gets; the grid fits as many as the width allows. */
-private val TILE_MIN = 136.dp

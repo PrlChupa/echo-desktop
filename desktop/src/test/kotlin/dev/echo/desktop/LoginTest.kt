@@ -116,7 +116,7 @@ class LoginTest {
         val login = Login(sync, supabase, scope, port = 47993, browse = { browsed++ })
         setContent {
             EchoTheme {
-                Box(Modifier.size(900.dp, 900.dp)) { SettingsScreen(cloud = sync, login = login) }
+                Box(Modifier.size(900.dp, 900.dp)) { ProfileScreen(library(), cloud = sync, login = login) }
             }
         }
         onNodeWithTag("login-github").performClick()

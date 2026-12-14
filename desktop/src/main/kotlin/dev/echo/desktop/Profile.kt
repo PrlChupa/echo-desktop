@@ -281,7 +281,7 @@ fun ProfileScreen(library: Library, bottomInset: Dp = 0.dp, cloud: CloudSync? = 
 
                 if (cloud != null && login != null) {
                     Spacer(Modifier.height(28.dp))
-                    ProfileGroup(S.account) { ProfileAccount(cloud, login) }
+                    ProfileGroup(S.account) { AccountCard(cloud, login) }
                 }
             }
         }
@@ -445,47 +445,6 @@ private fun Stat(value: Int, label: String, modifier: Modifier) {
         Text("$value", style = MaterialTheme.typography.headlineSmall.merge(Figures), color = Ink.Text)
         Spacer(Modifier.height(2.dp))
         Text(label, style = MaterialTheme.typography.bodySmall, color = Ink.Faint, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-}
-
-/**
- * The account, without the address: signed in, only the state of the sync and the two actions;
- * signed out, the same way in as in Settings.
- */
-@Composable
-private fun ProfileAccount(cloud: CloudSync, login: Login) {
-    val account by cloud.account.collectAsState()
-    val scope = rememberCoroutineScope()
-    when (val a = account) {
-        is Account.SignedOut -> AccountCard(cloud, login)
-        is Account.SignedIn -> Row(
-            Modifier.fillMaxWidth().padding(20.dp).testTag("profile-account"),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f).padding(end = 16.dp)) {
-                Text(S.signedIn, style = MaterialTheme.typography.bodyLarge, color = Ink.Text)
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    when {
-                        a.syncing -> S.syncing
-                        a.failed -> S.syncFailed
-                        a.syncedAt != null -> S.syncedAt(
-                            java.time.format.DateTimeFormatter.ofPattern("HH:mm")
-                                .format(java.time.Instant.ofEpochMilli(a.syncedAt!!).atZone(java.time.ZoneId.systemDefault())),
-                        )
-                        else -> S.syncWaiting
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Ink.Faint,
-                )
-            }
-            CapsuleButton(S.syncNow, enabled = !a.syncing) { scope.launch { cloud.syncNow() } }
-            Spacer(Modifier.width(8.dp))
-            CapsuleButton(S.signOut) {
-                login.cancel()
-                scope.launch { cloud.signOut() }
-            }
-        }
     }
 }
 

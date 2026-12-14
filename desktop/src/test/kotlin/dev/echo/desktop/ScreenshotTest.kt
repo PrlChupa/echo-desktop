@@ -1,6 +1,8 @@
 package dev.echo.desktop
 
 import androidx.compose.ui.graphics.toAwtImage
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.captureToImage
@@ -101,10 +103,10 @@ class ScreenshotTest {
         mainClock.advanceTimeBy(1500)
         onNodeWithTag("volume-readout").assertDoesNotExist()
 
-        onNodeWithTag("nav-mine").performClick()
-        shot("3-mine")
+        onNodeWithTag("rail-favorites").performClick()
+        shot("3-favorites")
 
-        onNodeWithText("Ночь").performClick()
+        onNode(hasTestTag("rail-playlist") and hasContentDescription("Ночь")).performClick()
         shot("4-playlist")
 
         onNodeWithContentDescription("Очередь").performClick()
@@ -136,9 +138,9 @@ class ScreenshotTest {
             onNodeWithTag("nav-wave").performClick()
             mainClock.advanceTimeBy(800)
             shot("14-wave-light")
-            onNodeWithTag("nav-mine").performClick()
+            onNodeWithTag("rail-favorites").performClick()
             mainClock.advanceTimeBy(800)
-            shot("15-mine-light")
+            shot("15-favorites-light")
             onNodeWithContentDescription("Очередь").performClick()
             mainClock.advanceTimeBy(800)
             shot("16-queue-light")

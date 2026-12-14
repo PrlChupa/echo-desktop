@@ -174,7 +174,7 @@ fun <T> SegmentedControl(
 
 /** Settings: the account, the theme, the language, and which Echo this is. */
 @Composable
-fun SettingsScreen(bottomInset: Dp = 0.dp, player: Player? = null, cloud: CloudSync? = null, login: Login? = null) {
+fun SettingsScreen(bottomInset: Dp = 0.dp, player: Player? = null) {
     val scroll = rememberScrollState()
     Box(Modifier.fillMaxSize()) {
         Column(
@@ -186,11 +186,6 @@ fun SettingsScreen(bottomInset: Dp = 0.dp, player: Player? = null, cloud: CloudS
         ) {
             Column(Modifier.widthIn(max = 640.dp)) {
                 LargeTitle(S.settings)
-
-                if (cloud != null && login != null) {
-                    Group(S.account) { AccountCard(cloud, login) }
-                    Spacer(Modifier.height(28.dp))
-                }
 
                 Group(S.appearance) {
                     SettingRow(S.theme, S.themeHint) {

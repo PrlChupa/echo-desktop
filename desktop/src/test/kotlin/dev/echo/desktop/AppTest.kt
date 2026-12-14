@@ -62,8 +62,8 @@ class AppTest {
             onNodeWithText("Version ${AppVersion.name}").performScrollTo().assertIsDisplayed()
             // The whole window speaks it, not only this page.
             onNodeWithTag("nav-wave").assertContentDescriptionEquals("Wave")
-            onNodeWithTag("nav-mine").assertContentDescriptionEquals("Library").performClick()
-            onNodeWithText("Favorites").assertIsDisplayed()
+            onNodeWithTag("rail-favorites").assertContentDescriptionEquals("Favorites").performClick()
+            onAllNodesWithText("Favorites")[0].assertIsDisplayed() // the page title; the rail label may be up too
             onNodeWithText("0 tracks").assertIsDisplayed()
         } finally {
             Ink.mode = ThemeMode.Dark
@@ -78,9 +78,8 @@ class AppTest {
         library.toggleFavorite(track("b"))
         setContent { App(library, player, Wave(library)) }
 
-        onNodeWithTag("nav-mine").performClick()
+        onNodeWithTag("rail-favorites").performClick()
         onNodeWithText("2 трека").assertIsDisplayed()
-        onNodeWithText("Избранное").performClick()
         onNodeWithText("Песня a").assertIsDisplayed()
 
         // Newest first, so "b" is the first row.
@@ -95,24 +94,22 @@ class AppTest {
         library.toggleFavorite(track("a"))
         setContent { App(library, player, Wave(library)) }
 
-        // Create an empty playlist.
-        onNodeWithTag("nav-mine").performClick()
-        onNodeWithText("Новый плейлист").performClick()
+        // Create an empty playlist with the rail's "+": its cover joins the rail.
+        onNodeWithTag("rail-new").performClick()
         onNode(hasSetTextAction()).performTextInput("Ночь")
         onNodeWithText("Создать").performClick()
-        onNodeWithText("Ночь").assertIsDisplayed()
+        onNode(hasTestTag("rail-playlist") and hasContentDescription("Ночь")).assertExists()
 
         // Add a favorite to it through the track menu.
-        onNodeWithText("Избранное").performClick()
+        onNodeWithTag("rail-favorites").performClick()
         onAllNodesWithContentDescription("Ещё")[0].performClick()
         onNodeWithText("В плейлист…").performClick()
         onNodeWithText("Ночь · 0 треков").performClick()
         onNodeWithText("Добавлено в «Ночь»").assertIsDisplayed()
         assertEquals(listOf("a"), library.playlists.value.single().tracks.map { it.id })
 
-        // Open it, remove the track.
-        onNodeWithContentDescription("Назад").performClick()
-        onNodeWithText("Ночь").performClick()
+        // Open it from the rail, remove the track.
+        onNode(hasTestTag("rail-playlist") and hasContentDescription("Ночь")).performClick()
         onNodeWithText("Песня a").assertIsDisplayed()
         onAllNodesWithContentDescription("Ещё")[1].performClick() // [0] is the playlist's own menu
         onNodeWithText("Убрать из плейлиста").performClick()
@@ -126,12 +123,12 @@ class AppTest {
         onNodeWithText("Сохранить").performClick()
         onNodeWithText("Город").assertIsDisplayed()
 
-        // Delete: back to "Моё", and the playlist is gone.
+        // Delete: back to the page before, and the playlist is gone from the rail.
         onAllNodesWithContentDescription("Ещё")[0].performClick()
         onNodeWithText("Удалить плейлист").performClick()
         onNodeWithText("Удалить").performClick()
-        onNodeWithText("Новый плейлист").assertIsDisplayed()
-        onNodeWithText("Город").assertDoesNotExist()
+        onNodeWithText("Моя волна").assertIsDisplayed()
+        onNodeWithTag("rail-playlist").assertDoesNotExist()
         assertEquals(emptyList<Any>(), library.playlists.value)
     }
 
@@ -149,8 +146,7 @@ class AppTest {
         library.toggleFavorite(track("b")) // favorites: b, a
         setContent { App(library, player, Wave(library)) }
 
-        onNodeWithTag("nav-mine").performClick()
-        onNodeWithText("Избранное").performClick()
+        onNodeWithTag("rail-favorites").performClick()
         onAllNodesWithContentDescription("Ещё")[1].performClick()
         onNodeWithText("В очередь").performClick() // empty queue: "a" starts
         onAllNodesWithContentDescription("Ещё")[0].performClick()

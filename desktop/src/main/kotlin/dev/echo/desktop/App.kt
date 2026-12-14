@@ -84,7 +84,6 @@ private const val LEVELS_AHEAD_DELAY_MS = 8_000L
 sealed interface Screen {
     data object Wave : Screen
     data object Search : Screen
-    data object Mine : Screen
     data object Favorites : Screen
     data object Settings : Screen
     data class PlaylistScreen(val id: String) : Screen
@@ -243,6 +242,12 @@ fun App(
             MenuItem(S.deletePlaylist, Ink.Error) { close(); dialog = Dialog.Delete(playlist) }
         }
 
+        // "Back" from favorites, a playlist or a mix: to the page you came from.
+        var backTo by remember { mutableStateOf<Screen>(Screen.Wave) }
+        LaunchedEffect(screen) {
+            if (screen != Screen.Favorites && screen !is Screen.PlaylistScreen && screen !is Screen.Mix) backTo = screen
+        }
+
         val bottomInset = if (state.current != null) PlayerBarHeight else 0.dp
         val soundOn = state.playing
 
@@ -290,34 +295,25 @@ fun App(
                                 showHint = showWaveHint,
                                 mixes = { MixesRow(library, onOpen = { screen = Screen.Mix(it) }) },
                             )
-                            Screen.Settings -> SettingsScreen(bottomInset, player, cloud, login)
+                            Screen.Settings -> SettingsScreen(bottomInset, player)
                             Screen.Profile -> ProfileScreen(library, bottomInset, cloud, login)
                             is Screen.Mix -> MixScreen(
                                 index = s.index,
                                 library = library,
                                 playingId = playingId,
                                 soundOn = soundOn,
-                                onBack = { screen = Screen.Wave },
+                                onBack = { screen = backTo },
                                 onPlay = play,
                                 menu = trackMenu(null),
                                 bottomInset = bottomInset,
                             )
                             Screen.Search -> SearchScreen(search, playingId, play, trackMenu(null), soundOn, bottomInset)
-                            Screen.Mine -> MineScreen(
-                                favorites = favorites,
-                                playlists = playlists,
-                                onOpenFavorites = { screen = Screen.Favorites },
-                                onOpenPlaylist = { screen = Screen.PlaylistScreen(it.id) },
-                                onNewPlaylist = { dialog = Dialog.NewPlaylist() },
-                                playlistMenu = playlistMenu,
-                                bottomInset = bottomInset,
-                            )
                             Screen.Favorites -> CollectionScreen(
                                 title = S.favorites,
                                 tracks = favorites,
                                 playingId = playingId,
                                 soundOn = soundOn,
-                                onBack = { screen = Screen.Mine },
+                                onBack = { screen = backTo },
                                 onPlay = play,
                                 menu = trackMenu(null),
                                 emptyIcon = AppIcons.Heart,
@@ -328,14 +324,14 @@ fun App(
                                 val playlist = playlists.find { it.id == s.id }
                                 if (playlist == null) {
                                     // Deleted while open.
-                                    LaunchedEffect(Unit) { screen = Screen.Mine }
+                                    LaunchedEffect(Unit) { screen = backTo }
                                 } else {
                                     CollectionScreen(
                                         title = playlist.name,
                                         tracks = playlist.tracks,
                                         playingId = playingId,
                                         soundOn = soundOn,
-                                        onBack = { screen = Screen.Mine },
+                                        onBack = { screen = backTo },
                                         onPlay = play,
                                         menu = trackMenu(playlist),
                                         headerMenu = { close -> playlistMenu(playlist, close) },
@@ -471,7 +467,7 @@ private fun Sidebar(
     bottomInset: androidx.compose.ui.unit.Dp,
 ) {
     val place = when (screen) {
-        Screen.Wave, Screen.Search, Screen.Settings, Screen.Mine, Screen.Profile -> screen
+        Screen.Wave, Screen.Search, Screen.Settings, Screen.Profile -> screen
         else -> null
     }
     Column(
@@ -485,7 +481,6 @@ private fun Sidebar(
     ) {
         RailIcon(S.navWave, AppIcons.Wave, place == Screen.Wave, "nav-wave") { onSelect(Screen.Wave) }
         RailIcon(S.navSearch, AppIcons.Search, place == Screen.Search, "nav-search") { onSelect(Screen.Search) }
-        RailIcon(S.navMine, AppIcons.Library, place == Screen.Mine, "nav-mine") { onSelect(Screen.Mine) }
         RailItem(S.settings, place == Screen.Settings, "nav-settings", onClick = { onSelect(Screen.Settings) }) { hovered ->
             IconWell(place == Screen.Settings, hovered) { tint -> FadersIcon(tint, active = hovered || place == Screen.Settings) }
         }
