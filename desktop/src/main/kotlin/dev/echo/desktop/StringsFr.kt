@@ -149,6 +149,8 @@ object FrStrings : Strings() {
     override fun syncedAt(time: String) = "Synchronisé à ${time}"
     override val profile = "Profil"
     // region mixes
+    override val yourMixes = "Tes mix"
+    override fun mixTitle(n: Int) = "Mix $n"
     // endregion mixes
     // region backdrop
     // endregion backdrop

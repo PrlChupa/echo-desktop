@@ -149,6 +149,8 @@ object ItStrings : Strings() {
     override fun syncedAt(time: String) = "Sincronizzato alle ${time}"
     override val profile = "Profilo"
     // region mixes
+    override val yourMixes = "I tuoi mix"
+    override fun mixTitle(n: Int) = "Mix $n"
     // endregion mixes
     // region backdrop
     // endregion backdrop

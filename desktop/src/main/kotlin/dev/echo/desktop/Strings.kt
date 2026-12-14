@@ -192,6 +192,10 @@ abstract class Strings {
     abstract fun syncedAt(time: String): String
     abstract val profile: String
     // region mixes
+    /** "Твои миксы": the row of daily mixes under the wave card. */
+    abstract val yourMixes: String
+    /** "Микс 1", by the mix's place in the row (1 to 5). */
+    abstract fun mixTitle(n: Int): String
     // endregion mixes
     // region backdrop
     // endregion backdrop

@@ -149,6 +149,8 @@ object KoStrings : Strings() {
     override fun syncedAt(time: String) = "${time}에 동기화됨"
     override val profile = "프로필"
     // region mixes
+    override val yourMixes = "나만의 믹스"
+    override fun mixTitle(n: Int) = "믹스 $n"
     // endregion mixes
     // region backdrop
     // endregion backdrop

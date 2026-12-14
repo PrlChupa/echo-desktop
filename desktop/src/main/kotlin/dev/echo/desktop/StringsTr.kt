@@ -149,6 +149,8 @@ object TrStrings : Strings() {
     override fun syncedAt(time: String) = "${time} itibarıyla senkronize"
     override val profile = "Profil"
     // region mixes
+    override val yourMixes = "Miksleriniz"
+    override fun mixTitle(n: Int) = "Miks $n"
     // endregion mixes
     // region backdrop
     // endregion backdrop

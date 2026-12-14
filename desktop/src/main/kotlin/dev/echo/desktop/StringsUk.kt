@@ -149,6 +149,8 @@ object UkStrings : Strings() {
     override fun syncedAt(time: String) = "Синхронізовано о ${time}"
     override val profile = "Профіль"
     // region mixes
+    override val yourMixes = "Твої мікси"
+    override fun mixTitle(n: Int) = "Мікс $n"
     // endregion mixes
     // region backdrop
     // endregion backdrop

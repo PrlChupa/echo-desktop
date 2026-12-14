@@ -149,6 +149,8 @@ object JaStrings : Strings() {
     override fun syncedAt(time: String) = "${time} に同期済み"
     override val profile = "プロフィール"
     // region mixes
+    override val yourMixes = "あなたのミックス"
+    override fun mixTitle(n: Int) = "ミックス $n"
     // endregion mixes
     // region backdrop
     // endregion backdrop

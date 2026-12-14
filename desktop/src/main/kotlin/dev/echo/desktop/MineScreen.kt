@@ -173,6 +173,10 @@ fun CollectionScreen(
     emptyIcon: androidx.compose.ui.graphics.vector.ImageVector = AppIcons.Note,
     bottomInset: Dp = 0.dp,
     onMove: ((from: Int, to: Int) -> Unit)? = null,
+    /** Under the title instead of the track count, e.g. a mix's artists. */
+    subtitle: String? = null,
+    /** In place of the collage, drawn at the size given (a mix brings its own cover). */
+    cover: (@Composable (size: Dp) -> Unit)? = null,
 ) {
     val list = rememberLazyListState()
     // The order on screen: while a row is being dragged it runs ahead of the library, which
@@ -203,12 +207,18 @@ fun CollectionScreen(
                 Column(Modifier.padding(horizontal = 8.dp).widthIn(max = PageMaxWidth)) {
                     IconAction(AppIcons.Back, S.back, modifier = Modifier.padding(top = 20.dp), tint = Ink.Text, onClick = onBack)
                     Row(Modifier.padding(top = 16.dp, bottom = 28.dp), verticalAlignment = Alignment.Bottom) {
-                        Collage(tracks, 200.dp, 16.dp, emptyIcon)
+                        if (cover != null) cover(200.dp) else Collage(tracks, 200.dp, 16.dp, emptyIcon)
                         Spacer(Modifier.width(28.dp))
                         Column(Modifier.weight(1f)) {
                             Text(title, style = MaterialTheme.typography.displaySmall, color = Ink.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Spacer(Modifier.height(4.dp))
-                            Text(tracksLabel(tracks.size), style = MaterialTheme.typography.bodyMedium, color = Ink.Faint)
+                            Text(
+                                subtitle ?: tracksLabel(tracks.size),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Ink.Faint,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                             Spacer(Modifier.height(20.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 if (order.isNotEmpty()) {

@@ -149,6 +149,8 @@ object ZhStrings : Strings() {
     override fun syncedAt(time: String) = "已于 ${time} 同步"
     override val profile = "个人资料"
     // region mixes
+    override val yourMixes = "你的混音"
+    override fun mixTitle(n: Int) = "混音 $n"
     // endregion mixes
     // region backdrop
     // endregion backdrop

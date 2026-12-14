@@ -149,6 +149,8 @@ object EsStrings : Strings() {
     override fun syncedAt(time: String) = "Sincronizado a las ${time}"
     override val profile = "Perfil"
     // region mixes
+    override val yourMixes = "Tus mixes"
+    override fun mixTitle(n: Int) = "Mix $n"
     // endregion mixes
     // region backdrop
     // endregion backdrop

@@ -150,6 +150,8 @@ object RuStrings : Strings() {
     override fun syncedAt(time: String) = "Синхронизировано в ${time}"
     override val profile = "Профиль"
     // region mixes
+    override val yourMixes = "Твои миксы"
+    override fun mixTitle(n: Int) = "Микс $n"
     // endregion mixes
     // region backdrop
     // endregion backdrop

@@ -149,6 +149,8 @@ object DeStrings : Strings() {
     override fun syncedAt(time: String) = "Synchronisiert um ${time}"
     override val profile = "Profil"
     // region mixes
+    override val yourMixes = "Deine Mixe"
+    override fun mixTitle(n: Int) = "Mix $n"
     // endregion mixes
     // region backdrop
     // endregion backdrop

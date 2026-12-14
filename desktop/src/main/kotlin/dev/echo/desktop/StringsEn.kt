@@ -150,6 +150,8 @@ object EnStrings : Strings() {
     override fun syncedAt(time: String) = "Synced at ${time}"
     override val profile = "Profile"
     // region mixes
+    override val yourMixes = "Your mixes"
+    override fun mixTitle(n: Int) = "Mix $n"
     // endregion mixes
     // region backdrop
     // endregion backdrop

@@ -149,6 +149,8 @@ object PtStrings : Strings() {
     override fun syncedAt(time: String) = "Sincronizado às ${time}"
     override val profile = "Perfil"
     // region mixes
+    override val yourMixes = "Seus mixes"
+    override fun mixTitle(n: Int) = "Mix $n"
     // endregion mixes
     // region backdrop
     // endregion backdrop
