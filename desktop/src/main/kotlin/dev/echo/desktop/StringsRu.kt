@@ -152,6 +152,11 @@ object RuStrings : Strings() {
     // region mixes
     // endregion mixes
     // region backdrop
+    override val backdropTitle = "Фон"
+    override val backdropHint = "Своя картинка за приложением"
+    override val backdropChoose = "Выбрать…"
+    override val backdropRemove = "Убрать"
+    override val backdropPickTitle = "Картинка для фона"
     // endregion backdrop
     // region profile
     // endregion profile

@@ -151,6 +151,11 @@ object PtStrings : Strings() {
     // region mixes
     // endregion mixes
     // region backdrop
+    override val backdropTitle = "Fundo"
+    override val backdropHint = "Uma imagem sua atrás do app"
+    override val backdropChoose = "Escolher…"
+    override val backdropRemove = "Remover"
+    override val backdropPickTitle = "Imagem para o fundo"
     // endregion backdrop
     // region profile
     // endregion profile

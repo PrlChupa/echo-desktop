@@ -151,6 +151,11 @@ object KoStrings : Strings() {
     // region mixes
     // endregion mixes
     // region backdrop
+    override val backdropTitle = "배경"
+    override val backdropHint = "앱 뒤에 나만의 사진을"
+    override val backdropChoose = "선택…"
+    override val backdropRemove = "제거"
+    override val backdropPickTitle = "배경 사진"
     // endregion backdrop
     // region profile
     // endregion profile

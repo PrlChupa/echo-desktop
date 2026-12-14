@@ -151,6 +151,11 @@ object ZhStrings : Strings() {
     // region mixes
     // endregion mixes
     // region backdrop
+    override val backdropTitle = "背景"
+    override val backdropHint = "在应用背后放一张你自己的图片"
+    override val backdropChoose = "选择…"
+    override val backdropRemove = "移除"
+    override val backdropPickTitle = "背景图片"
     // endregion backdrop
     // region profile
     // endregion profile

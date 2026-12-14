@@ -152,6 +152,11 @@ object EnStrings : Strings() {
     // region mixes
     // endregion mixes
     // region backdrop
+    override val backdropTitle = "Background"
+    override val backdropHint = "Your own picture behind the app"
+    override val backdropChoose = "Choose…"
+    override val backdropRemove = "Remove"
+    override val backdropPickTitle = "Picture for the background"
     // endregion backdrop
     // region profile
     // endregion profile

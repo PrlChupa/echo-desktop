@@ -151,6 +151,11 @@ object JaStrings : Strings() {
     // region mixes
     // endregion mixes
     // region backdrop
+    override val backdropTitle = "背景"
+    override val backdropHint = "アプリの背景に好きな画像を"
+    override val backdropChoose = "選択…"
+    override val backdropRemove = "削除"
+    override val backdropPickTitle = "背景の画像"
     // endregion backdrop
     // region profile
     // endregion profile

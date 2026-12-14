@@ -151,6 +151,11 @@ object DeStrings : Strings() {
     // region mixes
     // endregion mixes
     // region backdrop
+    override val backdropTitle = "Hintergrund"
+    override val backdropHint = "Ein eigenes Bild hinter der App"
+    override val backdropChoose = "Auswählen…"
+    override val backdropRemove = "Entfernen"
+    override val backdropPickTitle = "Bild für den Hintergrund"
     // endregion backdrop
     // region profile
     // endregion profile

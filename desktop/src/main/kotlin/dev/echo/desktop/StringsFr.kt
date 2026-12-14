@@ -151,6 +151,11 @@ object FrStrings : Strings() {
     // region mixes
     // endregion mixes
     // region backdrop
+    override val backdropTitle = "Arrière-plan"
+    override val backdropHint = "Votre propre image derrière l’app"
+    override val backdropChoose = "Choisir…"
+    override val backdropRemove = "Retirer"
+    override val backdropPickTitle = "Image d’arrière-plan"
     // endregion backdrop
     // region profile
     // endregion profile

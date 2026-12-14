@@ -151,6 +151,11 @@ object TrStrings : Strings() {
     // region mixes
     // endregion mixes
     // region backdrop
+    override val backdropTitle = "Arka plan"
+    override val backdropHint = "Uygulamanın arkasında kendi resminiz"
+    override val backdropChoose = "Seç…"
+    override val backdropRemove = "Kaldır"
+    override val backdropPickTitle = "Arka plan resmi"
     // endregion backdrop
     // region profile
     // endregion profile

@@ -151,6 +151,11 @@ object PlStrings : Strings() {
     // region mixes
     // endregion mixes
     // region backdrop
+    override val backdropTitle = "Tło"
+    override val backdropHint = "Własny obraz za aplikacją"
+    override val backdropChoose = "Wybierz…"
+    override val backdropRemove = "Usuń"
+    override val backdropPickTitle = "Obraz tła"
     // endregion backdrop
     // region profile
     // endregion profile
