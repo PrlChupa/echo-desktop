@@ -154,6 +154,28 @@ object RuStrings : Strings() {
     // region backdrop
     // endregion backdrop
     // region profile
+    override val profilePhotoChoose = "Выбрать фото"
+    override val profilePhotoChange = "Сменить фото"
+    override val profilePhotoRemove = "Убрать"
+    override val profilePhotoTitle = "Выбери фото"
+    override val profilePhotoFailed = "Не получилось открыть эту картинку"
+    override val profileNameHint = "Как тебя зовут"
+    override val profileYourMusic = "Твоя музыка"
+    override val profileTopArtists = "Чаще всего слушаешь"
+    override val profileNoListens = "Дослушай что-нибудь до конца — здесь появятся твои исполнители"
+    override fun profileListensWord(n: Int) = when {
+        n % 100 in 11..14 -> "прослушиваний"
+        n % 10 == 1 -> "прослушивание"
+        n % 10 in 2..4 -> "прослушивания"
+        else -> "прослушиваний"
+    }
+    override fun profileFavoritesWord(n: Int) = "в избранном"
+    override fun profilePlaylistsWord(n: Int) = when {
+        n % 100 in 11..14 -> "плейлистов"
+        n % 10 == 1 -> "плейлист"
+        n % 10 in 2..4 -> "плейлиста"
+        else -> "плейлистов"
+    }
     // endregion profile
     override fun tracks(n: Int): String {
         val word = when {

@@ -153,6 +153,18 @@ object FrStrings : Strings() {
     // region backdrop
     // endregion backdrop
     // region profile
+    override val profilePhotoChoose = "Choisir une photo"
+    override val profilePhotoChange = "Changer de photo"
+    override val profilePhotoRemove = "Retirer"
+    override val profilePhotoTitle = "Choisis une photo"
+    override val profilePhotoFailed = "Impossible d'ouvrir cette image"
+    override val profileNameHint = "Comment tu t'appelles"
+    override val profileYourMusic = "Ta musique"
+    override val profileTopArtists = "Ce que tu écoutes le plus"
+    override val profileNoListens = "Écoute un titre jusqu'au bout et tes artistes apparaîtront ici"
+    override fun profileListensWord(n: Int) = if (n <= 1) "écoute" else "écoutes"
+    override fun profileFavoritesWord(n: Int) = if (n <= 1) "favori" else "favoris"
+    override fun profilePlaylistsWord(n: Int) = if (n <= 1) "playlist" else "playlists"
     // endregion profile
     override fun tracks(n: Int) = if (n <= 1) "$n titre" else "$n titres"
 }

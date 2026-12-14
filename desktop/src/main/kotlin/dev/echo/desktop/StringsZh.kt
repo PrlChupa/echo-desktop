@@ -153,6 +153,18 @@ object ZhStrings : Strings() {
     // region backdrop
     // endregion backdrop
     // region profile
+    override val profilePhotoChoose = "选择照片"
+    override val profilePhotoChange = "更换照片"
+    override val profilePhotoRemove = "移除"
+    override val profilePhotoTitle = "选择一张照片"
+    override val profilePhotoFailed = "无法打开这张图片"
+    override val profileNameHint = "你叫什么名字"
+    override val profileYourMusic = "你的音乐"
+    override val profileTopArtists = "最常听"
+    override val profileNoListens = "完整听完一首歌，你的歌手就会出现在这里"
+    override fun profileListensWord(n: Int) = "次播放"
+    override fun profileFavoritesWord(n: Int) = "收藏"
+    override fun profilePlaylistsWord(n: Int) = "歌单"
     // endregion profile
     override fun tracks(n: Int) = "$n 首"
 }

@@ -480,7 +480,7 @@ private fun chooseImage(title: String): BufferedImage? = runCatching {
  * sync is going, and a way out (the library stays here either way).
  */
 @Composable
-private fun AccountCard(cloud: CloudSync, login: Login) {
+internal fun AccountCard(cloud: CloudSync, login: Login) {
     val account by cloud.account.collectAsState()
     val step by login.step.collectAsState()
     val scope = rememberCoroutineScope()

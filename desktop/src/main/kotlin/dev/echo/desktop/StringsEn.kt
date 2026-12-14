@@ -154,6 +154,18 @@ object EnStrings : Strings() {
     // region backdrop
     // endregion backdrop
     // region profile
+    override val profilePhotoChoose = "Choose photo"
+    override val profilePhotoChange = "Change photo"
+    override val profilePhotoRemove = "Remove"
+    override val profilePhotoTitle = "Choose a photo"
+    override val profilePhotoFailed = "Couldn't open that picture"
+    override val profileNameHint = "What's your name"
+    override val profileYourMusic = "Your music"
+    override val profileTopArtists = "You play most"
+    override val profileNoListens = "Play something to the end and your artists will show up here"
+    override fun profileListensWord(n: Int) = if (n == 1) "listen" else "listens"
+    override fun profileFavoritesWord(n: Int) = if (n == 1) "favorite" else "favorites"
+    override fun profilePlaylistsWord(n: Int) = if (n == 1) "playlist" else "playlists"
     // endregion profile
     override fun tracks(n: Int) = if (n == 1) "1 track" else "$n tracks"
 }

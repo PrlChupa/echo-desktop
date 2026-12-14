@@ -153,6 +153,18 @@ object JaStrings : Strings() {
     // region backdrop
     // endregion backdrop
     // region profile
+    override val profilePhotoChoose = "写真を選ぶ"
+    override val profilePhotoChange = "写真を変更"
+    override val profilePhotoRemove = "削除"
+    override val profilePhotoTitle = "写真を選択"
+    override val profilePhotoFailed = "この画像を開けませんでした"
+    override val profileNameHint = "あなたの名前"
+    override val profileYourMusic = "あなたの音楽"
+    override val profileTopArtists = "よく聴くアーティスト"
+    override val profileNoListens = "曲を最後まで聴くと、ここにアーティストが表示されます"
+    override fun profileListensWord(n: Int) = "回再生"
+    override fun profileFavoritesWord(n: Int) = "お気に入り"
+    override fun profilePlaylistsWord(n: Int) = "プレイリスト"
     // endregion profile
     override fun tracks(n: Int) = "$n 曲"
 }
