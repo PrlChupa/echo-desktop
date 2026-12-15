@@ -52,18 +52,11 @@ class IslandWindowTest {
         assertEquals((rest.width - IslandShape.Rest.width) / 2, rest.height - IslandShape.Rest.height)
     }
 
-    /** Growing happens at once; shrinking waits for the pill, so the window never cuts it off. */
+    /** The pill hangs from the middle of the window's top edge, whatever its size. */
     @Test
-    fun windowGrowsNowAndShrinksLater() {
-        val rest = DpSize(224.dp, 50.dp)
-        val peek = DpSize(348.dp, 58.dp)
-        val open = DpSize(408.dp, 162.dp)
-        assertEquals(open, islandWindowNow(rest, open))
-        assertEquals(open, islandWindowNow(open, rest))
-        assertEquals(peek, islandWindowNow(peek, rest))
-        assertEquals(rest, islandWindowNow(rest, rest))
-        // Wider but lower: each side on its own.
-        assertEquals(DpSize(408.dp, 80.dp), islandWindowNow(DpSize(300.dp, 80.dp), DpSize(408.dp, 40.dp)))
+    fun pillSitsTopCentre() {
+        assertEquals(Rectangle(1092, 10, 196, 36), pillRect(1000, 10, 380, 196, 36))
+        assertEquals(Rectangle(1000, 10, 380, 148), pillRect(1000, 10, 380, 380, 148))
     }
 
     /** Dragged anywhere, the island stays whole on the screen, even when it opens. */

@@ -7,23 +7,16 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.PointerEventType
-import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
@@ -36,10 +29,7 @@ import com.sun.jna.platform.win32.WinDef
 import com.sun.jna.platform.win32.WinUser
 import com.sun.jna.ptr.IntByReference
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.awt.GraphicsEnvironment
 import java.awt.MouseInfo
@@ -112,31 +102,26 @@ fun IslandWindow(
     }
 
     val target = islandShape(hovered, peeking)
-    val spec: FiniteAnimationSpec<Dp> = if (Graphics.lite) snap() else Motion.sheet()
+    val spec: FiniteAnimationSpec<Dp> = if (Graphics.lite) snap() else Motion.smooth() // no overshoot: the window is only as big as the open island
     val width by animateDpAsState(target.width, spec, label = "islandWidth")
     val height by animateDpAsState(target.height, spec, label = "islandHeight")
     val corner by animateDpAsState(target.corner, spec, label = "islandCorner")
 
-    // The window is as big as the shape it's heading for: a bigger one at once, so the pill has
-    // room to grow; a smaller one only once the pill has shrunk into it.
-    val targetSize = islandWindowSize(target.width, target.height)
-    var windowSize by remember { mutableStateOf(targetSize) }
-    LaunchedEffect(target) {
-        windowSize = islandWindowNow(windowSize, targetSize)
-        if (windowSize == targetSize) return@LaunchedEffect
-        snapshotFlow { width == target.width && height == target.height }.first { it }
-        windowSize = targetSize
-    }
+    // The window never changes size: it is as big as the open island, and the pill animates
+    // inside it. Resizing a see-through window on Windows showed the old frame, shifted, for a
+    // moment on every change. Around the pill the window lets the mouse through (see below).
+    val windowSize = islandWindowSize(IslandShape.Open.width, IslandShape.Open.height)
 
     var at by remember { mutableStateOf(resolveIslandAnchor(anchor)) }
     LaunchedEffect(anchor) { if (!dragging) at = resolveIslandAnchor(anchor) }
 
     val initial = remember {
-        DpSize(windowSize.width, windowSize.height) to
-            WindowPosition(islandWindowX(at.x, windowSize.width.px).dp, at.y.dp)
+        windowSize to WindowPosition(islandWindowX(at.x, windowSize.width.px).dp, at.y.dp)
     }
     val open by rememberUpdatedState(onOpen)
     val save by rememberUpdatedState(onAnchor)
+    val pillWidth by rememberUpdatedState(width)
+    val pillHeight by rememberUpdatedState(height)
 
     DialogWindow(
         onCloseRequest = {},
@@ -149,27 +134,37 @@ fun IslandWindow(
         focusable = false,
         alwaysOnTop = true,
     ) {
-        // One call for place and size together, so a resize never shows the pill off centre.
-        LaunchedEffect(windowSize, at) {
-            val w = windowSize.width.px
-            window.setBounds(islandWindowX(at.x, w), at.y, w, windowSize.height.px)
+        LaunchedEffect(at) {
+            if (!dragging) window.setLocation(islandWindowX(at.x, windowSize.width.px), at.y)
         }
-        val scope = rememberCoroutineScope()
-        var linger by remember { mutableStateOf<Job?>(null) }
-        fun leave() {
-            linger?.cancel()
-            linger = scope.launch {
-                delay(HOVER_LINGER_MS)
-                hovered = false
+        // Hover from where the pointer is on screen, not from enter and exit events: the pill
+        // changes size under the pointer, and the window around it lets the mouse through.
+        LaunchedEffect(shown) {
+            if (!shown) return@LaunchedEffect
+            var lastInside = 0L
+            var passing: Boolean? = null
+            while (true) {
+                val pointer = MouseInfo.getPointerInfo()?.location
+                val bounds = window.bounds
+                val pill = pillRect(bounds.x, bounds.y, bounds.width, pillWidth.px, pillHeight.px)
+                val inside = dragging || (pointer != null && pill.contains(pointer))
+                val now = System.currentTimeMillis()
+                if (inside) {
+                    lastInside = now
+                    hovered = true
+                } else if (hovered && now - lastInside >= HOVER_LINGER_MS) {
+                    hovered = false
+                }
+                // Clicks outside the pill go to whatever is under the window.
+                if (passing != !inside) {
+                    passing = !inside
+                    passMouseThrough(window, !inside)
+                }
+                delay(HOVER_POLL_MS)
             }
         }
 
         val pill = Modifier
-            .onPointerEvent(PointerEventType.Enter) {
-                linger?.cancel()
-                hovered = true
-            }
-            .onPointerEvent(PointerEventType.Exit) { if (!dragging) leave() }
             .pointerInput(Unit) {
                 // The window moves under the pointer while dragging, so positions inside it mean
                 // nothing: the island follows the pointer on screen, from where the drag began.
@@ -184,8 +179,6 @@ fun IslandWindow(
                     onDragEnd = {
                         dragging = false
                         save(at.x, at.y)
-                        val pointer = MouseInfo.getPointerInfo()?.location
-                        if (pointer == null || !window.bounds.contains(pointer)) leave()
                     },
                     onDragCancel = { dragging = false },
                 ) { change, _ ->
@@ -209,6 +202,32 @@ fun IslandWindow(
     }
 }
 
+/** How often the pointer is checked against the pill while the island shows. */
+private const val HOVER_POLL_MS = 40L
+
+/** Where the pill is on screen: [width] × [height] hanging from the middle of the window's top edge. */
+internal fun pillRect(windowX: Int, windowY: Int, windowWidth: Int, width: Int, height: Int): Rectangle =
+    Rectangle(windowX + (windowWidth - width) / 2, windowY, width, height)
+
+/**
+ * Lets clicks through the whole window ([through]) or not. The window is layered (see-through),
+ * so adding WS_EX_TRANSPARENT makes Windows hand the mouse to whatever lies under it.
+ */
+private fun passMouseThrough(window: java.awt.Window, through: Boolean) {
+    if (!com.sun.jna.Platform.isWindows()) return
+    runCatching {
+        val hwnd = WinDef.HWND(com.sun.jna.Native.getWindowPointer(window) ?: return)
+        val user32 = User32.INSTANCE
+        val style = user32.GetWindowLong(hwnd, WinUser.GWL_EXSTYLE)
+        if (style and WS_EX_LAYERED == 0) return // never make a plain window invisible to the mouse by accident
+        val next = if (through) style or WS_EX_TRANSPARENT else style and WS_EX_TRANSPARENT.inv()
+        if (next != style) user32.SetWindowLong(hwnd, WinUser.GWL_EXSTYLE, next)
+    }
+}
+
+private const val WS_EX_LAYERED = 0x00080000
+private const val WS_EX_TRANSPARENT = 0x00000020
+
 /** 1 dp is 1 AWT unit for these windows (as in TrayMenu.kt). */
 private val Dp.px: Int get() = value.roundToInt()
 
@@ -218,13 +237,6 @@ internal fun islandWindowSize(width: Dp, height: Dp): DpSize =
 
 /** The window's left edge that keeps the middle of its top edge at [anchorX]. */
 internal fun islandWindowX(anchorX: Int, windowWidth: Int): Int = anchorX - windowWidth / 2
-
-/**
- * The window size to take right now, heading for [target]: grows at once wherever the target is
- * bigger, but never shrinks; shrinking waits until the pill has animated down.
- */
-internal fun islandWindowNow(current: DpSize, target: DpSize): DpSize =
-    DpSize(maxOf(current.width, target.width), maxOf(current.height, target.height))
 
 /**
  * Keeps the island on [screen] even at its largest ([width] × [height]): the anchor is the
