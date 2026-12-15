@@ -7,12 +7,12 @@ import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
-import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.random.Random
 
@@ -120,7 +120,7 @@ class MixesTest {
         // "Song x1 (Official Video)" is the same song as "Song x1": only one of them.
         assertFalse(mix.any { it.id == "dup" } && mix.any { it.id == "x1" })
         assertTrue(mix.any { it.id.startsWith("x") } && mix.any { it.id.startsWith("y") })
-        // The same day's random gives the same mix.
+        // The same generation's random gives the same mix.
         assertEquals(mix, MixMaker.assemble(cluster, found, setOf("bad"), Random(1)))
     }
 
@@ -131,13 +131,23 @@ class MixesTest {
     }
 
     @Test
-    fun dayFileRoundTripsAndExpires() {
-        val day = LocalDate.of(2026, 12, 14)
+    fun savedFileRoundTripsAndOldDailyFilesStillLoad() {
         val mixes = listOf(Mix(listOf("Кино", "Сплин"), listOf(track("a", "Кино"), track("b", "Сплин")), track("a", "Кино")))
-        val json = JSONObject(MixMaker.toJson(day, mixes).toString())
-        assertEquals(mixes, MixMaker.fromJson(json, day))
-        assertNull(MixMaker.fromJson(json, day.plusDays(1)))
-        assertNull(MixMaker.fromJson(JSONObject("{}"), day))
+        val json = JSONObject(MixMaker.toJson(now, 42L, mixes).toString())
+        assertEquals(now, json.getLong("madeAt"))
+        assertEquals(mixes, MixMaker.fromJson(json))
+        // A file of the daily mixes: the same mixes under a "date".
+        val old = JSONObject(json.toString()).apply { remove("madeAt"); remove("seed"); put("version", 1); put("date", "2026-12-14") }
+        assertEquals(mixes, MixMaker.fromJson(old))
+        assertNull(MixMaker.fromJson(JSONObject("{}")))
+    }
+
+    @Test
+    fun seedsVaryWithTheGeneration() {
+        val cluster = MixCluster(listOf("A"), (1..10).map { track("o$it", "A") })
+        val picks = (1..20L).map { g -> cluster.seeds(Random(g)).map { it.id } }
+        assertTrue(picks.all { it.size == MixMaker.SEEDS && it.all { id -> id.removePrefix("o").toInt() <= MixMaker.SEED_POOL } })
+        assertTrue(picks.toSet().size > 1)
     }
 
     private fun library(): Library {
@@ -148,54 +158,129 @@ class MixesTest {
         return lib
     }
 
-    @Test
-    fun storeMakesMixesOnceADayAndKeepsThem() = runBlocking {
-        val file = File.createTempFile("mixes", ".json").apply { delete() }
-        val lib = library()
-        var day = LocalDate.of(2026, 12, 14)
+    private class Clock(var now: Long) : () -> Long {
+        override fun invoke() = now
+    }
+
+    /** A fake YouTube: plenty of tracks for each seed, counted. */
+    private class Fetch {
         val calls = AtomicInteger()
-        val fetch: suspend (String) -> List<Track> = { seed ->
+        @Volatile var failing = false
+        @Volatile var onCall: () -> Unit = {}
+        val fn: suspend (String) -> List<Track> = { seed ->
             calls.incrementAndGet()
-            (1..20).map { track("$seed-$it-${day.dayOfMonth}", "Other") }
+            onCall()
+            if (failing) error("offline")
+            (1..25).map { Track("$seed-$it", "Found $seed $it", "Other$it", 200, null) }
         }
-        val store = MixStore(file, lib, today = { day }, fetch = fetch)
-        store.refresh()
-        val first = store.mixes.value
-        assertNotNull(first)
-        assertEquals(listOf("Кино", "Земфира"), first!!.map { it.artists.first() })
-        assertTrue(first.all { it.tracks.size >= 20 })
-        assertTrue(file.exists())
-        val fetched = calls.get()
-        assertTrue(fetched > 0)
-
-        // Same day, a fresh start: read from the file, nothing fetched.
-        val again = MixStore(file, lib, today = { day }, fetch = fetch)
-        again.refresh()
-        assertEquals(first, again.mixes.value)
-        assertEquals(fetched, calls.get())
-
-        // The next day they are made anew.
-        day = day.plusDays(1)
-        again.refresh()
-        assertTrue(calls.get() > fetched)
-        assertTrue(again.mixes.value!!.first().tracks.any { it.id.endsWith("-15") })
     }
 
     @Test
-    fun aDayFileOfAnotherLibraryIsNotUsed() = runBlocking {
+    fun storeShowsSavedMixesFirstThenMakesFreshOnes() = runBlocking {
         val file = File.createTempFile("mixes", ".json").apply { delete() }
-        val day = LocalDate.of(2026, 12, 14)
+        val lib = library()
+        val clock = Clock(now)
+        val fetch = Fetch()
+        val store = MixStore(file, lib, clock = clock, fetch = fetch.fn)
+        store.refresh()
+        val first = store.mixes.value!!
+        assertEquals(listOf("Кино", "Земфира"), first.map { it.artists.first() })
+        assertTrue(first.all { it.tracks.size >= 20 })
+        assertTrue(file.exists())
+        assertTrue(fetch.calls.get() > 0)
+
+        // A new start: the saved mixes show while the fresh ones are fetched, then are replaced.
+        val again = MixStore(file, lib, clock = clock, fetch = fetch.fn)
+        var shownMeanwhile: List<Mix>? = null
+        fetch.onCall = { if (shownMeanwhile == null) shownMeanwhile = again.mixes.value }
+        again.refresh()
+        assertEquals(first, shownMeanwhile)
+        assertNotEquals(first, again.mixes.value)
+        assertEquals(listOf("Кино", "Земфира"), again.mixes.value!!.map { it.artists.first() })
+    }
+
+    @Test
+    fun storeKeepsMixesForAnHourThenMakesThemAnew() = runBlocking {
+        val file = File.createTempFile("mixes", ".json").apply { delete() }
+        val clock = Clock(now)
+        val fetch = Fetch()
+        val store = MixStore(file, library(), clock = clock, fetch = fetch.fn)
+        store.refresh()
+        val first = store.mixes.value!!
+        val fetched = fetch.calls.get()
+
+        clock.now += MixStore.FRESH_MS - 1
+        store.refresh()
+        assertEquals(fetched, fetch.calls.get())
+        assertSame(first, store.mixes.value)
+
+        clock.now += 1
+        store.refresh()
+        assertTrue(fetch.calls.get() > fetched)
+        assertNotEquals(first, store.mixes.value)
+    }
+
+    @Test
+    fun twoGenerationsDiffer() = runBlocking {
+        val clock = Clock(now)
+        val fetch = Fetch()
+        val one = MixStore(File.createTempFile("mixes", ".json").apply { delete() }, library(), clock = clock, fetch = fetch.fn)
+        val two = MixStore(File.createTempFile("mixes", ".json").apply { delete() }, library(), clock = clock, fetch = fetch.fn)
+        one.refresh()
+        two.refresh()
+        val a = one.mixes.value!!.first().tracks.map { it.id }
+        val b = two.mixes.value!!.first().tracks.map { it.id }
+        assertNotEquals(a, b)
+        // Both still start with the familiar track the cover is drawn from.
+        assertEquals(a.first(), b.first())
+    }
+
+    @Test
+    fun aFailedFetchKeepsThePreviousMixes() = runBlocking {
+        val file = File.createTempFile("mixes", ".json").apply { delete() }
+        val clock = Clock(now)
+        val fetch = Fetch()
+        val store = MixStore(file, library(), clock = clock, fetch = fetch.fn)
+        store.refresh()
+        val first = store.mixes.value!!
+        val saved = file.readText()
+
+        fetch.failing = true
+        clock.now += MixStore.FRESH_MS
+        store.refresh()
+        assertSame(first, store.mixes.value)
+        assertEquals(saved, file.readText())
+
+        // A new start while offline: the saved mixes, not the own tracks alone.
+        val offline = MixStore(file, library(), clock = clock, fetch = fetch.fn)
+        offline.refresh()
+        assertEquals(first, offline.mixes.value)
+
+        // Not tried again for a few minutes; then, back online, made anew.
+        val calls = fetch.calls.get()
+        fetch.failing = false
+        store.refresh()
+        assertEquals(calls, fetch.calls.get())
+        clock.now += MixStore.RETRY_MS
+        store.refresh()
+        assertTrue(fetch.calls.get() > calls)
+        assertNotEquals(first, store.mixes.value)
+    }
+
+    @Test
+    fun aSavedFileOfAnotherLibraryIsNotUsed() = runBlocking {
+        val file = File.createTempFile("mixes", ".json").apply { delete() }
         val stranger = listOf(Mix(listOf("X"), listOf(track("x", "X")), track("x", "X")))
-        file.writeText(MixMaker.toJson(day, stranger).toString())
-        val store = MixStore(file, library(), today = { day }, fetch = { emptyList() })
+        file.writeText(MixMaker.toJson(now, 1L, stranger).toString())
+        val store = MixStore(file, library(), fetch = { emptyList() })
         store.refresh()
         assertEquals(listOf("Кино", "Земфира"), store.mixes.value!!.map { it.artists.first() })
     }
 
     @Test
-    fun offlineStoreFallsBackToOwnTracksAndDoesNotSave() = runBlocking {
+    fun offlineStoreWithNothingSavedFallsBackToOwnTracksAndDoesNotSave() = runBlocking {
         val file = File.createTempFile("mixes", ".json").apply { delete() }
-        val store = MixStore(file, library(), today = { LocalDate.of(2026, 12, 14) }, fetch = { error("offline") })
+        val store = MixStore(file, library(), fetch = { error("offline") })
         store.refresh()
         val mixes = store.mixes.value!!
         assertEquals(2, mixes.size)
