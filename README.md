@@ -62,6 +62,9 @@
 
 ## Как устроено
 
+<details>
+<summary>Устройство изнутри: звук, поиск, файлы кода</summary>
+
 - Kotlin + Compose for Desktop, звук — VLC через [vlcj](https://github.com/caprica/vlcj).
 - VLC берёт звук не с YouTube напрямую, а с маленького локального сервера (`AudioServer`, только 127.0.0.1). Тот качает трек кусками по 2 МБ — целиком googlevideo.com отдаёт файл медленнее, чем он играет, — сразу отдаёт VLC и сохраняет в кэш (`AudioCache`).
 - Поиск и ссылки на аудио — библиотека [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor).
@@ -87,6 +90,8 @@ desktop/src/main/kotlin/dev/echo/desktop/
     Reorder.kt — перестановка треков в избранном и плейлистах
     Login.kt — вход через браузер с возвратом на 127.0.0.1:47823
 ```
+
+</details>
 
 ## Для разработчиков
 
