@@ -20,6 +20,8 @@ import dev.echo.player.data.Track
 import dev.echo.player.data.Wave
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -174,6 +176,31 @@ class ScreenshotTest {
         } finally {
             Ink.mode = ThemeMode.Dark
             Lang.current = Language.Ru
+        }
+    }
+
+    /** The island in each of its shapes, on a grey desktop-like backdrop. */
+    @Test
+    fun island() = runDesktopComposeUiTest(440, 200) {
+        val state = PlayerState(queue = tracks, index = 0, playing = true, positionMs = 83_000, lengthMs = 243_000)
+        var shape by androidx.compose.runtime.mutableStateOf(IslandShape.Rest)
+        setContent {
+            EchoTheme {
+                androidx.compose.foundation.layout.Box(
+                    androidx.compose.ui.Modifier
+                        .fillMaxSize()
+                        .background(androidx.compose.ui.graphics.Color(0xFF5A5F66))
+                        .padding(top = 12.dp),
+                    contentAlignment = androidx.compose.ui.Alignment.TopCenter,
+                ) {
+                    IslandPill(state, null, shape, shape.width, shape.height, shape.corner, onOpen = {})
+                }
+            }
+        }
+        for ((i, s) in IslandShape.entries.withIndex()) {
+            runOnIdle { shape = s }
+            mainClock.advanceTimeBy(800)
+            shot("22-island-${i + 1}-${s.name.lowercase()}")
         }
     }
 
