@@ -352,7 +352,7 @@ class Player private constructor(
     }
 
     /** The version of VLC doing the playing, for problem reports. */
-    val vlcVersion: String? by lazy { native { factory.application().version() } }
+    val vlcVersion: String? by lazy { native { factory.application().version() }?.let { "$it (${BundledVlc.origin})" } }
 
     /** Plays on from where it paused; nothing if it plays already or there's no track. */
     fun resume() {
@@ -498,7 +498,9 @@ class Player private constructor(
 
         /** Null when libVLC was not found on this computer. [muted] is for tests. */
         fun create(muted: Boolean = false, resolve: (String) -> String = YouTube::audioUrl): Player? {
+            BundledVlc.prefer()
             if (!NativeDiscovery().discover()) return null
+            BundledVlc.refreshPluginList { args -> MediaPlayerFactory(*args).let { f -> AutoCloseable { f.release() } } }
             return Player(MediaPlayerFactory("--quiet", "--no-video"), muted, resolve)
         }
     }

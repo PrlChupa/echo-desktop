@@ -4,7 +4,7 @@
 
 ## Скачать
 
-**[Echo для Windows — последняя версия](https://github.com/PrlChupa/echo-desktop/releases/latest)**: скачай `Echo-….exe` и запусти. Нужен ещё [VLC 3 (64-bit)](https://www.videolan.org/vlc/) — через него идёт звук. Если Windows скажет «Система Windows защитила ваш компьютер» (у установщика нет платной подписи): «Подробнее» → «Выполнить в любом случае».
+**[Echo для Windows — последняя версия](https://github.com/PrlChupa/echo-desktop/releases/latest)**: скачай `Echo-….exe` и запусти — больше ничего ставить не нужно: Java и VLC (через него идёт звук) уже внутри. Если Windows скажет «Система Windows защитила ваш компьютер» (у установщика нет платной подписи): «Подробнее» → «Выполнить в любом случае».
 
 ## Как выглядит
 
@@ -78,7 +78,7 @@ $env:JAVA_HOME = "C:\Program Files\Eclipse Adoptium\jdk-21.0.13.10002-hotspot"
 .\gradlew.bat :desktop:run
 ```
 
-Установщик для Windows: `.\gradlew.bat :desktop:packageExe` — файл `Echo-1.0.31.exe` появится в `desktop/build/compose/binaries/main/exe/`. Ставится без прав администратора, создаёт ярлыки на рабочем столе и в «Пуске». Java внутри, отдельно ставить не нужно; нужен только VLC. Если Echo закроется при запуске, причина будет в `%APPDATA%\Echo\crash.log`.
+Установщик для Windows: `.\gradlew.bat :desktop:packageExe` — файл `Echo-1.0.32.exe` появится в `desktop/build/compose/binaries/main/exe/`. Ставится без прав администратора, создаёт ярлыки на рабочем столе и в «Пуске». Java и VLC внутри: Java — урезанная под Echo, VLC 3 (64-bit) — целиком, со всеми плагинами, берётся при сборке из установленного VLC (`VLC_HOME` или `C:\Program Files\VideoLAN\VLC`, задача `bundleVlc`). Echo ищет сначала свою копию, потом установленный VLC. При первом запуске после установки или обновления Echo один раз обновляет список плагинов VLC (`plugins.dat`), чтобы дальше VLC открывал только нужные. Лицензия VLC (LGPL/GPL) лежит рядом с ним, в `app\resources\vlc\COPYING.txt`. Если Echo закроется при запуске, причина будет в `%APPDATA%\Echo\crash.log`.
 
 Установщик сам закрывает запущенную Echo перед обновлением (с версии 1.0.8): сначала просит её сохраниться и выйти, а если она не уходит за несколько секунд — останавливает. Если что-то всё же сломалось, Echo лечится повторной установкой.
 

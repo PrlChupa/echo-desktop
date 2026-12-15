@@ -13,7 +13,7 @@ kotlin {
 }
 
 /** The version of the app: the installer's and the one shown in settings. */
-val echoVersion = "1.0.31"
+val echoVersion = "1.0.32"
 
 // The app reads its version from a resource written here, so it is the same in tests and in the installer.
 val writeVersion by tasks.registering {
@@ -43,6 +43,28 @@ dependencies {
     testImplementation("org.jetbrains.compose.ui:ui-test-junit4:$composeVersion")
 }
 
+/**
+ * VLC, whole, inside the app: libVLC, every plugin and the Lua scripts, plus its licence and
+ * credits. Taken from an installed 64-bit VLC 3 (VLC_HOME, or the usual folder); the app looks
+ * for this copy first (see BundledVlc), so a listener needs nothing but Echo's installer.
+ * VLC is free software (LGPL/GPL): it may be passed on like this, with COPYING.txt alongside.
+ */
+val appResources = layout.buildDirectory.dir("app-resources")
+val vlcHome = providers.environmentVariable("VLC_HOME").orElse("C:/Program Files/VideoLAN/VLC")
+val bundleVlc by tasks.registering(Sync::class) {
+    val home = file(vlcHome.get())
+    doFirst {
+        check(File(home, "libvlc.dll").isFile) {
+            "VLC 3 (64-bit) not found in $home: install it (winget install VideoLAN.VLC) or set VLC_HOME"
+        }
+    }
+    from(home) {
+        include("libvlc.dll", "libvlccore.dll", "plugins/**", "lua/**", "hrtfs/**")
+        include("COPYING.txt", "AUTHORS.txt", "THANKS.txt", "README.txt", "NEWS.txt")
+    }
+    into(appResources.map { it.dir("windows/vlc") })
+}
+
 compose.desktop {
     application {
         mainClass = "dev.echo.desktop.MainKt"
@@ -59,6 +81,8 @@ compose.desktop {
         )
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Exe)
+            // VLC goes inside the installer (see bundleVlc): one setup, nothing else to install.
+            appResourcesRootDir.set(appResources)
             packageName = "Echo"
             packageVersion = echoVersion
             // Latin only: the installer (WiX) uses code page 1252 and fails on Cyrillic.
@@ -117,3 +141,6 @@ tasks.withType<Test>().configureEach {
         scratch.mkdirs()
     }
 }
+
+// The app's own resources (VLC) are copied in before every run and every installer.
+tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(bundleVlc) }
