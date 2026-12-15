@@ -30,6 +30,8 @@ class IslandWindowTest {
         assertTrue(coversMonitor(Rectangle(1920, 0, 2560, 1440), second, hasCaption = false))
         assertFalse(coversMonitor(Rectangle(1920, 0, 2560, 1440), monitor, hasCaption = false))
         assertFalse(coversMonitor(Rectangle(0, 0, 10, 10), Rectangle(), hasCaption = false))
+        // A borderless window over the whole screen with the taskbar still on top is no fullscreen app.
+        assertFalse(coversMonitor(Rectangle(0, 0, 1920, 1080), monitor, hasCaption = false, taskbarShows = true))
     }
 
     /** The middle of the window's top edge stays on the anchor whatever its width. */

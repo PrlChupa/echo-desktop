@@ -47,8 +47,11 @@ import java.awt.Point
 import java.awt.Rectangle
 import kotlin.math.roundToInt
 
-/** Transparent room at the sides and below the pill, for its shadow. None above: it hangs from the top. */
-private val IslandMargin = 14.dp
+/**
+ * Room around the pill. None: like the island on a phone it has no shadow, and a see-through
+ * margin showed on Windows as a pale box around it.
+ */
+private val IslandMargin = 0.dp
 
 /** How far below the top of the work area the island rests until it's dragged elsewhere. */
 private const val ISLAND_TOP = 10
@@ -162,7 +165,6 @@ fun IslandWindow(
         }
 
         val pill = Modifier
-            .shadow(18.dp, RoundedCornerShape(corner), ambientColor = Color.Black, spotColor = Color.Black)
             .onPointerEvent(PointerEventType.Enter) {
                 linger?.cancel()
                 hovered = true
@@ -241,11 +243,12 @@ internal fun defaultIslandAnchor(workArea: Rectangle): Point =
     Point(workArea.x + workArea.width / 2, workArea.y + ISLAND_TOP)
 
 /**
- * A fullscreen app: a window with no title bar covering its whole monitor. A maximized window
- * with an auto-hidden taskbar covers it too, but keeps its title bar.
+ * A fullscreen app: a window with no title bar covering its whole monitor, the taskbar out of
+ * sight. A maximized window with an auto-hidden taskbar covers it too, but keeps its title bar;
+ * a borderless app window laid over the whole screen (some chat apps) leaves the taskbar showing.
  */
-internal fun coversMonitor(window: Rectangle, monitor: Rectangle, hasCaption: Boolean): Boolean =
-    !hasCaption && !monitor.isEmpty && window.contains(monitor)
+internal fun coversMonitor(window: Rectangle, monitor: Rectangle, hasCaption: Boolean, taskbarShows: Boolean = false): Boolean =
+    !hasCaption && !taskbarShows && !monitor.isEmpty && window.contains(monitor)
 
 private fun primaryWorkArea(): Rectangle = GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
 
@@ -271,13 +274,45 @@ private object ForegroundWindow {
 
     /** The desktop and the taskbar: in front, but not an app. */
     private val shell = setOf("Progman", "WorkerW", "Shell_TrayWnd")
+    private val taskbars = setOf("Shell_TrayWnd", "Shell_SecondaryTrayWnd")
+    private const val GA_ROOT = 2
+
+    /** The two calls the bundled jna-platform lacks. */
+    @Suppress("FunctionName")
+    private interface PointingApi : com.sun.jna.Library {
+        fun WindowFromPoint(point: WinDef.POINT.ByValue): WinDef.HWND?
+        fun GetAncestor(hwnd: WinDef.HWND, flags: Int): WinDef.HWND?
+    }
+
+    private object Pointing {
+        val lib: PointingApi by lazy { com.sun.jna.Native.load("user32", PointingApi::class.java) }
+    }
+
+    private fun className(user32: User32, hwnd: WinDef.HWND): String {
+        val name = CharArray(256)
+        val length = user32.GetClassName(hwnd, name, name.size)
+        return String(name, 0, length.coerceAtLeast(0))
+    }
+
+    /** Whether a taskbar is what shows at the middle of one of the [monitor]'s edges. */
+    private fun taskbarShows(user32: User32, monitor: Rectangle): Boolean {
+        val midX = monitor.x + monitor.width / 2
+        val midY = monitor.y + monitor.height / 2
+        val edges = listOf(
+            midX to monitor.y + monitor.height - 1, midX to monitor.y,
+            monitor.x to midY, monitor.x + monitor.width - 1 to midY,
+        )
+        return edges.any { (x, y) ->
+            val hit = Pointing.lib.WindowFromPoint(WinDef.POINT.ByValue(x, y)) ?: return@any false
+            val root = Pointing.lib.GetAncestor(hit, GA_ROOT) ?: hit
+            className(user32, root) in taskbars
+        }
+    }
 
     fun otherAppIsFullscreen(): Boolean = runCatching {
         val user32 = User32.INSTANCE
         val hwnd = user32.GetForegroundWindow() ?: return false
-        val name = CharArray(256)
-        val length = user32.GetClassName(hwnd, name, name.size)
-        if (String(name, 0, length.coerceAtLeast(0)) in shell) return false
+        if (className(user32, hwnd) in shell) return false
         // One of Echo's own windows.
         val pid = IntByReference()
         user32.GetWindowThreadProcessId(hwnd, pid)
@@ -288,6 +323,7 @@ private object ForegroundWindow {
         val info = WinUser.MONITORINFO()
         if (!user32.GetMonitorInfo(monitor, info).booleanValue()) return false
         val style = user32.GetWindowLong(hwnd, WinUser.GWL_STYLE)
-        coversMonitor(rect.toRectangle(), info.rcMonitor.toRectangle(), style and WS_CAPTION == WS_CAPTION)
+        val screen = info.rcMonitor.toRectangle()
+        coversMonitor(rect.toRectangle(), screen, style and WS_CAPTION == WS_CAPTION, taskbarShows(user32, screen))
     }.getOrDefault(false)
 }
