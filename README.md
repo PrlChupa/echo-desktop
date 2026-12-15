@@ -14,7 +14,7 @@
 [![License](https://img.shields.io/github/license/PrlChupa/echo-desktop?style=flat-square&labelColor=0b0b0b&color=f2f2f2&label=license)](LICENSE)
 [![Telegram](https://img.shields.io/badge/Telegram-%40TomiRoba-f2f2f2?style=flat-square&labelColor=0b0b0b&logo=telegram&logoColor=white)](https://t.me/TomiRoba)
 
-[Скачать](#скачать) • [Как выглядит](#как-выглядит) • [Что умеет](#что-умеет) • [Как устроено](#как-устроено) • [Запуск](#запуск) • [Тесты](#тесты)
+[Скачать](#скачать) • [Как выглядит](#как-выглядит) • [Что умеет](#что-умеет) • [Как устроено](#как-устроено) • [Для разработчиков](#для-разработчиков)
 
 </div>
 
@@ -25,6 +25,8 @@
 ## Скачать
 
 **[Echo для Windows — последняя версия](https://github.com/PrlChupa/echo-desktop/releases/latest)**: скачай `Echo-….exe` и запусти — больше ничего ставить не нужно: Java и VLC (через него идёт звук) уже внутри. Если Windows скажет «Система Windows защитила ваш компьютер» (у установщика нет платной подписи): «Подробнее» → «Выполнить в любом случае».
+
+Обновление ставится поверх старой версии: запущенную Echo установщик закроет сам, библиотека, аккаунт и настройки остаются. Если что-то сломалось — просто установи ещё раз; если Echo закрывается при запуске, причина записана в `%APPDATA%\Echo\crash.log` (её удобно приложить через «Сообщить о проблеме»).
 
 ## Как выглядит
 
@@ -86,27 +88,19 @@ desktop/src/main/kotlin/dev/echo/desktop/
     Login.kt — вход через браузер с возвратом на 127.0.0.1:47823
 ```
 
-## Запуск
+## Для разработчиков
 
-Нужны JDK 21 и VLC 3 (64-bit):
+<details>
+<summary>Собрать из исходников</summary>
 
-```powershell
-winget install VideoLAN.VLC
-```
-
-```powershell
-$env:JAVA_HOME = "C:\Program Files\Eclipse Adoptium\jdk-21.0.13.10002-hotspot"
-.\gradlew.bat :desktop:run
-```
-
-Установщик для Windows: `.\gradlew.bat :desktop:packageExe` — файл `Echo-1.0.35.exe` появится в `desktop/build/compose/binaries/main/exe/`. Ставится без прав администратора, создаёт ярлыки на рабочем столе и в «Пуске». Java и VLC внутри: Java — урезанная под Echo, VLC 3 (64-bit) — целиком, со всеми плагинами, берётся при сборке из установленного VLC (`VLC_HOME` или `C:\Program Files\VideoLAN\VLC`, задача `bundleVlc`). Echo ищет сначала свою копию, потом установленный VLC. При первом запуске после установки или обновления Echo один раз обновляет список плагинов VLC (`plugins.dat`), чтобы дальше VLC открывал только нужные. Лицензия VLC (LGPL/GPL) лежит рядом с ним, в `app\resources\vlc\COPYING.txt`. Если Echo закроется при запуске, причина будет в `%APPDATA%\Echo\crash.log`.
-
-Установщик сам закрывает запущенную Echo перед обновлением (с версии 1.0.8): сначала просит её сохраниться и выйти, а если она не уходит за несколько секунд — останавливает. Если что-то всё же сломалось, Echo лечится повторной установкой.
-
-## Тесты
+Нужны JDK 21 и VLC 3 (64-bit), например `winget install VideoLAN.VLC`.
 
 ```powershell
-.\gradlew.bat :shared:test :desktop:test
+.\gradlew.bat :desktop:run                       # запустить
+.\gradlew.bat :shared:test :desktop:test          # тесты
+.\gradlew.bat :desktop:packageExe                 # установщик в desktop/build/compose/binaries/main/exe/
 ```
 
-Прокликивают окно (избранное, плейлисты, очередь, волна), проверяют очередь и кэш без сети, системные медиакнопки Windows (через PowerShell, как их видит панель громкости), а на живом YouTube — поиск с подгрузкой, воспроизведение через кэш и волну. Звук в тестах выключен. `ScreenshotTest` сохраняет снимки главных экранов в `desktop/build/screenshots`.
+VLC берётся при сборке из установленного (`VLC_HOME` или `C:\Program Files\VideoLAN\VLC`) и кладётся в установщик целиком; его лицензия — в `app\resources\vlc\COPYING.txt`. Тесты прокликивают окно, проверяют очередь и кэш без сети и на живом YouTube — поиск, воспроизведение и волну; `ScreenshotTest` сохраняет снимки экранов в `desktop/build/screenshots`.
+
+</details>
