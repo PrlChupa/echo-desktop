@@ -48,6 +48,10 @@ class AppTest {
             assertEquals(true, Graphics.lite)
             onNode(hasTestTag("graphics-0")).performClick()
             assertEquals(false, Graphics.lite)
+            onNode(hasTestTag("island-0")).performScrollTo().performClick()
+            assertEquals(false, Island.on)
+            onNode(hasTestTag("island-1")).performScrollTo().performClick()
+            assertEquals(true, Island.on)
 
             onNodeWithText("Версия ${AppVersion.name}").performScrollTo().assertIsDisplayed()
             assertEquals("версия читается из сборки", true, AppVersion.name.matches(Regex("""\d+\.\d+\.\d+""")))
@@ -69,6 +73,7 @@ class AppTest {
             Ink.mode = ThemeMode.Dark
             Lang.current = Language.Ru
             Graphics.lite = false
+            Island.on = true
         }
     }
 

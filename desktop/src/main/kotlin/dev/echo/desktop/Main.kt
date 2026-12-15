@@ -192,6 +192,7 @@ private fun start() {
     Ink.systemLight = windowsAppsAreLight()
     Lang.current = settings.language
     Graphics.lite = settings.liteGraphics
+    Island.on = settings.island
     BackdropImage.path = settings.backdrop
     Me.name = settings.profileName
     Me.avatar = settings.avatar
@@ -230,6 +231,9 @@ private fun start() {
         /** The cross only hides the window: music keeps playing, Echo stays in the tray. */
         var visible by remember { mutableStateOf(true) }
         var toldAboutTray by remember { mutableStateOf(false) }
+        /** Echo's window is the one in front: the island then hides, the full player is right there. */
+        var mainActive by remember { mutableStateOf(false) }
+        var islandAt by remember { mutableStateOf(settings.islandAt) }
         val tray = remember { TrayHandle() }
         val windowState = rememberWindowState(position = WindowPosition(Alignment.Center), size = startSize())
         val state = player?.state?.collectAsState()
@@ -264,6 +268,7 @@ private fun start() {
         LaunchedEffect(Unit) { snapshotFlow { Ink.mode }.drop(1).collect { settings.theme = it } }
         LaunchedEffect(Unit) { snapshotFlow { Lang.current }.drop(1).collect { settings.language = it } }
         LaunchedEffect(Unit) { snapshotFlow { Graphics.lite }.drop(1).collect { settings.liteGraphics = it } }
+        LaunchedEffect(Unit) { snapshotFlow { Island.on }.drop(1).collect { settings.island = it } }
         LaunchedEffect(Unit) { snapshotFlow { BackdropImage.path }.drop(1).collect { settings.backdrop = it } }
         LaunchedEffect(Unit) { snapshotFlow { Me.name }.drop(1).collect { settings.profileName = it } }
         LaunchedEffect(Unit) { snapshotFlow { Me.avatar }.drop(1).collect { settings.avatar = it } }
@@ -291,6 +296,22 @@ private fun start() {
             onQuit = ::quit,
         )
 
+        // The island at the top of the screen, while Echo is minimized, in the tray or behind another app.
+        if (player != null && state != null) {
+            IslandWindow(
+                player = player,
+                state = state.value,
+                show = Island.on && !(visible && mainActive && !windowState.isMinimized),
+                anchor = islandAt,
+                onAnchor = { x, y ->
+                    islandAt = x to y
+                    settings.islandAt = x to y
+                },
+                // Through the same path as a second launch, so the window also comes to the front.
+                onOpen = { showRequests.value++ },
+            )
+        }
+
         Window(
             visible = visible,
             icon = AppIcon,
@@ -308,6 +329,15 @@ private fun start() {
             LaunchedEffect(Unit) {
                 window.minimumSize = java.awt.Dimension(960, 640)
                 blankTitleBar(window)
+            }
+            androidx.compose.runtime.DisposableEffect(window) {
+                val listener = object : java.awt.event.WindowAdapter() {
+                    override fun windowActivated(e: java.awt.event.WindowEvent) { mainActive = true }
+                    override fun windowDeactivated(e: java.awt.event.WindowEvent) { mainActive = false }
+                }
+                window.addWindowListener(listener)
+                mainActive = window.isActive
+                onDispose { window.removeWindowListener(listener) }
             }
             // The title bar and the window behind the content follow the theme.
             val palette = Ink.palette

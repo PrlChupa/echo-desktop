@@ -216,6 +216,17 @@ fun SettingsScreen(bottomInset: Dp = 0.dp, player: Player? = null) {
                         )
                     }
                     Hairline()
+                    SettingRow(S.island, S.islandHint) {
+                        SegmentedControl(
+                            options = listOf(false, true),
+                            selected = Island.on,
+                            label = { if (it) S.islandOn else S.islandOff },
+                            onSelect = { Island.on = it },
+                            modifier = Modifier.width(240.dp),
+                            tag = "island",
+                        )
+                    }
+                    Hairline()
                     SettingRow(S.language, null) { LanguagePicker() }
                     Hairline()
                     BackdropRow()

@@ -51,6 +51,25 @@ class SettingsTest {
         }
     }
 
+    /** The island is on until turned off; where it was dragged to is kept, and can be forgotten. */
+    @Test
+    fun islandIsRemembered() {
+        val file = File.createTempFile("settings", ".properties").apply { delete() }
+        try {
+            assertEquals(true, Settings(file).island)
+            assertEquals(null, Settings(file).islandAt)
+            Settings(file).island = false
+            Settings(file).islandAt = 640 to 12
+            assertEquals(false, Settings(file).island)
+            assertEquals(640 to 12, Settings(file).islandAt)
+            Settings(file).islandAt = null
+            assertEquals(null, Settings(file).islandAt)
+            assertEquals(false, Settings(file).island)
+        } finally {
+            file.delete()
+        }
+    }
+
     @Test
     fun languageFollowsTheSystemUntilPicked() {
         assertEquals(Language.Ru, Language.ofSystem(java.util.Locale.forLanguageTag("ru-RU")))
