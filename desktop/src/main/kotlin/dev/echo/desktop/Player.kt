@@ -1,5 +1,6 @@
 package dev.echo.desktop
 
+import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
 import dev.echo.player.data.OkHttpDownloader
 import dev.echo.player.data.Track
 import dev.echo.player.data.YouTube
@@ -70,6 +71,8 @@ class Player private constructor(
 
     /** Track already retried after an error, so a broken one doesn't loop forever. */
     @Volatile private var retriedId: String? = null
+    /** Tracks in a row that failed to start: a few are passed over, then playback stops. */
+    @Volatile private var failuresInRow = 0
     /** Track that actually started playing; only those count as listened or skipped. */
     @Volatile private var startedId: String? = null
 
@@ -93,6 +96,7 @@ class Player private constructor(
                 // Some audio outputs start each new stream at their own level: put ours back.
                 mediaPlayer.audio().setVolume(_state.value.volume)
                 retriedId = null
+                failuresInRow = 0
                 startedId = _state.value.current?.id
                 _state.update { it.copy(playing = true, loading = false, error = null) }
             }
@@ -125,7 +129,7 @@ class Player private constructor(
                     retriedId = track.id
                     load(s.queue, s.index)
                 } else {
-                    _state.update { it.copy(playing = false, loading = false, error = S.cantPlay) }
+                    passOver(S.cantPlay)
                 }
             }
         })
@@ -268,13 +272,33 @@ class Player private constructor(
         loadJob?.cancel()
         loadJob = scope.launch {
             val url = runCatching { resolve(track.id) }.getOrElse { e ->
-                _state.update { it.copy(loading = false, error = S.error(e.message)) }
+                if (isActive) passOver(if (e is ReCaptchaException) S.youtubeLimited else S.error(e.message))
                 return@launch
             }
             // The URL lookup blocks and ignores cancellation, so check again before touching VLC.
             native { if (isActive) player.media().play(url, ":http-user-agent=${OkHttpDownloader.USER_AGENT}", ":no-video") }
         }
         extendIfLow()
+    }
+
+    /**
+     * The current track won't play (removed from YouTube, blocked in this country, a stream that
+     * won't open). Like a radio, go on to the next one instead of standing still; after
+     * [MAX_FAILURES_IN_ROW] in a row something bigger is wrong (no internet, YouTube limiting us),
+     * so stop and say [message].
+     */
+    private fun passOver(message: String) {
+        val s = _state.value
+        val somewhereToGo = s.index + 1 < s.queue.size || source != null ||
+            (s.repeat == Repeat.All && s.queue.size > 1)
+        if (somewhereToGo && failuresInRow < MAX_FAILURES_IN_ROW) {
+            failuresInRow++
+            retriedId = null
+            native { player.submit { advance(auto = false) } }
+        } else {
+            failuresInRow = 0
+            _state.update { it.copy(playing = false, loading = false, error = message) }
+        }
     }
 
     /** Keeps a few tracks queued ahead while the queue is endless. */
@@ -301,12 +325,14 @@ class Player private constructor(
         _state.update { it.copy(growing = true) }
         extendJob = scope.launch {
             try {
-                val more = runCatching { source() }.getOrDefault(emptyList())
+                val fetched = runCatching { source() }
+                val more = fetched.getOrDefault(emptyList())
                 if (this@Player.source !== source) return@launch // another queue started meanwhile
                 if (more.isEmpty()) {
                     if (waitingForMore) {
                         waitingForMore = false
-                        _state.update { it.copy(loading = false, error = S.cantFindMore) }
+                        val limited = fetched.exceptionOrNull() is ReCaptchaException
+                        _state.update { it.copy(loading = false, error = if (limited) S.youtubeLimited else S.cantFindMore) }
                     }
                     return@launch
                 }
@@ -465,6 +491,8 @@ class Player private constructor(
         const val PREFETCH_AHEAD = 3
         /** Scrolling to the end of an endless queue fetches more until this many wait ahead. */
         const val MAX_AHEAD = 300
+        /** Broken tracks passed over in a row before playback gives up and says why. */
+        const val MAX_FAILURES_IN_ROW = 3
         /** With light graphics the position on screen moves on in steps this long (see timeChanged). */
         const val TIME_STEP_MS = 200L
 

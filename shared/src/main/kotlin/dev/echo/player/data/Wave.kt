@@ -8,13 +8,19 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlin.random.Random
+import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
 
 /**
  * "My wave": an endless queue built from YouTube's similar-track mixes, seeded by
  * favorites, tracks heard to the end, and what goes down well during this session.
  * Tracks skipped early stop being suggested.
  */
-class Wave(private val library: Library, private val random: Random = Random.Default) {
+class Wave(
+    private val library: Library,
+    private val random: Random = Random.Default,
+    /** YouTube's mix of tracks like the given one; replaceable in tests. */
+    private val mix: (String) -> List<Track> = YouTube::mix,
+) {
 
     private val _active = MutableStateFlow(false)
     val active: StateFlow<Boolean> = _active.asStateFlow()
@@ -52,20 +58,30 @@ class Wave(private val library: Library, private val random: Random = Random.Def
         }
     }
 
-    /** Builds the next stretch of the wave. Network-bound: several mixes are fetched in parallel. */
+    /**
+     * Builds the next stretch of the wave. Network-bound: several mixes are fetched in parallel.
+     * One mix failing is fine, the others fill in; when every one fails, the first failure is
+     * thrown, so the caller can tell "YouTube is limiting us" from "no internet".
+     */
     suspend fun nextBatch(size: Int = 20): List<Track> {
         val seeds = pickSeeds(SEEDS_PER_BATCH)
         if (seeds.isEmpty()) return emptyList()
 
-        val mixes = coroutineScope {
+        val fetched = coroutineScope {
             seeds.map { seed ->
-                async(Dispatchers.IO) {
-                    runCatching { YouTube.mix(seed.id) }.getOrDefault(emptyList())
-                        .filter { it.id != seed.id }
-                        .take(MIX_DEPTH)
-                        .shuffled(random)
-                }
+                async(Dispatchers.IO) { runCatching { mix(seed.id) } }
             }.awaitAll()
+        }
+        if (fetched.all { it.isFailure }) {
+            // Rate limiting says the most about what to do next, so it wins over other errors.
+            throw fetched.mapNotNull { it.exceptionOrNull() }
+                .let { errors -> errors.firstOrNull { it is ReCaptchaException } ?: errors.first() }
+        }
+        val mixes = fetched.zip(seeds) { result, seed ->
+            result.getOrDefault(emptyList())
+                .filter { it.id != seed.id }
+                .take(MIX_DEPTH)
+                .shuffled(random)
         }
 
         val disliked = dislikedIds()

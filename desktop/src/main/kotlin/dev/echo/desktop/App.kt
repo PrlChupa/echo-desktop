@@ -1,5 +1,6 @@
 package dev.echo.desktop
 
+import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -193,11 +194,13 @@ fun App(
             waveLoading = true
             scope.launch {
                 wave.start()
-                val batch = runCatching { withContext(Dispatchers.IO) { wave.nextBatch() } }.getOrDefault(emptyList())
+                val fetched = runCatching { withContext(Dispatchers.IO) { wave.nextBatch() } }
+                val batch = fetched.getOrDefault(emptyList())
                 waveLoading = false
                 if (batch.isEmpty()) {
                     wave.stop()
-                    waveMessage = S.waveFailed
+                    // Don't send someone to check a connection that works when YouTube is the one saying no.
+                    waveMessage = if (fetched.exceptionOrNull() is ReCaptchaException) S.youtubeLimited else S.waveFailed
                 } else {
                     player.play(batch.first(), batch, source = { wave.nextBatch() })
                 }

@@ -12,7 +12,12 @@ import org.junit.Test
 /** Queue editing, shuffle and repeat. Made-up tracks: nothing actually plays, only the queue is checked. */
 class PlayerQueueTest {
 
-    private val player = Player.create(muted = true)!!
+    // Each track stays "loading" until the test is over: nothing plays, and nothing fails and moves on.
+    private val over = java.util.concurrent.CountDownLatch(1)
+    private val player = Player.create(muted = true, resolve = {
+        over.await(10, java.util.concurrent.TimeUnit.SECONDS)
+        throw java.io.IOException("test over")
+    })!!
     private fun track(id: String) = Track(id, "Песня $id", "Артист", 200, null)
     private val abcde = "abcde".map { track(it.toString()) }
 
@@ -20,7 +25,10 @@ class PlayerQueueTest {
     private val current get() = player.state.value.current?.id
 
     @After
-    fun tearDown() = player.release()
+    fun tearDown() {
+        over.countDown()
+        player.release()
+    }
 
     @Test
     fun anEndlessQueueGrowsWhenAskedEvenWithTracksAhead() {
@@ -123,5 +131,54 @@ class PlayerQueueTest {
         assertEquals("b", current)
         player.cycleRepeat()
         assertEquals(Repeat.Off, player.state.value.repeat)
+    }
+}
+
+/** A track that won't play is passed over, like a radio would; several in a row stop playback with the reason. */
+class PlayerFailureTest {
+
+    private fun track(id: String) = Track(id, "Песня $id", "Артист", 200, null)
+    private val abcde = "abcde".map { track(it.toString()) }
+    private val release = java.util.concurrent.CountDownLatch(1)
+    private var player: Player? = null
+
+    @After
+    fun tearDown() {
+        release.countDown()
+        player?.release()
+    }
+
+    private fun waitFor(what: () -> Boolean) {
+        val until = System.currentTimeMillis() + 5_000
+        while (!what() && System.currentTimeMillis() < until) Thread.sleep(20)
+    }
+
+    @Test
+    fun aBrokenTrackIsPassedOver() {
+        // "a" is gone from YouTube; "b" takes its time to load, long enough to look at.
+        val p = Player.create(muted = true, resolve = { id ->
+            if (id == "a") throw java.io.IOException("Video unavailable")
+            release.await(5, java.util.concurrent.TimeUnit.SECONDS)
+            throw java.io.IOException("test over")
+        })!!
+        player = p
+        p.play(abcde[0], abcde)
+        waitFor { p.state.value.current?.id == "b" }
+        assertEquals("b", p.state.value.current?.id)
+        assertNull(p.state.value.error)
+    }
+
+    @Test
+    fun severalBrokenInARowStopWithTheReason() {
+        val p = Player.create(muted = true, resolve = {
+            throw org.schabi.newpipe.extractor.exceptions.ReCaptchaException("429", "https://youtube.com")
+        })!!
+        player = p
+        p.play(abcde[0], abcde)
+        waitFor { p.state.value.error != null }
+        // a, b and c passed over; d is where it gives up.
+        assertEquals("d", p.state.value.current?.id)
+        assertEquals(S.youtubeLimited, p.state.value.error)
+        assertFalse(p.state.value.loading)
     }
 }
