@@ -79,6 +79,22 @@ class Settings(private val file: File) {
             save()
         }
 
+    /** Which picture the avatar is (new with every one), so the account knows when to send it. See CloudSync. */
+    var avatarId: String?
+        get() = props.getProperty("avatarId")?.takeIf { it.isNotBlank() }
+        set(value) {
+            if (value == null) props.remove("avatarId") else props.setProperty("avatarId", value)
+            save()
+        }
+
+    /** When the profile was last edited, on any device (ms); 0 before profiles synced. */
+    var profileChangedAt: Long
+        get() = props.getProperty("profileChangedAt")?.toLongOrNull() ?: 0L
+        set(value) {
+            props.setProperty("profileChangedAt", value.toString())
+            save()
+        }
+
     private fun save() {
         runCatching {
             file.parentFile?.mkdirs()

@@ -66,6 +66,8 @@ import dev.echo.player.data.Library
 import dev.echo.player.data.PlayStat
 import dev.echo.player.sync.Account
 import dev.echo.player.sync.CloudSync
+import dev.echo.player.sync.LocalProfile
+import dev.echo.player.sync.LocalProfileState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -77,10 +79,88 @@ import java.nio.file.StandardCopyOption
 import java.util.concurrent.ConcurrentHashMap
 import javax.imageio.ImageIO
 
-/** You, on this computer: name and avatar (a file in the data folder). Saved by Main. */
+/**
+ * You: name and avatar (a file in the data folder). Saved by Main; signed in, kept in the
+ * account as well (see [DeviceProfile]). Edits go through [rename], [newPicture] and
+ * [removePicture], which note when they happened: the newest edit, here or elsewhere, wins.
+ */
 object Me {
     var name by mutableStateOf("")
     var avatar by mutableStateOf<String?>(null)
+    /** Which picture [avatar] is: new with every picture, so devices know when theirs is out of date. */
+    var avatarId by mutableStateOf<String?>(null)
+    /** When the profile was last edited, on any device (ms); 0: not since profiles synced. */
+    var changedAt by mutableStateOf(0L)
+
+    /** Every edit made here, for the account to pick up. */
+    val edits = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    fun rename(to: String) {
+        if (to == name) return
+        name = to
+        edited()
+    }
+
+    fun newPicture(path: String) {
+        Avatars.version++
+        avatar = path
+        avatarId = java.util.UUID.randomUUID().toString()
+        edited()
+    }
+
+    fun removePicture() {
+        avatar = null
+        avatarId = null
+        edited()
+    }
+
+    private fun edited() {
+        changedAt = System.currentTimeMillis()
+        edits.tryEmit(Unit)
+    }
+}
+
+/** The profile as [CloudSync] sees it: [Me], with the picture as a file in [dir]. */
+internal class DeviceProfile(private val dir: File) : LocalProfile {
+    override val edits: kotlinx.coroutines.flow.Flow<Any?> = Me.edits
+
+    override fun current() = LocalProfileState(Me.name, Me.avatar?.let { Me.avatarId }, Me.changedAt)
+
+    override fun avatarForUpload(): ByteArray? {
+        val file = Me.avatar?.let(::File)?.takeIf { it.isFile } ?: return null
+        val image = Avatars.decode(file) ?: return null
+        return Avatars.jpeg(image)
+    }
+
+    override fun adopt(name: String, avatarId: String?, avatar: ByteArray?, changedAt: Long) = onUi {
+        Me.name = nameInput(name)
+        when {
+            avatarId == null -> {
+                val old = Me.avatar
+                Me.avatar = null
+                old?.let(::File)?.takeIf { it.name == Avatars.FILE }?.delete()
+            }
+            avatar != null -> Avatars.decode(avatar)?.let { image ->
+                val saved = Avatars.save(Avatars.square(image), dir)
+                Avatars.version++
+                Me.avatar = saved.absolutePath
+            }
+        }
+        Me.avatarId = if (Me.avatar == null) null else avatarId
+        Me.changedAt = changedAt
+    }
+
+    override fun startFrom(name: String?, picture: ByteArray?) = onUi {
+        if (name != null && Me.name.isBlank()) Me.rename(nameInput(name))
+        val image = picture?.let(Avatars::decode)
+        if (image != null && Me.avatar == null) Me.newPicture(Avatars.save(Avatars.square(image), dir).absolutePath)
+    }
+
+    /** The profile is Compose state: changed on the UI thread, waited for here. */
+    private fun onUi(block: () -> Unit) {
+        if (javax.swing.SwingUtilities.isEventDispatchThread()) block()
+        else javax.swing.SwingUtilities.invokeAndWait(block)
+    }
 }
 
 /** The longest name the field takes. */
@@ -122,12 +202,45 @@ internal object Avatars {
     val extensions = listOf("jpg", "jpeg", "png", "webp", "bmp")
 
     /** Any picture Java or Skia can read (Skia covers WebP and CMYK JPEGs); null if neither can. */
-    fun decode(file: File): BufferedImage? {
-        runCatching { ImageIO.read(file) }.getOrNull()?.let { return it }
+    fun decode(file: File): BufferedImage? = runCatching { decode(file.readBytes()) }.getOrNull()
+
+    fun decode(bytes: ByteArray): BufferedImage? {
+        runCatching { ImageIO.read(java.io.ByteArrayInputStream(bytes)) }.getOrNull()?.let { return it }
         return runCatching {
-            val skia = org.jetbrains.skia.Image.makeFromEncoded(file.readBytes())
+            val skia = org.jetbrains.skia.Image.makeFromEncoded(bytes)
             skia.toComposeImageBitmap().toAwtImage()
         }.getOrNull()
+    }
+
+    /**
+     * [image] as a JPEG for the account: small enough to send (tens of KB at 512 px), sharp
+     * enough to look the same. Transparent parts land on black, like the app's background.
+     */
+    fun jpeg(image: BufferedImage, quality: Float = 0.9f): ByteArray {
+        val rgb = BufferedImage(image.width, image.height, BufferedImage.TYPE_INT_RGB)
+        val g = rgb.createGraphics()
+        try {
+            g.color = java.awt.Color.BLACK
+            g.fillRect(0, 0, image.width, image.height)
+            g.drawImage(image, 0, 0, null)
+        } finally {
+            g.dispose()
+        }
+        val writer = ImageIO.getImageWritersByFormatName("jpg").next()
+        val out = java.io.ByteArrayOutputStream()
+        try {
+            ImageIO.createImageOutputStream(out).use { stream ->
+                writer.output = stream
+                val params = writer.defaultWriteParam.apply {
+                    compressionMode = javax.imageio.ImageWriteParam.MODE_EXPLICIT
+                    compressionQuality = quality
+                }
+                writer.write(null, javax.imageio.IIOImage(rgb, null, null), params)
+            }
+        } finally {
+            writer.dispose()
+        }
+        return out.toByteArray()
     }
 
     /**
@@ -399,10 +512,7 @@ private fun Identity() {
                 val file = pickPicture(S.profilePhotoTitle, Avatars.extensions) ?: return@launch
                 val saved = withContext(Dispatchers.IO) { runCatching { Avatars.import(file, dataDir()) }.getOrNull() }
                 failed = saved == null
-                if (saved != null) {
-                    Avatars.version++
-                    Me.avatar = saved.absolutePath
-                }
+                if (saved != null) Me.newPicture(saved.absolutePath)
             } finally {
                 busy = false
             }
@@ -427,7 +537,7 @@ private fun Identity() {
                 if (Me.avatar != null) {
                     CapsuleButton(S.profilePhotoRemove, modifier = Modifier.testTag("profile-photo-remove")) {
                         val old = Me.avatar
-                        Me.avatar = null
+                        Me.removePicture()
                         failed = false
                         // Only our own copy goes; a picture elsewhere is left alone.
                         scope.launch(Dispatchers.IO) {
@@ -465,7 +575,7 @@ private fun NameField(focus: FocusManager) {
         if (Me.name.isEmpty()) Text(S.profileNameHint, style = MaterialTheme.typography.titleMedium, color = Ink.Faint)
         BasicTextField(
             value = Me.name,
-            onValueChange = { Me.name = nameInput(it) },
+            onValueChange = { Me.rename(nameInput(it)) },
             singleLine = true,
             textStyle = MaterialTheme.typography.titleMedium.copy(color = Ink.Text),
             cursorBrush = SolidColor(Ink.Text),

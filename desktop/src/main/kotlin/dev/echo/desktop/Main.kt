@@ -195,6 +195,13 @@ private fun start() {
     BackdropImage.path = settings.backdrop
     Me.name = settings.profileName
     Me.avatar = settings.avatar
+    Me.avatarId = settings.avatarId
+    Me.changedAt = settings.profileChangedAt
+    // A picture from before profiles synced has no id yet: give it one, so it can go to the account.
+    if (Me.avatar != null && Me.avatarId == null) {
+        Me.avatarId = java.util.UUID.randomUUID().toString()
+        settings.avatarId = Me.avatarId
+    }
     player?.setVolume(settings.volume)
     // Headphones unplugged or Bluetooth gone: pause instead of playing on through the speakers,
     // and play on when they're back.
@@ -210,7 +217,10 @@ private fun start() {
     // Optional account: signed in, favorites and playlists follow the listener between devices.
     val cloudScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Default)
     val supabase = dev.echo.player.sync.Supabase(http)
-    val cloud = dev.echo.player.sync.CloudSync(library, supabase, dev.echo.player.sync.SessionFile(File(dataDir(), "account.json")), cloudScope)
+    val cloud = dev.echo.player.sync.CloudSync(
+        library, supabase, dev.echo.player.sync.SessionFile(File(dataDir(), "account.json")), cloudScope,
+        profile = DeviceProfile(dataDir()),
+    )
     cloud.onError = { ErrorLog.add("Sync: $it") }
     cloud.start()
     val login = Login(cloud, supabase, cloudScope, onSignedIn = { showRequests.value++ })
@@ -256,6 +266,8 @@ private fun start() {
         LaunchedEffect(Unit) { snapshotFlow { BackdropImage.path }.drop(1).collect { settings.backdrop = it } }
         LaunchedEffect(Unit) { snapshotFlow { Me.name }.drop(1).collect { settings.profileName = it } }
         LaunchedEffect(Unit) { snapshotFlow { Me.avatar }.drop(1).collect { settings.avatar = it } }
+        LaunchedEffect(Unit) { snapshotFlow { Me.avatarId }.drop(1).collect { settings.avatarId = it } }
+        LaunchedEffect(Unit) { snapshotFlow { Me.changedAt }.drop(1).collect { settings.profileChangedAt = it } }
         // The volume survives a restart; written once it stops changing.
         LaunchedEffect(player) {
             player?.state?.map { it.volume }?.distinctUntilChanged()?.debounce(500)?.collect { settings.volume = it }

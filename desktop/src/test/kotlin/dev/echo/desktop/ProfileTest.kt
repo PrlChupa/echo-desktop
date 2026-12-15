@@ -35,6 +35,8 @@ class ProfileTest {
     fun tearDown() {
         Me.name = ""
         Me.avatar = null
+        Me.avatarId = null
+        Me.changedAt = 0L
         dir.deleteRecursively()
     }
 
@@ -424,5 +426,34 @@ class ProfileTest {
             Ink.mode = ThemeMode.Dark
             player.release()
         }
+    }
+
+    @Test
+    fun theAccountGetsASmallJpegAndAPictureFromItBecomesTheAvatar() {
+        // Sent: a detailed 512 px picture as a JPEG of tens of KB, not the PNG's hundreds.
+        val jpeg = Avatars.jpeg(Avatars.square(detailed(1600, 1200)))
+        assertTrue("${jpeg.size} bytes", jpeg.size < 200_000)
+
+        // Taken from the account on another computer: saved as this one's avatar.
+        val profile = DeviceProfile(File(dir, "other"))
+        profile.adopt("Аня", "p1", jpeg, changedAt = 5_000)
+        assertEquals("Аня", Me.name)
+        assertEquals("p1", Me.avatarId)
+        assertEquals(5_000L, Me.changedAt)
+        val saved = Avatars.decode(File(Me.avatar!!))!!
+        assertEquals(Avatars.SIZE, saved.width)
+        assertTrue(profile.avatarForUpload()!!.isNotEmpty())
+
+        // Removed there: removed here, file and all.
+        val file = File(Me.avatar!!)
+        profile.adopt("Аня", null, null, changedAt = 6_000)
+        assertEquals(null, Me.avatar)
+        assertEquals(null, Me.avatarId)
+        assertTrue(!file.exists())
+
+        // GitHub's picture for an empty profile is an edit like any other: it gets its own id and time.
+        profile.startFrom("Octo Cat", jpeg)
+        assertEquals("Аня", Me.name) // a name already given stays
+        assertTrue(Me.avatar != null && Me.avatarId != null && Me.changedAt > 6_000)
     }
 }
