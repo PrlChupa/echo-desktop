@@ -1,6 +1,26 @@
-# Echo для ПК
+<div align="center">
 
-Простой музыкальный плеер для Windows: поиск треков на YouTube, очередь, избранное, плейлисты и «Моя волна». Без рекламы и аккаунтов. Версия для Android живёт в отдельном репозитории [echo-player](https://github.com/PrlChupa/echo-player).
+<img src="desktop/src/main/resources/icon.png" alt="Echo" width="96" />
+
+# Echo
+
+**Чёрно-белый музыкальный плеер для Windows: поиск по YouTube, «Моя волна», миксы и «Остров» поверх всех окон.**
+
+[![Release](https://img.shields.io/github/v/release/PrlChupa/echo-desktop?style=flat-square&labelColor=0b0b0b&color=f2f2f2&label=release)](https://github.com/PrlChupa/echo-desktop/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/PrlChupa/echo-desktop/total?style=flat-square&labelColor=0b0b0b&color=f2f2f2&label=downloads)](https://github.com/PrlChupa/echo-desktop/releases)
+[![Platform](https://img.shields.io/badge/platform-Windows%2010%20%C2%B7%2011-f2f2f2?style=flat-square&labelColor=0b0b0b&logo=windows&logoColor=white)](https://github.com/PrlChupa/echo-desktop/releases/latest)
+[![Android](https://img.shields.io/badge/Android-echo--player-f2f2f2?style=flat-square&labelColor=0b0b0b&logo=android&logoColor=white)](https://github.com/PrlChupa/echo-player)
+[![Kotlin](https://img.shields.io/badge/Kotlin-Compose%20Desktop-f2f2f2?style=flat-square&labelColor=0b0b0b&logo=kotlin&logoColor=white)](#как-устроено)
+[![License](https://img.shields.io/github/license/PrlChupa/echo-desktop?style=flat-square&labelColor=0b0b0b&color=f2f2f2&label=license)](LICENSE)
+[![Telegram](https://img.shields.io/badge/Telegram-%40TomiRoba-f2f2f2?style=flat-square&labelColor=0b0b0b&logo=telegram&logoColor=white)](https://t.me/TomiRoba)
+
+[Скачать](#скачать) • [Как выглядит](#как-выглядит) • [Что умеет](#что-умеет) • [Как устроено](#как-устроено) • [Запуск](#запуск) • [Тесты](#тесты)
+
+</div>
+
+---
+
+Без рекламы, аккаунт — по желанию. Версия для Android живёт в отдельном репозитории [echo-player](https://github.com/PrlChupa/echo-player).
 
 ## Скачать
 
