@@ -65,6 +65,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -75,28 +76,30 @@ import org.json.JSONObject
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
-import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.sqrt
 import kotlin.random.Random
+import kotlin.time.Duration.Companion.minutes
 
 // ---------------------------------------------------------------------------------------------
 // What a mix is and how it's made
 // ---------------------------------------------------------------------------------------------
 
-/** One of the day's mixes: who it's built around and its tracks. [cover] is the track its tile is drawn from. */
+/** One of the listener's mixes: who it's built around and its tracks. [cover] is the track its tile is drawn from. */
 data class Mix(val artists: List<String>, val tracks: List<Track>, val cover: Track?)
 
 /** Artists the listener keeps coming back to, and their tracks, best liked first: one mix's worth of their own music. */
 data class MixCluster(val artists: List<String>, val tracks: List<Track>) {
-    /** What the mix's discoveries grow from: the best liked of these tracks. */
-    val seeds: List<Track> get() = tracks.take(MixMaker.SEEDS)
+    /** What the mix's discoveries grow from: a few of the best liked tracks, picked anew each time by [random]. */
+    fun seeds(random: Random): List<Track> = tracks.take(MixMaker.SEED_POOL).shuffled(random).take(MixMaker.SEEDS)
 }
 
-/** The pure part of the mixes: grouping what is listened to, putting a mix together, the day's file. */
+/** The pure part of the mixes: grouping what is listened to, putting a mix together, the saved file. */
 internal object MixMaker {
     const val MAX_MIXES = 5
     const val SEEDS = 3
+    /** The seeds are drawn from this many of the best liked tracks, so each build discovers something else. */
+    const val SEED_POOL = 8
     /** Fewer liked tracks than this and there is nothing to make mixes from yet. */
     const val MIN_TRACKS = 3
     /** An artist leads a mix from this much liking: two plays, or one favorite. */
@@ -260,9 +263,10 @@ internal object MixMaker {
         return interleave(own, picked).take(MAX_SIZE)
     }
 
-    fun toJson(date: LocalDate, mixes: List<Mix>): JSONObject = JSONObject()
-        .put("version", 1)
-        .put("date", date.toString())
+    fun toJson(madeAt: Long, seed: Long, mixes: List<Mix>): JSONObject = JSONObject()
+        .put("version", 2)
+        .put("madeAt", madeAt)
+        .put("seed", seed)
         .put("mixes", JSONArray(mixes.map { mix ->
             JSONObject()
                 .put("artists", JSONArray(mix.artists))
@@ -270,9 +274,8 @@ internal object MixMaker {
                 .put("tracks", JSONArray(mix.tracks.map { it.toJson() }))
         }))
 
-    /** The mixes saved for [today], or null if the file is of another day or can't be read. */
-    fun fromJson(json: JSONObject, today: LocalDate): List<Mix>? = runCatching {
-        if (json.optString("date") != today.toString()) return null
+    /** The saved mixes, however old (older daily files, with a "date", too), or null if they can't be read. */
+    fun fromJson(json: JSONObject): List<Mix>? = runCatching {
         val mixes = json.getJSONArray("mixes")
         List(mixes.length()) { i ->
             val o = mixes.getJSONObject(i)
@@ -288,14 +291,15 @@ internal object MixMaker {
 }
 
 /**
- * The day's mixes for one library: made once a day (or when missing) and kept in [file], so
- * they stay the same all day. Until the discoveries arrive a mix is the listener's own tracks;
- * if they can't be fetched it stays so, and making it is tried again a little later.
+ * The listener's mixes for one library, kept in [file]. Each build is a new generation: other
+ * seeds, another order, other discoveries. Mixes are made anew at every start (the saved ones
+ * show meanwhile) and again once they are an hour old. Until the discoveries arrive a mix is the
+ * listener's own tracks, but only if nothing was there before; if they can't be fetched the mixes
+ * already shown stay, and making them is tried again a little later.
  */
 class MixStore(
     private val file: File,
     internal val library: Library,
-    private val today: () -> LocalDate = LocalDate::now,
     private val clock: () -> Long = System::currentTimeMillis,
     private val fetch: suspend (seedId: String) -> List<Track> = { YouTube.mix(it) },
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
@@ -305,12 +309,18 @@ class MixStore(
     val mixes: StateFlow<List<Mix>?> = _mixes.asStateFlow()
 
     private val busy = AtomicBoolean(false)
-    @Volatile private var madeFor: LocalDate? = null
+    /** When the mixes shown were made in this run; null until then (the saved ones don't count). */
+    @Volatile private var madeAt: Long? = null
     @Volatile private var lastFailure = 0L
 
-    /** Makes sure today's mixes are there or on the way. Cheap to call often. */
+    private fun fresh(now: Long): Boolean {
+        val made = madeAt ?: return false
+        return now - made < FRESH_MS && !_mixes.value.isNullOrEmpty()
+    }
+
+    /** Makes sure fresh mixes are there or on the way. Cheap to call often. */
     fun ensure() {
-        if (madeFor == today() && !_mixes.value.isNullOrEmpty()) return
+        if (fresh(clock())) return
         if (!busy.compareAndSet(false, true)) return
         scope.launch {
             try { refresh() } finally { busy.set(false) }
@@ -318,38 +328,34 @@ class MixStore(
     }
 
     internal suspend fun refresh() {
-        val day = today()
-        if (madeFor == day && !_mixes.value.isNullOrEmpty()) return
+        val now = clock()
+        if (fresh(now)) return
         val stats = library.stats.value.values
         val favorites = library.favorites.value
-        val clusters = MixMaker.clusters(stats, favorites, clock())
+        val clusters = MixMaker.clusters(stats, favorites, now)
         if (clusters.isEmpty()) {
             _mixes.value = emptyList()
             return
         }
-        if (madeFor != day) {
-            val cached = runCatching { MixMaker.fromJson(JSONObject(file.readText()), day) }.getOrNull()
+        val avoid = MixMaker.disliked(stats) - favorites.mapTo(HashSet()) { it.id }
+        if (_mixes.value.isNullOrEmpty()) {
+            val cached = runCatching { MixMaker.fromJson(JSONObject(file.readText())) }.getOrNull()
             // Only if made from this library: each cover is one of the listener's own tracks.
             val known = stats.mapTo(HashSet()) { it.track.id } + favorites.map { it.id }
-            if (!cached.isNullOrEmpty() && cached.all { it.cover?.id in known }) {
-                _mixes.value = cached
-                madeFor = day
-                return
-            }
+            _mixes.value = if (!cached.isNullOrEmpty() && cached.all { it.cover?.id in known }) cached
+            // Nothing to show yet: the own tracks, at once.
+            else clusters.map { c -> Mix(c.artists, MixMaker.assemble(c, emptyList(), avoid, Random(0)), c.tracks.firstOrNull()) }
         }
-        val avoid = MixMaker.disliked(stats) - favorites.mapTo(HashSet()) { it.id }
-        // The own tracks show at once; a failed try is not repeated for a few minutes.
-        if (_mixes.value.isNullOrEmpty() || madeFor != day) {
-            _mixes.value = clusters.mapIndexed { i, c ->
-                Mix(c.artists, MixMaker.assemble(c, emptyList(), avoid, Random(day.toEpochDay() * 31 + i)), c.tracks.firstOrNull())
-            }
-        }
-        if (lastFailure != 0L && clock() - lastFailure < RETRY_MS) return
+        // A failed try is not repeated for a few minutes.
+        if (lastFailure != 0L && now - lastFailure < RETRY_MS) return
 
+        val generation = Random.nextLong()
+        val pick = Random(generation)
+        val seeds = clusters.map { it.seeds(pick) }
         val found: List<List<List<Track>?>> = coroutineScope {
-            clusters.map { cluster ->
+            seeds.map { clusterSeeds ->
                 async {
-                    cluster.seeds.map { seed ->
+                    clusterSeeds.map { seed ->
                         async(Dispatchers.IO) {
                             runCatching { fetch(seed.id) }.getOrNull()?.filter { it.id != seed.id }
                         }
@@ -357,18 +363,19 @@ class MixStore(
                 }
             }.awaitAll()
         }
-        val anyFound = found.any { lists -> lists.any { it != null } }
+        if (found.none { lists -> lists.any { it != null } }) {
+            // What is shown stays.
+            lastFailure = clock()
+            return
+        }
         val mixes = clusters.mapIndexed { i, c ->
-            Mix(c.artists, MixMaker.assemble(c, found[i].filterNotNull(), avoid, Random(day.toEpochDay() * 31 + i)), c.tracks.firstOrNull())
+            Mix(c.artists, MixMaker.assemble(c, found[i].filterNotNull(), avoid, Random(generation * 31 + i)), c.tracks.firstOrNull())
         }
         _mixes.value = mixes
-        if (!anyFound) lastFailure = clock()
-        else {
-            lastFailure = 0L
-            madeFor = day
-            // Not saved: made again at the next start, nothing lost.
-            try { save(MixMaker.toJson(day, mixes)) } catch (_: java.io.IOException) {}
-        }
+        lastFailure = 0L
+        madeAt = now
+        // Not saved: made again at the next start, nothing lost.
+        try { save(MixMaker.toJson(now, generation, mixes)) } catch (_: java.io.IOException) {}
     }
 
     private fun save(json: JSONObject) {
@@ -379,8 +386,10 @@ class MixStore(
         Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
     }
 
-    private companion object {
+    internal companion object {
         const val RETRY_MS = 5L * 60 * 1000
+        /** Mixes older than this are made anew. */
+        const val FRESH_MS = 60L * 60 * 1000
     }
 }
 
@@ -399,7 +408,13 @@ private fun mixStore(library: Library): MixStore =
 @Composable
 fun MixesRow(library: Library, onOpen: (index: Int) -> Unit) {
     val store = remember(library) { mixStore(library) }
-    LaunchedEffect(store) { store.ensure() }
+    // Made anew at start, then checked now and then while the app stays open.
+    LaunchedEffect(store) {
+        while (true) {
+            store.ensure()
+            delay(10.minutes)
+        }
+    }
     val mixes by store.mixes.collectAsState()
     val list = mixes.orEmpty()
     if (list.isEmpty()) return
@@ -455,10 +470,13 @@ fun MixScreen(
     menu: @Composable ColumnScope.(Track, () -> Unit) -> Unit,
     bottomInset: Dp,
 ) {
+    // No rebuild from here; and the mix stays as it was opened, even if the row's mixes are made anew meanwhile.
     val store = remember(library) { mixStore(library) }
-    LaunchedEffect(store) { store.ensure() }
     val mixes by store.mixes.collectAsState()
-    val mix = mixes?.getOrNull(index)
+    val live = mixes?.getOrNull(index)
+    var opened by remember(store, index) { mutableStateOf(live) }
+    LaunchedEffect(live) { if (opened == null) opened = live }
+    val mix = opened ?: live
     val tracks = mix?.tracks.orEmpty()
     CollectionScreen(
         title = S.mixTitle(index + 1),
