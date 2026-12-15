@@ -56,6 +56,10 @@ abstract class Strings {
     abstract val graphicsHint: String
     abstract val graphicsFull: String
     abstract val graphicsLite: String
+    abstract val island: String
+    abstract val islandHint: String
+    abstract val islandOff: String
+    abstract val islandOn: String
     abstract val about: String
     abstract fun version(v: String): String
     abstract val allVersions: String

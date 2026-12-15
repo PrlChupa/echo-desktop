@@ -48,6 +48,32 @@ class Settings(private val file: File) {
             save()
         }
 
+    /** The island, the small player at the top of the screen (see Island.kt); on until turned off. */
+    var island: Boolean
+        get() = props.getProperty("island")?.toBooleanStrictOrNull() ?: true
+        set(value) {
+            props.setProperty("island", value.toString())
+            save()
+        }
+
+    /** Where the island was dragged to: the middle of its top edge, on screen; null: top centre. */
+    var islandAt: Pair<Int, Int>?
+        get() {
+            val x = props.getProperty("islandX")?.toIntOrNull() ?: return null
+            val y = props.getProperty("islandY")?.toIntOrNull() ?: return null
+            return x to y
+        }
+        set(value) {
+            if (value == null) {
+                props.remove("islandX")
+                props.remove("islandY")
+            } else {
+                props.setProperty("islandX", value.first.toString())
+                props.setProperty("islandY", value.second.toString())
+            }
+            save()
+        }
+
     /** Launches that have shown the line explaining "My wave"; after a few it's left out. */
     var waveHintShows: Int
         get() = props.getProperty("waveHintShows")?.toIntOrNull()?.coerceAtLeast(0) ?: 0
