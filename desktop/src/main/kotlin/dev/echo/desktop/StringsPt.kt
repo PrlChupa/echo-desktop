@@ -170,8 +170,6 @@ object PtStrings : Strings() {
     override val profileTopArtists = "O que você mais ouve"
     override val profileNoListens = "Ouça algo até o fim e seus artistas aparecerão aqui"
     override fun profileListensWord(n: Int) = if (n == 1) "reprodução" else "reproduções"
-    override fun profileFavoritesWord(n: Int) = if (n == 1) "favorito" else "favoritos"
-    override fun profilePlaylistsWord(n: Int) = if (n == 1) "playlist" else "playlists"
     // endregion profile
     override fun tracks(n: Int) = if (n == 1) "1 faixa" else "$n faixas"
 }

@@ -170,8 +170,6 @@ object DeStrings : Strings() {
     override val profileTopArtists = "Am meisten hörst du"
     override val profileNoListens = "Hör etwas bis zum Ende – dann erscheinen hier deine Künstler"
     override fun profileListensWord(n: Int) = if (n == 1) "Wiedergabe" else "Wiedergaben"
-    override fun profileFavoritesWord(n: Int) = "in Favoriten"
-    override fun profilePlaylistsWord(n: Int) = if (n == 1) "Playlist" else "Playlists"
     // endregion profile
     override fun tracks(n: Int) = if (n == 1) "1 Titel" else "$n Titel"
 }

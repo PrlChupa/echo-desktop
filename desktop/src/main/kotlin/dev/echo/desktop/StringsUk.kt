@@ -175,13 +175,6 @@ object UkStrings : Strings() {
         n % 10 in 2..4 -> "прослуховування"
         else -> "прослуховувань"
     }
-    override fun profileFavoritesWord(n: Int) = "в обраному"
-    override fun profilePlaylistsWord(n: Int) = when {
-        n % 100 in 11..14 -> "плейлистів"
-        n % 10 == 1 -> "плейлист"
-        n % 10 in 2..4 -> "плейлисти"
-        else -> "плейлистів"
-    }
     // endregion profile
     override fun tracks(n: Int): String {
         val word = when {

@@ -1,5 +1,7 @@
 package dev.echo.desktop
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
@@ -73,20 +75,91 @@ class ProfileTest {
     }
 
     @Test
-    fun squareTakesTheMiddleAndScalesTo256() {
+    fun squareTakesTheMiddleAndScalesTo512() {
         val out = Avatars.square(stripes(3000, 1000))
-        assertEquals(256, out.width)
-        assertEquals(256, out.height)
-        for ((x, y) in listOf(0 to 0, 255 to 255, 0 to 255, 128 to 128, 255 to 0)) {
+        assertEquals(512, out.width)
+        assertEquals(512, out.height)
+        for ((x, y) in listOf(0 to 0, 511 to 511, 0 to 511, 256 to 256, 511 to 0)) {
             val c = Color(out.getRGB(x, y))
             assertTrue("($x,$y) = $c", c.green > 200 && c.red < 40 && c.blue < 40)
         }
         // Small pictures come out the same size too.
         val small = Avatars.square(stripes(90, 60))
-        assertEquals(256, small.width)
-        assertEquals(256, small.height)
+        assertEquals(512, small.width)
+        assertEquals(512, small.height)
         // Tall works like wide.
-        assertEquals(256, Avatars.square(BufferedImage(400, 1200, BufferedImage.TYPE_INT_ARGB)).height)
+        assertEquals(512, Avatars.square(BufferedImage(400, 1200, BufferedImage.TYPE_INT_ARGB)).height)
+    }
+
+    /** Fine detail everywhere: concentric rings that get ever finer, over a diagonal gradient. */
+    private fun detailed(width: Int, height: Int): BufferedImage {
+        val image = BufferedImage(width, height, BufferedImage.TYPE_INT_RGB)
+        val cx = width / 2.0
+        val cy = height / 2.0
+        val row = IntArray(width)
+        for (y in 0 until height) {
+            for (x in 0 until width) {
+                val d2 = (x - cx) * (x - cx) + (y - cy) * (y - cy)
+                val ring = 0.5 + 0.5 * Math.cos(d2 / (width * 0.9))
+                val v = (ring * 200 + 55.0 * (x + y) / (width + height)).toInt().coerceIn(0, 255)
+                row[x] = Color(v, (v * 0.8).toInt(), 255 - v).rgb
+            }
+            image.setRGB(0, y, width, 1, row, 0, width)
+        }
+        return image
+    }
+
+    private fun rms(a: BufferedImage, b: BufferedImage): Double {
+        var sum = 0.0
+        for (y in 0 until a.height) for (x in 0 until a.width) {
+            val p = a.getRGB(x, y)
+            val q = b.getRGB(x, y)
+            for (shift in listOf(16, 8, 0)) {
+                val d = (p shr shift and 0xff) - (q shr shift and 0xff)
+                sum += d * d
+            }
+        }
+        return Math.sqrt(sum / (a.width * a.height * 3))
+    }
+
+    @Test
+    fun aBigDetailedPhotoIsStoredSharpAt512() {
+        // 3072×2048: the middle square is 2048 = 4 × 512, so the ideal result is the plain 4×4 mean.
+        val photo = detailed(3072, 2048)
+        val png = File(dir, "big.png")
+        ImageIO.write(photo, "png", png)
+        val saved = ImageIO.read(Avatars.import(png, File(dir, "data"))!!)
+        assertEquals(512, saved.width)
+        assertEquals(512, saved.height)
+        val ideal = BufferedImage(512, 512, BufferedImage.TYPE_INT_RGB)
+        val nearest = BufferedImage(512, 512, BufferedImage.TYPE_INT_RGB)
+        for (y in 0 until 512) for (x in 0 until 512) {
+            var r = 0; var g = 0; var b = 0
+            for (dy in 0 until 4) for (dx in 0 until 4) {
+                val p = photo.getRGB(512 + x * 4 + dx, y * 4 + dy)
+                r += p shr 16 and 0xff; g += p shr 8 and 0xff; b += p and 0xff
+            }
+            ideal.setRGB(x, y, Color((r + 8) / 16, (g + 8) / 16, (b + 8) / 16).rgb)
+            nearest.setRGB(x, y, photo.getRGB(512 + x * 4 + 1, y * 4 + 1))
+        }
+        val error = rms(saved, ideal)
+        // Point sampling, the blocky, aliased way, is far off; ours is the mean to rounding.
+        val blocky = rms(nearest, ideal)
+        assertTrue("error $error vs blocky $blocky", error < 1.0 && blocky > 20 * error)
+    }
+
+    @Test
+    fun anUnevenRatioIsAveragedToo() {
+        // 1500 → 512 is no whole step; the reference is Java's own area averaging.
+        val photo = detailed(1500, 1000)
+        val out = Avatars.square(photo)
+        val side = 1000
+        val ref = BufferedImage(512, 512, BufferedImage.TYPE_INT_RGB).apply {
+            val scaled = photo.getSubimage(250, 0, side, side).getScaledInstance(512, 512, java.awt.Image.SCALE_AREA_AVERAGING)
+            createGraphics().apply { drawImage(scaled, 0, 0, null); dispose() }
+        }
+        val error = rms(out, ref)
+        assertTrue("error $error", error < 6.0)
     }
 
     @Test
@@ -98,9 +171,9 @@ class ProfileTest {
         assertNotNull(saved)
         assertEquals(File(data, "avatar.png"), saved)
         val first = ImageIO.read(saved)
-        assertEquals(256, first.width)
-        assertEquals(256, first.height)
-        assertTrue(Color(first.getRGB(128, 128)).green > 200)
+        assertEquals(512, first.width)
+        assertEquals(512, first.height)
+        assertTrue(Color(first.getRGB(256, 256)).green > 200)
 
         val png = File(dir, "other.png")
         val blue = BufferedImage(300, 300, BufferedImage.TYPE_INT_RGB).apply {
@@ -126,13 +199,65 @@ class ProfileTest {
         val data = File(dir, "data")
         ImageIO.write(stripes(300, 300), "png", File(dir, "a.png"))
         val file = Avatars.import(File(dir, "a.png"), data)!!
-        val one = Avatars.load(file.path, 1)
+        val one = Avatars.load(file.path, 1, 180)
         assertNotNull(one)
-        assertTrue(Avatars.load(file.path, 1) === one)
-        assertTrue(Avatars.cached(file.path, 1) === one)
-        assertTrue(Avatars.load(file.path, 2) !== one)
-        assertNull(Avatars.cached(file.path, 1))
-        assertNull(Avatars.load(File(dir, "missing.png").path, 3))
+        assertTrue(Avatars.load(file.path, 1, 180) === one)
+        assertTrue(Avatars.cached(file.path, 1, 180) === one)
+        // Another size of the same picture sits beside it.
+        val rail = Avatars.load(file.path, 1, 66)!!
+        assertTrue(Avatars.cached(file.path, 1, 180) === one)
+        assertEquals(66, rail.width)
+        assertTrue(Avatars.load(file.path, 2, 180) !== one)
+        assertNull(Avatars.cached(file.path, 1, 180))
+        assertNull(Avatars.cached(file.path, 1, 66))
+        assertNull(Avatars.load(File(dir, "missing.png").path, 3, 180))
+    }
+
+    @Test
+    fun loadFitsThePictureToTheScreenPixels() {
+        val data = File(dir, "data")
+        ImageIO.write(detailed(1200, 1200), "png", File(dir, "a.png"))
+        val file = Avatars.import(File(dir, "a.png"), data)!!
+        // Shrunk to exactly what is covered (120 dp at 150%), so it is drawn 1:1.
+        assertEquals(180, Avatars.load(file.path, 1, 180)!!.width)
+        // Never blown up beyond the file: a 300% screen enlarges it while drawing.
+        assertEquals(512, Avatars.load(file.path, 1, 1080)!!.width)
+
+        // A 256 px avatar from an earlier version still loads, at either kind of screen.
+        val old = File(dir, "old/avatar.png").apply { parentFile.mkdirs() }
+        ImageIO.write(Avatars.square(detailed(800, 800), 256), "png", old)
+        assertEquals(150, Avatars.load(old.path, 2, 150)!!.width)
+        assertEquals(256, Avatars.load(old.path, 2, 300)!!.width)
+    }
+
+    @Test
+    fun avatarIsARoundedSquare() = runDesktopComposeUiTest(200, 200) {
+        val white = BufferedImage(400, 400, BufferedImage.TYPE_INT_RGB).apply {
+            createGraphics().apply { color = Color.WHITE; fillRect(0, 0, 400, 400); dispose() }
+        }
+        ImageIO.write(white, "png", File(dir, "white.png"))
+        val file = Avatars.import(File(dir, "white.png"), File(dir, "data"))!!
+        Me.avatar = file.path
+        setContent {
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(1f)) {
+                EchoTheme {
+                    androidx.compose.foundation.layout.Box(
+                        androidx.compose.ui.Modifier.size(androidx.compose.ui.unit.Dp(200f)).background(androidx.compose.ui.graphics.Color.Black),
+                    ) { ProfileAvatar(size = androidx.compose.ui.unit.Dp(120f)) }
+                }
+            }
+        }
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(androidx.compose.ui.test.hasTestTag("avatar-picture")).fetchSemanticsNodes().isNotEmpty() }
+        val image = onAllNodes(androidx.compose.ui.test.isRoot())[0].captureToImage().toAwtImage()
+        fun bright(x: Int, y: Int) = Color(image.getRGB(x, y)).red > 200
+        // Corners are cut (20 dp), but far less than a circle would cut them.
+        assertFalse(bright(1, 1))
+        assertTrue(bright(10, 10))
+        assertTrue(bright(60, 2))
+        assertTrue(bright(118, 60))
+        assertFalse(bright(130, 60))
+        assertEquals(20f, avatarCorner(androidx.compose.ui.unit.Dp(120f)).value)
+        assertEquals(12f, avatarCorner(androidx.compose.ui.unit.Dp(44f)).value)
     }
 
     private fun t(id: String, artist: String) = Track(id, "Song $id", artist, 200, null)
@@ -159,8 +284,6 @@ class ProfileTest {
         assertEquals("прослушивание", ru.profileListensWord(1))
         assertEquals("прослушивания", ru.profileListensWord(3))
         assertEquals("прослушиваний", ru.profileListensWord(12))
-        assertEquals("плейлиста", ru.profilePlaylistsWord(22))
-        assertEquals("плейлистов", ru.profilePlaylistsWord(5))
     }
 
     @Test
@@ -203,8 +326,11 @@ class ProfileTest {
         // The rail's avatar follows the name.
         onNodeWithText("Как тебя зовут").assertDoesNotExist()
         onNodeWithText("Твоя музыка").assertExists()
-        // Three listens and three favorites.
-        assertEquals(2, onAllNodes(androidx.compose.ui.test.hasText("3")).fetchSemanticsNodes().size)
+        // Three listens, one big figure; favorites and playlists aren't counted here.
+        onNodeWithTag("profile-listens").assertTextEquals("3")
+        assertEquals(1, onAllNodes(androidx.compose.ui.test.hasText("3")).fetchSemanticsNodes().size)
+        onNodeWithText("прослушивания").assertExists()
+        onNodeWithText("в избранном").assertDoesNotExist()
         onNodeWithText("Кино").assertExists()
         onNodeWithText("2 прослушивания").assertExists()
         onNodeWithText("Выбрать фото").assertExists()
@@ -212,6 +338,45 @@ class ProfileTest {
         } finally {
             player.release()
         }
+    }
+
+    /**
+     * A detailed picture (fine checker, rings, thin lines, a gradient) at 120 dp on a 150% screen,
+     * into build/screenshots, plus the same 4× enlarged pixel by pixel to look at closely.
+     */
+    @Test
+    fun avatarDetailScreenshot() = runDesktopComposeUiTest(240, 240) {
+        val out = File("build/screenshots").apply { mkdirs() }
+        val photo = detailed(2400, 1800).apply {
+            val g = createGraphics()
+            // A 1 px checker in one corner, 8 px in another, and thin diagonal lines across.
+            for (y in 0 until 600) for (x in 0 until 600) {
+                if ((x + y) % 2 == 0) setRGB(300 + x, y, Color.WHITE.rgb) else setRGB(300 + x, y, Color.BLACK.rgb)
+                if ((x / 48 + y / 48) % 2 == 0) setRGB(1500 + x, 1200 + y, Color.WHITE.rgb) else setRGB(1500 + x, 1200 + y, Color.BLACK.rgb)
+            }
+            g.color = Color.BLACK
+            g.stroke = java.awt.BasicStroke(6f)
+            for (i in 0 until 12) g.drawLine(300, 700 + i * 40, 2100, 300 + i * 40)
+            g.dispose()
+        }
+        ImageIO.write(photo, "png", File(dir, "detail.png"))
+        Me.avatar = Avatars.import(File(dir, "detail.png"), File(dir, "data"))!!.path
+        setContent {
+            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(1.5f)) {
+                EchoTheme {
+                    androidx.compose.foundation.layout.Box(
+                        androidx.compose.ui.Modifier.size(androidx.compose.ui.unit.Dp(160f)).background(Ink.Background),
+                        contentAlignment = androidx.compose.ui.Alignment.Center,
+                    ) { ProfileAvatar(size = androidx.compose.ui.unit.Dp(120f)) }
+                }
+            }
+        }
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(androidx.compose.ui.test.hasTestTag("avatar-picture")).fetchSemanticsNodes().isNotEmpty() }
+        val image = onAllNodes(androidx.compose.ui.test.isRoot())[0].captureToImage().toAwtImage()
+        ImageIO.write(image, "png", File(out, "33-avatar-detail-150.png"))
+        val zoom = BufferedImage(image.width * 4, image.height * 4, BufferedImage.TYPE_INT_RGB)
+        for (y in 0 until zoom.height) for (x in 0 until zoom.width) zoom.setRGB(x, y, image.getRGB(x / 4, y / 4))
+        ImageIO.write(zoom, "png", File(out, "33-avatar-detail-150-zoom.png"))
     }
 
     /** The page as it looks, into build/screenshots: with a letter, then a picture, then in light. */

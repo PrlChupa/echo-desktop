@@ -217,8 +217,6 @@ abstract class Strings {
     abstract val profileNoListens: String
     /** The word under a count: "прослушиваний" under 5, "listens" under 5. */
     abstract fun profileListensWord(n: Int): String
-    abstract fun profileFavoritesWord(n: Int): String
-    abstract fun profilePlaylistsWord(n: Int): String
     // endregion profile
     /** "1 трек", "3 трека", "5 треков"; "1 track", "3 tracks". */
     abstract fun tracks(n: Int): String

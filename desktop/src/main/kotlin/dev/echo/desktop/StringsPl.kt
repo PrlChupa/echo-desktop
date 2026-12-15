@@ -174,12 +174,6 @@ object PlStrings : Strings() {
         n % 10 in 2..4 && n % 100 !in 12..14 -> "odsłuchania"
         else -> "odsłuchań"
     }
-    override fun profileFavoritesWord(n: Int) = "w ulubionych"
-    override fun profilePlaylistsWord(n: Int) = when {
-        n == 1 -> "playlista"
-        n % 10 in 2..4 && n % 100 !in 12..14 -> "playlisty"
-        else -> "playlist"
-    }
     // endregion profile
     override fun tracks(n: Int): String {
         val word = when {

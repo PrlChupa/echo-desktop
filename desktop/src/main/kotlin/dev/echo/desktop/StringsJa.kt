@@ -170,8 +170,6 @@ object JaStrings : Strings() {
     override val profileTopArtists = "よく聴くアーティスト"
     override val profileNoListens = "曲を最後まで聴くと、ここにアーティストが表示されます"
     override fun profileListensWord(n: Int) = "回再生"
-    override fun profileFavoritesWord(n: Int) = "お気に入り"
-    override fun profilePlaylistsWord(n: Int) = "プレイリスト"
     // endregion profile
     override fun tracks(n: Int) = "$n 曲"
 }

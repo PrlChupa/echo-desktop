@@ -170,8 +170,6 @@ object FrStrings : Strings() {
     override val profileTopArtists = "Ce que tu écoutes le plus"
     override val profileNoListens = "Écoute un titre jusqu'au bout et tes artistes apparaîtront ici"
     override fun profileListensWord(n: Int) = if (n <= 1) "écoute" else "écoutes"
-    override fun profileFavoritesWord(n: Int) = if (n <= 1) "favori" else "favoris"
-    override fun profilePlaylistsWord(n: Int) = if (n <= 1) "playlist" else "playlists"
     // endregion profile
     override fun tracks(n: Int) = if (n <= 1) "$n titre" else "$n titres"
 }

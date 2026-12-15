@@ -171,8 +171,6 @@ object EnStrings : Strings() {
     override val profileTopArtists = "You play most"
     override val profileNoListens = "Play something to the end and your artists will show up here"
     override fun profileListensWord(n: Int) = if (n == 1) "listen" else "listens"
-    override fun profileFavoritesWord(n: Int) = if (n == 1) "favorite" else "favorites"
-    override fun profilePlaylistsWord(n: Int) = if (n == 1) "playlist" else "playlists"
     // endregion profile
     override fun tracks(n: Int) = if (n == 1) "1 track" else "$n tracks"
 }

@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.rememberScrollbarAdapter
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
@@ -44,6 +43,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -99,10 +102,15 @@ internal fun nameInput(text: String): String = oneLine(text).trimStart().take(NA
 
 /**
  * The avatar file: any picture you choose becomes a square [SIZE]-pixel PNG in the data folder,
- * so the original can move or vanish and the app never decodes a 20-megapixel photo for a 44 dp circle.
+ * so the original can move or vanish and the app never decodes a 20-megapixel photo for a 44 dp tile.
+ *
+ * Sharpness: shrinking is done by area averaging (every source pixel counts, so fine detail
+ * turns into the right shade instead of jagged steps), both when the file is made and again
+ * for the exact pixel size it is shown at, so the screen draws it 1:1 and never samples it down.
  */
 internal object Avatars {
-    const val SIZE = 256
+    /** Big enough for the 120 dp picture on a 200% screen. */
+    const val SIZE = 512
     const val FILE = "avatar.png"
 
     /** Bumped on every new picture, so one at the same path is read again. */
@@ -122,19 +130,83 @@ internal object Avatars {
         }.getOrNull()
     }
 
-    /** The middle square of [src], scaled to [size]×[size]; halving first, so a big photo stays sharp. */
+    /**
+     * The middle square of [src], scaled to [size]×[size]: shrunk by area averaging,
+     * enlarged (a picture smaller than [size]) bicubically.
+     */
     fun square(src: BufferedImage, size: Int = SIZE): BufferedImage {
         val side = minOf(src.width, src.height)
-        var image: BufferedImage = src.getSubimage((src.width - side) / 2, (src.height - side) / 2, side, side)
-        var current = side
-        while (current / 2 >= size) {
-            current /= 2
-            image = scaled(image, current)
-        }
-        return scaled(image, size)
+        val x0 = (src.width - side) / 2
+        val y0 = (src.height - side) / 2
+        return if (side >= size) shrink(src, x0, y0, side, size)
+        else enlarge(src.getSubimage(x0, y0, side, side), size)
     }
 
-    private fun scaled(src: BufferedImage, size: Int): BufferedImage {
+    /**
+     * The [side]-pixel square at ([x0], [y0]) of [src] averaged down to [size] pixels: each output
+     * pixel is the mean of exactly the source area it covers (alpha-weighted), read one row at a time.
+     */
+    private fun shrink(src: BufferedImage, x0: Int, y0: Int, side: Int, size: Int): BufferedImage {
+        // Where each source column or row lands: its first output cell and how much of it falls there;
+        // the rest (a source pixel is never wider than an output one) falls in the next cell.
+        val cell = IntArray(side)
+        val first = FloatArray(side)
+        for (s in 0 until side) {
+            val start = s.toDouble() * size / side
+            val end = (s + 1).toDouble() * size / side
+            val o = start.toInt().coerceAtMost(size - 1)
+            cell[s] = o
+            first[s] = ((minOf(end, o + 1.0) - start) * side / size).toFloat()
+        }
+        // a, r·a, g·a, b·a and the weight, per output pixel.
+        val acc = FloatArray(size * size * 5)
+        val row = IntArray(side)
+        for (sy in 0 until side) {
+            src.getRGB(x0, y0 + sy, side, 1, row, 0, side)
+            val oy = cell[sy]
+            val wy0 = first[sy]
+            val wy1 = 1f - wy0
+            for (sx in 0 until side) {
+                val argb = row[sx]
+                val a = (argb ushr 24) / 255f
+                val r = (argb shr 16 and 0xff) * a
+                val g = (argb shr 8 and 0xff) * a
+                val b = (argb and 0xff) * a
+                val ox = cell[sx]
+                val wx0 = first[sx]
+                val wx1 = 1f - wx0
+                add(acc, (oy * size + ox) * 5, wx0 * wy0, a, r, g, b)
+                if (wx1 > 1e-6f && ox + 1 < size) add(acc, (oy * size + ox + 1) * 5, wx1 * wy0, a, r, g, b)
+                if (wy1 > 1e-6f && oy + 1 < size) {
+                    add(acc, ((oy + 1) * size + ox) * 5, wx0 * wy1, a, r, g, b)
+                    if (wx1 > 1e-6f && ox + 1 < size) add(acc, ((oy + 1) * size + ox + 1) * 5, wx1 * wy1, a, r, g, b)
+                }
+            }
+        }
+        val out = BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB)
+        val pixels = IntArray(size * size)
+        for (i in pixels.indices) {
+            val k = i * 5
+            val w = acc[k + 4]
+            val a = if (w > 0f) acc[k] / w else 0f
+            pixels[i] = if (a <= 0f) 0 else {
+                fun ch(v: Float) = (v / w / a + 0.5f).toInt().coerceIn(0, 255)
+                ((a * 255f + 0.5f).toInt().coerceIn(0, 255) shl 24) or (ch(acc[k + 1]) shl 16) or (ch(acc[k + 2]) shl 8) or ch(acc[k + 3])
+            }
+        }
+        out.setRGB(0, 0, size, size, pixels, 0, size)
+        return out
+    }
+
+    private fun add(acc: FloatArray, k: Int, w: Float, a: Float, r: Float, g: Float, b: Float) {
+        acc[k] += w * a
+        acc[k + 1] += w * r
+        acc[k + 2] += w * g
+        acc[k + 3] += w * b
+        acc[k + 4] += w
+    }
+
+    private fun enlarge(src: BufferedImage, size: Int): BufferedImage {
         val out = BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB)
         val g = out.createGraphics()
         try {
@@ -168,50 +240,71 @@ internal object Avatars {
         return save(square(image), dir)
     }
 
-    /** The picture at [path] ready to draw, read once; null if it's gone or not a picture. */
-    fun load(path: String, version: Int): ImageBitmap? {
-        val key = "$version|$path"
+    /**
+     * The picture at [path] ready to draw at [px]×[px] screen pixels, read once per size; null if it's
+     * gone or not a picture. A file bigger than [px] (any 512 px one; a 256 px one from older versions
+     * on a 100–125% screen) is averaged down to exactly [px], so it is drawn 1:1; a smaller one is
+     * left as it is and enlarged smoothly when drawn.
+     */
+    fun load(path: String, version: Int, px: Int): ImageBitmap? {
+        val key = key(path, version, px)
         cache[key]?.let { return it }
         val file = File(path)
         if (!file.isFile) return null
-        val bitmap = runCatching { org.jetbrains.skia.Image.makeFromEncoded(file.readBytes()).toComposeImageBitmap() }.getOrNull()
-            ?: decode(file)?.toComposeImageBitmap()
-            ?: return null
-        // One avatar at a time: older versions only take memory.
-        cache.keys.removeAll { it != key }
+        val image = decode(file) ?: return null
+        val bitmap = (if (px in 1 until minOf(image.width, image.height)) square(image, px) else image).toComposeImageBitmap()
+        // One avatar at a time (at its few sizes): older ones only take memory.
+        val owner = key(path, version, 0).substringBeforeLast('|')
+        cache.keys.removeAll { it.substringBeforeLast('|') != owner }
         cache[key] = bitmap
         return bitmap
     }
 
     /** Already read, so the first frame can show it without waiting. */
-    fun cached(path: String, version: Int): ImageBitmap? = cache["$version|$path"]
+    fun cached(path: String, version: Int, px: Int): ImageBitmap? = cache[key(path, version, px)]
+
+    private fun key(path: String, version: Int, px: Int) = "$version|$path|$px"
 }
 
-/** Your avatar, round: the picture you chose, or the first letter of your name. */
+/** The avatar's corner: 12 dp at the rail's 44 dp, like the tiles beside it; a sixth of the side when bigger. */
+internal fun avatarCorner(size: Dp): Dp = maxOf(12.dp, size / 6)
+
+/** Your avatar, a rounded square: the picture you chose, or the first letter of your name. */
 @Composable
 fun ProfileAvatar(size: Dp, hovered: Boolean = false) {
     val path = Me.avatar
     val version = Avatars.version
-    val picture by produceState(path?.let { Avatars.cached(it, version) }, path, version) {
-        value = path?.let { withContext(Dispatchers.IO) { Avatars.load(it, version) } }
+    // Read at exactly the pixels it covers, so it is drawn 1:1.
+    val px = with(LocalDensity.current) { size.roundToPx() }
+    val picture by produceState(path?.let { Avatars.cached(it, version, px) }, path, version, px) {
+        value = path?.let { withContext(Dispatchers.IO) { Avatars.load(it, version, px) } }
     }
     val lift by animateFloatAsState(if (hovered) 1.04f else 1f, Motion.quick(), label = "avatarLift")
     val ring by animateColorAsState(
         if (hovered) Ink.Text.copy(alpha = 0.45f) else Ink.Text.copy(alpha = 0f), Motion.quick(), label = "avatarRing",
     )
+    val corner = avatarCorner(size)
     Box(
         Modifier
             .size(size)
             .graphicsLayer { scaleX = lift; scaleY = lift }
             .drawWithContent {
                 drawContent()
-                val stroke = 1.5.dp.toPx()
-                drawCircle(ring, radius = this.size.minDimension / 2 + 2.dp.toPx(), style = Stroke(stroke))
+                // The ring follows the tile's shape, 2 dp outside it.
+                val gap = 2.dp.toPx()
+                val r = corner.toPx() + gap
+                drawRoundRect(
+                    ring,
+                    topLeft = Offset(-gap, -gap),
+                    size = Size(this.size.width + gap * 2, this.size.height + gap * 2),
+                    cornerRadius = CornerRadius(r, r),
+                    style = Stroke(1.5.dp.toPx()),
+                )
             },
         contentAlignment = Alignment.Center,
     ) {
         Box(
-            Modifier.fillMaxSize().clip(CircleShape).background(Ink.SurfaceHigh).testTag("avatar"),
+            Modifier.fillMaxSize().clip(RoundedCornerShape(corner)).background(Ink.SurfaceHigh).testTag("avatar"),
             contentAlignment = Alignment.Center,
         ) {
             val bitmap = picture
@@ -221,6 +314,7 @@ fun ProfileAvatar(size: Dp, hovered: Boolean = false) {
                     bitmap, null,
                     contentScale = ContentScale.Crop,
                     colorFilter = Grayscale,
+                    filterQuality = FilterQuality.High,
                     modifier = Modifier.fillMaxSize().testTag("avatar-picture"),
                 )
                 letter != null -> {
@@ -383,18 +477,31 @@ private fun NameField(focus: FocusManager) {
     }
 }
 
-/** A few quiet numbers: listens, favorites, playlists, and whom you play most. */
+/** How much you listen, one big figure, and whom you play most. */
 @Composable
 private fun YourMusic(library: Library) {
     val stats by library.stats.collectAsState()
-    val favorites by library.favorites.collectAsState()
-    val playlists by library.playlists.collectAsState()
     val summary = remember(stats) { listening(stats.values) }
     ProfileGroup(S.profileYourMusic) {
-        Row(Modifier.fillMaxWidth().padding(vertical = 20.dp).testTag("profile-stats")) {
-            Stat(summary.listens, S.profileListensWord(summary.listens), Modifier.weight(1f))
-            Stat(favorites.size, S.profileFavoritesWord(favorites.size), Modifier.weight(1f))
-            Stat(playlists.size, S.profilePlaylistsWord(playlists.size), Modifier.weight(1f))
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp).testTag("profile-stats"),
+        ) {
+            Text(
+                "${summary.listens}",
+                style = MaterialTheme.typography.displaySmall.merge(Figures),
+                color = Ink.Text,
+                maxLines = 1,
+                modifier = Modifier.alignByBaseline().testTag("profile-listens"),
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                S.profileListensWord(summary.listens),
+                style = MaterialTheme.typography.bodyLarge,
+                color = Ink.Muted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.alignByBaseline(),
+            )
         }
         Box(Modifier.padding(horizontal = 20.dp).fillMaxWidth().height(1.dp).background(Ink.Hairline))
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp)) {
@@ -436,15 +543,6 @@ private fun YourMusic(library: Library) {
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun Stat(value: Int, label: String, modifier: Modifier) {
-    Column(modifier.padding(horizontal = 20.dp)) {
-        Text("$value", style = MaterialTheme.typography.headlineSmall.merge(Figures), color = Ink.Text)
-        Spacer(Modifier.height(2.dp))
-        Text(label, style = MaterialTheme.typography.bodySmall, color = Ink.Faint, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

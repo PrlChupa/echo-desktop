@@ -170,8 +170,6 @@ object KoStrings : Strings() {
     override val profileTopArtists = "가장 많이 듣는 아티스트"
     override val profileNoListens = "곡을 끝까지 들으면 여기에 아티스트가 나타나요"
     override fun profileListensWord(n: Int) = "회 재생"
-    override fun profileFavoritesWord(n: Int) = "즐겨찾기"
-    override fun profilePlaylistsWord(n: Int) = "플레이리스트"
     // endregion profile
     override fun tracks(n: Int) = "${n}곡"
 }

@@ -170,8 +170,6 @@ object TrStrings : Strings() {
     override val profileTopArtists = "En çok dinlediklerin"
     override val profileNoListens = "Bir şeyi sonuna kadar dinle, sanatçıların burada görünecek"
     override fun profileListensWord(n: Int) = "dinleme"
-    override fun profileFavoritesWord(n: Int) = "favori"
-    override fun profilePlaylistsWord(n: Int) = "çalma listesi"
     // endregion profile
     override fun tracks(n: Int) = "$n şarkı"
 }

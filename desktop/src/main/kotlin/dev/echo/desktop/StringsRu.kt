@@ -176,13 +176,6 @@ object RuStrings : Strings() {
         n % 10 in 2..4 -> "прослушивания"
         else -> "прослушиваний"
     }
-    override fun profileFavoritesWord(n: Int) = "в избранном"
-    override fun profilePlaylistsWord(n: Int) = when {
-        n % 100 in 11..14 -> "плейлистов"
-        n % 10 == 1 -> "плейлист"
-        n % 10 in 2..4 -> "плейлиста"
-        else -> "плейлистов"
-    }
     // endregion profile
     override fun tracks(n: Int): String {
         val word = when {
