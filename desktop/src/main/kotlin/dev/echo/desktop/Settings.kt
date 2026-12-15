@@ -16,6 +16,14 @@ class Settings(private val file: File) {
             save()
         }
 
+    /** Repeat off, the whole queue or one track; until picked, the whole queue. */
+    var repeat: Repeat
+        get() = Repeat.entries.find { it.name == props.getProperty("repeat") } ?: Repeat.All
+        set(value) {
+            props.setProperty("repeat", value.name)
+            save()
+        }
+
     /** Dark, light or like Windows. */
     var theme: ThemeMode
         get() = ThemeMode.entries.find { it.name == props.getProperty("theme") } ?: ThemeMode.Dark

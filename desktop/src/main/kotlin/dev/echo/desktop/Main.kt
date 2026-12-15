@@ -203,6 +203,7 @@ private fun start() {
         settings.avatarId = Me.avatarId
     }
     player?.setVolume(settings.volume)
+    player?.setRepeat(settings.repeat)
     // Headphones unplugged or Bluetooth gone: pause instead of playing on through the speakers,
     // and play on when they're back.
     val unplug = UnplugPause()
@@ -271,6 +272,10 @@ private fun start() {
         // The volume survives a restart; written once it stops changing.
         LaunchedEffect(player) {
             player?.state?.map { it.volume }?.distinctUntilChanged()?.debounce(500)?.collect { settings.volume = it }
+        }
+        // So does the repeat mode.
+        LaunchedEffect(player) {
+            player?.state?.map { it.repeat }?.distinctUntilChanged()?.drop(1)?.collect { settings.repeat = it }
         }
 
         // The tray wants a plain glyph like its neighbours, not the app tile: white on the dark

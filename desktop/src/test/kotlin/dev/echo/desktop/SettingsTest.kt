@@ -34,6 +34,23 @@ class SettingsTest {
         }
     }
 
+    /** The repeat mode survives a restart; until picked (or unreadable), the whole queue repeats. */
+    @Test
+    fun repeatIsRemembered() {
+        val file = File.createTempFile("settings", ".properties").apply { delete() }
+        try {
+            assertEquals(Repeat.All, Settings(file).repeat)
+            Settings(file).repeat = Repeat.Off
+            assertEquals(Repeat.Off, Settings(file).repeat)
+            Settings(file).repeat = Repeat.One
+            assertEquals(Repeat.One, Settings(file).repeat)
+            file.writeText("repeat=Sometimes\n")
+            assertEquals(Repeat.All, Settings(file).repeat)
+        } finally {
+            file.delete()
+        }
+    }
+
     @Test
     fun languageFollowsTheSystemUntilPicked() {
         assertEquals(Language.Ru, Language.ofSystem(java.util.Locale.forLanguageTag("ru-RU")))

@@ -119,9 +119,7 @@ class PlayerQueueTest {
     @Test
     fun repeatCyclesAndAllWrapsAround() {
         player.play(abcde[4], abcde) // the last one
-        assertEquals(Repeat.Off, player.state.value.repeat)
-        player.cycleRepeat()
-        assertEquals(Repeat.All, player.state.value.repeat)
+        assertEquals(Repeat.All, player.state.value.repeat) // a finite queue loops out of the box
         player.next()
         assertEquals("a", current)
 
@@ -131,6 +129,50 @@ class PlayerQueueTest {
         assertEquals("b", current)
         player.cycleRepeat()
         assertEquals(Repeat.Off, player.state.value.repeat)
+        player.cycleRepeat()
+        assertEquals(Repeat.All, player.state.value.repeat)
+    }
+
+    @Test
+    fun previousOnTheFirstTrackGoesToTheLast() {
+        player.play(abcde[0], abcde)
+        player.previous()
+        assertEquals("e", current)
+        player.previous()
+        assertEquals("d", current)
+    }
+
+    @Test
+    fun repeatOffStopsAtTheEnd() {
+        player.setRepeat(Repeat.Off)
+        player.play(abcde[4], abcde)
+        player.next()
+        assertEquals("e", current)
+        assertFalse(player.state.value.playing)
+        player.play(abcde[0], abcde)
+        player.previous() // the start of "a" again, not "e"
+        assertEquals("a", current)
+    }
+
+    @Test
+    fun anEndlessQueueNeverWraps() {
+        val wave = abcde.take(2)
+        player.play(wave[1], wave) { emptyList() } // the wave has nothing more right now
+        player.next()
+        assertEquals("b", current) // waits for more instead of going back to "a"
+        player.play(wave[0], wave) { emptyList() }
+        player.previous()
+        assertEquals("a", current)
+    }
+
+    @Test
+    fun aShuffledQueueGoesRoundToo() {
+        player.play(abcde[0], abcde)
+        player.toggleShuffle()
+        val order = ids
+        repeat(5) { player.next() }
+        assertEquals(order.first().toString(), current) // round and back to the start
+        assertEquals(order, ids)
     }
 }
 

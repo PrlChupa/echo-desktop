@@ -37,7 +37,8 @@ data class PlayerState(
     val growing: Boolean = false,
     /** Upcoming tracks are in random order; turning it off restores the original order. */
     val shuffle: Boolean = false,
-    val repeat: Repeat = Repeat.Off,
+    /** A finite queue (a playlist, an album) goes round by default; an endless one never repeats. */
+    val repeat: Repeat = Repeat.All,
     /** 0–100, as VLC counts it. 0 is silence. */
     val volume: Int = 100,
 ) {
@@ -232,6 +233,9 @@ class Player private constructor(
         })
     }
 
+    /** Sets the repeat mode outright, e.g. the one remembered from the last launch. */
+    fun setRepeat(repeat: Repeat) = _state.update { it.copy(repeat = repeat) }
+
     /** Keeps everything up to [index] and shuffles the rest. */
     private fun shuffleAfter(queue: List<Track>, index: Int): List<Track> =
         queue.take(index + 1) + queue.drop(index + 1).shuffled()
@@ -400,9 +404,16 @@ class Player private constructor(
         }
     }
 
+    /** Back to the start of the track, or to the one before; a looping queue goes from the first to the last. */
     fun previous() {
         val s = _state.value
-        if (s.positionMs > 3000 || s.index == 0) seek(0) else jump(s.queue, s.index - 1, auto = false)
+        val wraps = s.index == 0 && source == null && s.repeat == Repeat.All && s.queue.size > 1
+        when {
+            s.positionMs > 3000 -> seek(0)
+            wraps -> jump(s.queue, s.queue.lastIndex, auto = false)
+            s.index == 0 -> seek(0)
+            else -> jump(s.queue, s.index - 1, auto = false)
+        }
     }
 
     /** Sets the loudness, 0–100; takes effect at once, even mid-track. */
