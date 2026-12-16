@@ -50,6 +50,8 @@ sealed interface Dialog {
     data class Rename(val playlist: Playlist) : Dialog
     data class Delete(val playlist: Playlist) : Dialog
     data class AddTo(val tracks: List<Track>) : Dialog
+    /** Copy a playlist from Spotify or Yandex Music by its link (see ImportDialog.kt). */
+    data class Import(val link: String = "") : Dialog
 }
 
 private val DialogShape = RoundedCornerShape(22.dp)
@@ -60,7 +62,7 @@ private val DialogShape = RoundedCornerShape(22.dp)
  * outside closes it. Buttons are capsules, the confirming one bright, on the right.
  */
 @Composable
-private fun EchoDialog(
+internal fun EchoDialog(
     title: String,
     onDismiss: () -> Unit,
     confirm: (@Composable () -> Unit)?,
@@ -103,7 +105,7 @@ private fun EchoDialog(
 
 /** A one-line field in a dialog: the same quiet well as the search field. */
 @Composable
-private fun DialogField(value: String, onValueChange: (String) -> Unit, placeholder: String, onDone: () -> Unit, modifier: Modifier = Modifier) {
+internal fun DialogField(value: String, onValueChange: (String) -> Unit, placeholder: String, onDone: () -> Unit, modifier: Modifier = Modifier) {
     val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val focused by source.collectIsFocusedAsState()
     val border by androidx.compose.animation.animateColorAsState(
@@ -136,7 +138,15 @@ private fun DialogField(value: String, onValueChange: (String) -> Unit, placehol
 }
 
 @Composable
-fun NameDialog(title: String, initial: String, confirm: String, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
+fun NameDialog(
+    title: String,
+    initial: String,
+    confirm: String,
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit,
+    /** Under the field: another way to the same end, like importing a playlist by link. */
+    extra: (@Composable () -> Unit)? = null,
+) {
     var name by remember { mutableStateOf(initial) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
@@ -145,13 +155,19 @@ fun NameDialog(title: String, initial: String, confirm: String, onConfirm: (Stri
         onDismiss = onDismiss,
         confirm = { CapsuleButton(confirm, primary = true, modifier = Modifier.testTag("dialog-confirm")) { onConfirm(name) } },
     ) {
-        DialogField(
-            value = name,
-            onValueChange = { name = oneLine(it) },
-            placeholder = S.playlistName,
-            onDone = { onConfirm(name) },
-            modifier = Modifier.focusRequester(focus),
-        )
+        Column {
+            DialogField(
+                value = name,
+                onValueChange = { name = oneLine(it) },
+                placeholder = S.playlistName,
+                onDone = { onConfirm(name) },
+                modifier = Modifier.focusRequester(focus),
+            )
+            if (extra != null) {
+                Spacer(Modifier.height(8.dp))
+                extra()
+            }
+        }
     }
 }
 

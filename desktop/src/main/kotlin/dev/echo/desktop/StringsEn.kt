@@ -186,5 +186,24 @@ object EnStrings : Strings() {
     override val profileNoListens = "Play something to the end and your artists will show up here"
     override fun profileListensWord(n: Int) = if (n == 1) "listen" else "listens"
     // endregion profile
+    // region import
+    override val importFromLink = "Import from link"
+    override val importTitle = "Import playlist"
+    override val importHint = "A link to a playlist or album on Spotify or Yandex Music — Echo will find those songs on YouTube Music"
+    override val importStart = "Import"
+    override val importBadLink = "That’s not a link to a Spotify or Yandex Music playlist or album"
+    override val importOpening = "Opening the playlist…"
+    override val importNotFound = "Playlist not found. If it’s private, make it public first"
+    override val importUnavailable = "Couldn’t load the playlist. Check your connection"
+    override val importEmpty = "The playlist has no songs"
+    override val importNothingFound = "None of the songs were found on YouTube Music"
+    override fun importFound(found: Int, total: Int) = "Found $found of $total"
+    override val importDone = "Playlist ready"
+    override fun importMissing(n: Int) = "Not found: $n"
+    override fun importAndMore(n: Int) = "and $n more"
+    override fun importPartial(shown: Int, total: Int) = "Without signing in, only the first $shown of $total songs are visible"
+    override val importOpen = "Open"
+    override val importClose = "Done"
+    // endregion import
     override fun tracks(n: Int) = if (n == 1) "1 track" else "$n tracks"
 }

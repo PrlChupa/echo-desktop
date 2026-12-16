@@ -185,5 +185,24 @@ object DeStrings : Strings() {
     override val profileNoListens = "Hör etwas bis zum Ende – dann erscheinen hier deine Künstler"
     override fun profileListensWord(n: Int) = if (n == 1) "Wiedergabe" else "Wiedergaben"
     // endregion profile
+    // region import
+    override val importFromLink = "Per Link importieren"
+    override val importTitle = "Playlist importieren"
+    override val importHint = "Ein Link zu einer Playlist oder einem Album bei Spotify oder Yandex Music — Echo findet diese Songs auf YouTube Music"
+    override val importStart = "Importieren"
+    override val importBadLink = "Das ist kein Link zu einer Playlist oder einem Album von Spotify oder Yandex Music"
+    override val importOpening = "Playlist wird geöffnet…"
+    override val importNotFound = "Playlist nicht gefunden. Wenn sie privat ist, mach sie öffentlich"
+    override val importUnavailable = "Die Playlist konnte nicht geladen werden. Prüfe deine Verbindung"
+    override val importEmpty = "Die Playlist enthält keine Songs"
+    override val importNothingFound = "Keiner der Songs wurde auf YouTube Music gefunden"
+    override fun importFound(found: Int, total: Int) = "$found von $total gefunden"
+    override val importDone = "Playlist fertig"
+    override fun importMissing(n: Int) = "Nicht gefunden: $n"
+    override fun importAndMore(n: Int) = "und $n weitere"
+    override fun importPartial(shown: Int, total: Int) = "Ohne Anmeldung sind nur die ersten $shown von $total Songs sichtbar"
+    override val importOpen = "Öffnen"
+    override val importClose = "Fertig"
+    // endregion import
     override fun tracks(n: Int) = if (n == 1) "1 Titel" else "$n Titel"
 }

@@ -191,6 +191,25 @@ object RuStrings : Strings() {
         else -> "прослушиваний"
     }
     // endregion profile
+    // region import
+    override val importFromLink = "Импорт по ссылке"
+    override val importTitle = "Импорт плейлиста"
+    override val importHint = "Ссылка на плейлист или альбом в Spotify или Яндекс Музыке — Echo найдёт эти песни на YouTube Music"
+    override val importStart = "Импортировать"
+    override val importBadLink = "Это не ссылка на плейлист или альбом Spotify или Яндекс Музыки"
+    override val importOpening = "Открываю плейлист…"
+    override val importNotFound = "Плейлист не найден. Если он закрытый, открой к нему доступ"
+    override val importUnavailable = "Не получилось загрузить плейлист. Проверь подключение"
+    override val importEmpty = "В плейлисте нет песен"
+    override val importNothingFound = "Ни одна песня не нашлась на YouTube Music"
+    override fun importFound(found: Int, total: Int) = "Найдено $found из $total"
+    override val importDone = "Плейлист готов"
+    override fun importMissing(n: Int) = "Не нашлось: $n"
+    override fun importAndMore(n: Int) = "и ещё $n"
+    override fun importPartial(shown: Int, total: Int) = "Без входа видны только первые $shown из $total песен"
+    override val importOpen = "Открыть"
+    override val importClose = "Готово"
+    // endregion import
     override fun tracks(n: Int): String {
         val word = when {
             n % 100 in 11..14 -> "треков"

@@ -185,5 +185,24 @@ object JaStrings : Strings() {
     override val profileNoListens = "曲を最後まで聴くと、ここにアーティストが表示されます"
     override fun profileListensWord(n: Int) = "回再生"
     // endregion profile
+    // region import
+    override val importFromLink = "リンクからインポート"
+    override val importTitle = "プレイリストをインポート"
+    override val importHint = "Spotify または Yandex Music のプレイリストかアルバムのリンク。Echo が YouTube Music で同じ曲を探します"
+    override val importStart = "インポート"
+    override val importBadLink = "Spotify または Yandex Music のプレイリストやアルバムのリンクではありません"
+    override val importOpening = "プレイリストを開いています…"
+    override val importNotFound = "プレイリストが見つかりません。非公開の場合は公開してください"
+    override val importUnavailable = "プレイリストを読み込めませんでした。接続を確認してください"
+    override val importEmpty = "プレイリストに曲がありません"
+    override val importNothingFound = "YouTube Music で曲が1つも見つかりませんでした"
+    override fun importFound(found: Int, total: Int) = "${total} 曲中 ${found} 曲が見つかりました"
+    override val importDone = "プレイリストの準備ができました"
+    override fun importMissing(n: Int) = "見つからなかった曲: ${n}"
+    override fun importAndMore(n: Int) = "ほか ${n} 曲"
+    override fun importPartial(shown: Int, total: Int) = "ログインなしでは ${total} 曲中、最初の ${shown} 曲しか表示されません"
+    override val importOpen = "開く"
+    override val importClose = "完了"
+    // endregion import
     override fun tracks(n: Int) = "$n 曲"
 }

@@ -236,6 +236,26 @@ abstract class Strings {
     /** The word under a count: "прослушиваний" under 5, "listens" under 5. */
     abstract fun profileListensWord(n: Int): String
     // endregion profile
+    // region import
+    /** Copying a playlist from Spotify or Yandex Music by its link (see PlaylistImport.kt). */
+    abstract val importFromLink: String
+    abstract val importTitle: String
+    abstract val importHint: String
+    abstract val importStart: String
+    abstract val importBadLink: String
+    abstract val importOpening: String
+    abstract val importNotFound: String
+    abstract val importUnavailable: String
+    abstract val importEmpty: String
+    abstract val importNothingFound: String
+    abstract fun importFound(found: Int, total: Int): String
+    abstract val importDone: String
+    abstract fun importMissing(n: Int): String
+    abstract fun importAndMore(n: Int): String
+    abstract fun importPartial(shown: Int, total: Int): String
+    abstract val importOpen: String
+    abstract val importClose: String
+    // endregion import
     /** "1 трек", "3 трека", "5 треков"; "1 track", "3 tracks". */
     abstract fun tracks(n: Int): String
 }

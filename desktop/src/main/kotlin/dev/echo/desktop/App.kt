@@ -418,9 +418,26 @@ fun App(
                     initial = "",
                     confirm = S.create,
                     onConfirm = { name ->
-                        library.createPlaylist(name, d.tracks)
-                        if (d.tracks.isNotEmpty()) toast = S.playlistCreated
+                        // A Spotify or Yandex link pasted as the name: they meant to import it.
+                        if (d.tracks.isEmpty() && ImportLink.parse(name) != null) {
+                            dialog = Dialog.Import(name)
+                        } else {
+                            library.createPlaylist(name, d.tracks)
+                            if (d.tracks.isNotEmpty()) toast = S.playlistCreated
+                            dialog = null
+                        }
+                    },
+                    onDismiss = { dialog = null },
+                    extra = if (d.tracks.isEmpty()) ({ ImportLinkRow { dialog = Dialog.Import() } }) else null,
+                )
+                is Dialog.Import -> ImportDialog(
+                    initialLink = d.link,
+                    load = { link -> ImportSources.load(link, http) },
+                    search = { query -> dev.echo.player.data.YouTube.search(query).tracks },
+                    onCreate = { name, tracks -> library.createPlaylist(name, tracks) },
+                    onOpen = { id ->
                         dialog = null
+                        screen = Screen.PlaylistScreen(id)
                     },
                     onDismiss = { dialog = null },
                 )
