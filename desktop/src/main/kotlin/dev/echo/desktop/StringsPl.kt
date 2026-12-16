@@ -159,6 +159,13 @@ object PlStrings : Strings() {
     override val yourMixes = "Twoje miksy"
     override fun mixTitle(n: Int) = "Miks $n"
     // endregion mixes
+    // region lyrics
+    override val lyrics = "Tekst"
+    override val lyricsLoading = "Wczytuję tekst…"
+    override val lyricsNotFound = "Nie znaleziono tekstu"
+    override val lyricsInstrumental = "Instrumentalny"
+    override val lyricsSource = "Tekst: LRCLIB"
+    // endregion lyrics
     // region backdrop
     override val backdropTitle = "Tło"
     override val backdropHint = "Własny obraz za aplikacją"

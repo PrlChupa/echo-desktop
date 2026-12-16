@@ -159,6 +159,13 @@ object DeStrings : Strings() {
     override val yourMixes = "Deine Mixe"
     override fun mixTitle(n: Int) = "Mix $n"
     // endregion mixes
+    // region lyrics
+    override val lyrics = "Songtext"
+    override val lyricsLoading = "Songtext wird geladen…"
+    override val lyricsNotFound = "Kein Songtext gefunden"
+    override val lyricsInstrumental = "Instrumental"
+    override val lyricsSource = "Songtext: LRCLIB"
+    // endregion lyrics
     // region backdrop
     override val backdropTitle = "Hintergrund"
     override val backdropHint = "Ein eigenes Bild hinter der App"

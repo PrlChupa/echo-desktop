@@ -159,6 +159,13 @@ object TrStrings : Strings() {
     override val yourMixes = "Miksleriniz"
     override fun mixTitle(n: Int) = "Miks $n"
     // endregion mixes
+    // region lyrics
+    override val lyrics = "Şarkı sözleri"
+    override val lyricsLoading = "Şarkı sözleri yükleniyor…"
+    override val lyricsNotFound = "Şarkı sözü bulunamadı"
+    override val lyricsInstrumental = "Enstrümantal"
+    override val lyricsSource = "Sözler: LRCLIB"
+    // endregion lyrics
     // region backdrop
     override val backdropTitle = "Arka plan"
     override val backdropHint = "Uygulamanın arkasında kendi resminiz"

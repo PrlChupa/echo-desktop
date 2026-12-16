@@ -160,6 +160,13 @@ object EnStrings : Strings() {
     override val yourMixes = "Your mixes"
     override fun mixTitle(n: Int) = "Mix $n"
     // endregion mixes
+    // region lyrics
+    override val lyrics = "Lyrics"
+    override val lyricsLoading = "Loading lyrics…"
+    override val lyricsNotFound = "No lyrics found"
+    override val lyricsInstrumental = "Instrumental"
+    override val lyricsSource = "Lyrics: LRCLIB"
+    // endregion lyrics
     // region backdrop
     override val backdropTitle = "Background"
     override val backdropHint = "Your own picture behind the app"

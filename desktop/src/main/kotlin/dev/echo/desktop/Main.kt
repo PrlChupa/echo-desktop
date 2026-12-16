@@ -195,6 +195,8 @@ private fun start() {
     )
     val server = AudioServer(cache)
     val player = Player.create(resolve = server::url)
+    // Song words from LRCLIB, remembered beside the audio.
+    val lyrics = LyricsSource.create(File(dataDir(), "cache/lyrics"), http).also { LyricsSource.store = it }
     val settings = Settings(File(dataDir(), "settings.properties"))
     Ink.mode = settings.theme
     Ink.systemLight = windowsAppsAreLight()
@@ -268,6 +270,13 @@ private fun start() {
         // A track that failed goes into the problem report's log too.
         LaunchedEffect(player) {
             player?.state?.map { it.error }?.distinctUntilChanged()?.collect { e -> if (e != null) ErrorLog.add("Player: $e") }
+        }
+        // The words of a track are looked up as it starts (and the next one's too), ready when shown.
+        LaunchedEffect(player) {
+            player?.state?.map { it.current to it.queue.getOrNull(it.index + 1) }?.distinctUntilChanged()?.collect { (now, next) ->
+                now?.let(lyrics::request)
+                next?.let(lyrics::request)
+            }
         }
         // Music started some other way after the headphones went: they no longer bring it back.
         LaunchedEffect(player) {

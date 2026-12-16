@@ -159,6 +159,13 @@ object EsStrings : Strings() {
     override val yourMixes = "Tus mixes"
     override fun mixTitle(n: Int) = "Mix $n"
     // endregion mixes
+    // region lyrics
+    override val lyrics = "Letra"
+    override val lyricsLoading = "Cargando la letra…"
+    override val lyricsNotFound = "No se encontró la letra"
+    override val lyricsInstrumental = "Instrumental"
+    override val lyricsSource = "Letra: LRCLIB"
+    // endregion lyrics
     // region backdrop
     override val backdropTitle = "Fondo"
     override val backdropHint = "Tu propia imagen detrás de la app"

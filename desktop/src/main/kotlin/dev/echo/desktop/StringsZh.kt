@@ -159,6 +159,13 @@ object ZhStrings : Strings() {
     override val yourMixes = "你的混音"
     override fun mixTitle(n: Int) = "混音 $n"
     // endregion mixes
+    // region lyrics
+    override val lyrics = "歌词"
+    override val lyricsLoading = "正在加载歌词…"
+    override val lyricsNotFound = "未找到歌词"
+    override val lyricsInstrumental = "纯音乐"
+    override val lyricsSource = "歌词：LRCLIB"
+    // endregion lyrics
     // region backdrop
     override val backdropTitle = "背景"
     override val backdropHint = "在应用背后放一张你自己的图片"

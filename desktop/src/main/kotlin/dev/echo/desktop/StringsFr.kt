@@ -159,6 +159,13 @@ object FrStrings : Strings() {
     override val yourMixes = "Tes mix"
     override fun mixTitle(n: Int) = "Mix $n"
     // endregion mixes
+    // region lyrics
+    override val lyrics = "Paroles"
+    override val lyricsLoading = "Chargement des paroles…"
+    override val lyricsNotFound = "Paroles introuvables"
+    override val lyricsInstrumental = "Instrumental"
+    override val lyricsSource = "Paroles : LRCLIB"
+    // endregion lyrics
     // region backdrop
     override val backdropTitle = "Arrière-plan"
     override val backdropHint = "Votre propre image derrière l’app"
