@@ -70,6 +70,19 @@ class SettingsTest {
         }
     }
 
+    /** The Discord status is on until turned off. */
+    @Test
+    fun discordIsRemembered() {
+        val file = File.createTempFile("settings", ".properties").apply { delete() }
+        try {
+            assertEquals(true, Settings(file).discord)
+            Settings(file).discord = false
+            assertEquals(false, Settings(file).discord)
+        } finally {
+            file.delete()
+        }
+    }
+
     @Test
     fun languageFollowsTheSystemUntilPicked() {
         assertEquals(Language.Ru, Language.ofSystem(java.util.Locale.forLanguageTag("ru-RU")))

@@ -56,6 +56,14 @@ class Settings(private val file: File) {
             save()
         }
 
+    /** "Listening to …" in Discord (see Discord.kt); on until turned off. */
+    var discord: Boolean
+        get() = props.getProperty("discord")?.toBooleanStrictOrNull() ?: true
+        set(value) {
+            props.setProperty("discord", value.toString())
+            save()
+        }
+
     /** Where the island was dragged to: the middle of its top edge, on screen; null: top centre. */
     var islandAt: Pair<Int, Int>?
         get() {

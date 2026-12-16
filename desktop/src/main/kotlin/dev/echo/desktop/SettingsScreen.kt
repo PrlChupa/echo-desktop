@@ -227,6 +227,19 @@ fun SettingsScreen(bottomInset: Dp = 0.dp, player: Player? = null) {
                         )
                     }
                     Hairline()
+                    if (DISCORD_APP_ID.isNotBlank()) {
+                        SettingRow(S.discord, S.discordHint) {
+                            SegmentedControl(
+                                options = listOf(false, true),
+                                selected = DiscordStatus.on,
+                                label = { if (it) S.islandOn else S.islandOff },
+                                onSelect = { DiscordStatus.on = it },
+                                modifier = Modifier.width(240.dp),
+                                tag = "discord",
+                            )
+                        }
+                        Hairline()
+                    }
                     SettingRow(S.language, null) { LanguagePicker() }
                     Hairline()
                     BackdropRow()

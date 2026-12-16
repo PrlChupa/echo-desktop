@@ -60,6 +60,10 @@ abstract class Strings {
     abstract val islandHint: String
     abstract val islandOff: String
     abstract val islandOn: String
+    abstract val discord: String
+    abstract val discordHint: String
+    /** The button under the status, seen by the listener's friends in Discord: 32 characters at most. */
+    abstract val discordButton: String
     abstract val about: String
     abstract fun version(v: String): String
     abstract val allVersions: String

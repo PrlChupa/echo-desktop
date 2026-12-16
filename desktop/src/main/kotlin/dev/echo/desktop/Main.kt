@@ -75,6 +75,14 @@ private suspend fun systemMediaControls(window: java.awt.Window, player: Player)
     }
 }
 
+/** "Listening to …" in Discord, on a thread of its own: the pipe blocks. See Discord.kt. */
+private suspend fun discordStatus(player: Player) {
+    if (DISCORD_APP_ID.isBlank()) return
+    val ipc = Executors.newSingleThreadExecutor { r -> Thread(r, "discord").apply { isDaemon = true } }
+        .asCoroutineDispatcher()
+    ipc.use { withContext(ipc) { DiscordPresence().run(player.state) } }
+}
+
 /** About the size of a browser window: most of the screen, leaving the desktop visible at the sides. */
 private fun startSize(): DpSize {
     val bounds = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds
@@ -193,6 +201,7 @@ private fun start() {
     Lang.current = settings.language
     Graphics.lite = settings.liteGraphics
     Island.on = settings.island
+    DiscordStatus.on = settings.discord
     BackdropImage.path = settings.backdrop
     Me.name = settings.profileName
     Me.avatar = settings.avatar
@@ -269,6 +278,7 @@ private fun start() {
         LaunchedEffect(Unit) { snapshotFlow { Lang.current }.drop(1).collect { settings.language = it } }
         LaunchedEffect(Unit) { snapshotFlow { Graphics.lite }.drop(1).collect { settings.liteGraphics = it } }
         LaunchedEffect(Unit) { snapshotFlow { Island.on }.drop(1).collect { settings.island = it } }
+        LaunchedEffect(Unit) { snapshotFlow { DiscordStatus.on }.drop(1).collect { settings.discord = it } }
         LaunchedEffect(Unit) { snapshotFlow { BackdropImage.path }.drop(1).collect { settings.backdrop = it } }
         LaunchedEffect(Unit) { snapshotFlow { Me.name }.drop(1).collect { settings.profileName = it } }
         LaunchedEffect(Unit) { snapshotFlow { Me.avatar }.drop(1).collect { settings.avatar = it } }
@@ -362,6 +372,7 @@ private fun start() {
                     App(library, player, wave, File(dataDir(), "search-history.txt"), shortcuts, showWaveHint, cloud, login)
                 }
                 LaunchedEffect(Unit) { systemMediaControls(window, player) }
+                LaunchedEffect(Unit) { discordStatus(player) }
             }
         }
     }
