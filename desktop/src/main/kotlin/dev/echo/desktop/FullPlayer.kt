@@ -1,6 +1,12 @@
 package dev.echo.desktop
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
@@ -36,6 +42,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.CoroutineScope
@@ -130,23 +138,39 @@ fun FullPlayer(
 
         BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 64.dp, vertical = 72.dp), contentAlignment = Alignment.Center) {
             val art = minOf(maxHeight, maxWidth * 0.45f, 560.dp)
+            // The words take the cover's place, a little wider and the full height.
+            val words = DpSize(maxOf(art, minOf(maxWidth * 0.5f, 600.dp)), maxHeight)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(64.dp)) {
-                Box(Modifier.size(art), contentAlignment = Alignment.Center) {
-                    // While scrubbing the cover steps out of focus and the time takes its place.
-                    AsyncImage(
-                        model = track.thumbnail,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        colorFilter = Grayscale,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer { scaleX = artScale; scaleY = artScale }
-                            .shadow(if (Ink.palette.light) 24.dp else 40.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black, spotColor = Color.Black)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(Ink.SurfaceHigh)
-                            .scrubFocus(),
-                    )
-                    ScrubReadout()
+                AnimatedContent(
+                    targetState = LyricsView.shown,
+                    transitionSpec = {
+                        (fadeIn(Motion.smooth()) + scaleIn(Motion.smooth(), initialScale = 0.96f)) togetherWith
+                            fadeOut(Motion.quick()) using SizeTransform(clip = false) { _, _ -> Motion.smooth() }
+                    },
+                    contentAlignment = Alignment.Center,
+                    label = "coverOrWords",
+                ) { lyrics ->
+                    Box(Modifier.size(if (lyrics) words else DpSize(art, art)), contentAlignment = Alignment.Center) {
+                        if (lyrics) {
+                            LyricsPanel(track, state, player, Modifier.fillMaxSize().scrubFocus())
+                        } else {
+                            // While scrubbing the cover steps out of focus and the time takes its place.
+                            AsyncImage(
+                                model = track.thumbnail,
+                                contentDescription = null,
+                                contentScale = ContentScale.Crop,
+                                colorFilter = Grayscale,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer { scaleX = artScale; scaleY = artScale }
+                                    .shadow(if (Ink.palette.light) 24.dp else 40.dp, RoundedCornerShape(16.dp), ambientColor = Color.Black, spotColor = Color.Black)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(Ink.SurfaceHigh)
+                                    .scrubFocus(),
+                            )
+                        }
+                        ScrubReadout()
+                    }
                 }
                 Column(Modifier.width(420.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -165,6 +189,12 @@ fun FullPlayer(
                     Spacer(Modifier.height(24.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                         IconAction(AppIcons.PlaylistAdd, S.addToPlaylist, size = 44.dp, iconSize = 22.dp, onClick = onAddToPlaylist)
+                        Spacer(Modifier.width(24.dp))
+                        IconAction(
+                            AppIcons.Lyrics, S.lyrics, size = 44.dp, iconSize = 22.dp,
+                            tint = if (LyricsView.shown) Ink.Text else Ink.Muted,
+                            modifier = Modifier.testTag("lyrics-toggle"),
+                        ) { LyricsView.shown = !LyricsView.shown }
                         Spacer(Modifier.width(24.dp))
                         IconAction(AppIcons.Queue, S.queue, size = 44.dp, iconSize = 22.dp, onClick = onOpenQueue)
                     }

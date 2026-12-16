@@ -156,6 +156,13 @@ object ItStrings : Strings() {
     override val yourMixes = "I tuoi mix"
     override fun mixTitle(n: Int) = "Mix $n"
     // endregion mixes
+    // region lyrics
+    override val lyrics = "Testo"
+    override val lyricsLoading = "Caricamento del testo…"
+    override val lyricsNotFound = "Testo non trovato"
+    override val lyricsInstrumental = "Strumentale"
+    override val lyricsSource = "Testo: LRCLIB"
+    // endregion lyrics
     // region backdrop
     override val backdropTitle = "Sfondo"
     override val backdropHint = "Una tua immagine dietro l’app"

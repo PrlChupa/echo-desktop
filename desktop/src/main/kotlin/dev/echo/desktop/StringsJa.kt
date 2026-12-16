@@ -156,6 +156,13 @@ object JaStrings : Strings() {
     override val yourMixes = "あなたのミックス"
     override fun mixTitle(n: Int) = "ミックス $n"
     // endregion mixes
+    // region lyrics
+    override val lyrics = "歌詞"
+    override val lyricsLoading = "歌詞を読み込み中…"
+    override val lyricsNotFound = "歌詞が見つかりません"
+    override val lyricsInstrumental = "インストゥルメンタル"
+    override val lyricsSource = "歌詞：LRCLIB"
+    // endregion lyrics
     // region backdrop
     override val backdropTitle = "背景"
     override val backdropHint = "アプリの背景に好きな画像を"

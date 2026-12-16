@@ -157,6 +157,13 @@ object RuStrings : Strings() {
     override val yourMixes = "Твои миксы"
     override fun mixTitle(n: Int) = "Микс $n"
     // endregion mixes
+    // region lyrics
+    override val lyrics = "Текст"
+    override val lyricsLoading = "Загружаю текст…"
+    override val lyricsNotFound = "Текст не найден"
+    override val lyricsInstrumental = "Инструментал"
+    override val lyricsSource = "Текст: LRCLIB"
+    // endregion lyrics
     // region backdrop
     override val backdropTitle = "Фон"
     override val backdropHint = "Своя картинка за приложением"

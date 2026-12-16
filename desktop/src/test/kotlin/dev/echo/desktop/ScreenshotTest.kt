@@ -204,6 +204,75 @@ class ScreenshotTest {
         }
     }
 
+    /** The words in the full player and the line being sung in the opened island. */
+    @Test
+    fun lyrics() = runDesktopComposeUiTest(1400, 960) {
+        val words = Lyrics.Synced(
+            listOf(
+                LyricLine(0, ""),
+                LyricLine(16_000, "Waiting in a car"),
+                LyricLine(20_000, "Waiting for a ride in the dark"),
+                LyricLine(25_000, "The night city grows"),
+                LyricLine(29_000, "Look at the horizon glow"),
+                LyricLine(33_000, ""),
+                LyricLine(41_000, "Waiting in a car"),
+                LyricLine(45_000, "Waiting for a ride in the dark"),
+                LyricLine(50_000, "Drinking in the lounge"),
+                LyricLine(54_000, "Following the neon signs"),
+            ),
+        )
+        LyricsSource.store = LyricsStore(
+            LyricsCache(File(dir, "lyrics")),
+            fetch = { words },
+            scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined),
+        )
+        try {
+            setContent { App(library, player, Wave(library)) }
+            runOnIdle { player.play(tracks[0], tracks) }
+            onNodeWithContentDescription("Открыть плеер").performClick()
+            mainClock.advanceTimeBy(800)
+            onNodeWithTag("lyrics-toggle").performClick()
+            runOnIdle { player.seek(26_000) }
+            mainClock.advanceTimeBy(1500)
+            onNodeWithText("The night city grows").assertExists()
+            shot("23-lyrics")
+        } finally {
+            LyricsSource.store = null
+            LyricsView.shown = false
+        }
+    }
+
+    @Test
+    fun islandLyrics() = runDesktopComposeUiTest(440, 200) {
+        LyricsSource.store = LyricsStore(
+            LyricsCache(File(dir, "lyrics")),
+            fetch = { Lyrics.Synced(listOf(LyricLine(80_000, "Waiting for a ride in the dark, the night city grows"))) },
+            scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined),
+        )
+        try {
+            val state = PlayerState(queue = tracks, index = 0, playing = false, positionMs = 83_000, lengthMs = 243_000)
+            setContent {
+                EchoTheme {
+                    androidx.compose.foundation.layout.Box(
+                        androidx.compose.ui.Modifier
+                            .fillMaxSize()
+                            .background(androidx.compose.ui.graphics.Color(0xFF5A5F66))
+                            .padding(top = 12.dp),
+                        contentAlignment = androidx.compose.ui.Alignment.TopCenter,
+                    ) {
+                        val s = IslandShape.Open
+                        IslandPill(state, null, s, s.width, s.height, s.corner, onOpen = {})
+                    }
+                }
+            }
+            mainClock.advanceTimeBy(800)
+            onNodeWithTag("island-lyric").assertExists()
+            shot("24-island-lyrics")
+        } finally {
+            LyricsSource.store = null
+        }
+    }
+
     @Test
     fun trayMenu() = runDesktopComposeUiTest(300, 260) {
         setContent {

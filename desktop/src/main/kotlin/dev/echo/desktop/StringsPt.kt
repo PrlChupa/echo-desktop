@@ -156,6 +156,13 @@ object PtStrings : Strings() {
     override val yourMixes = "Seus mixes"
     override fun mixTitle(n: Int) = "Mix $n"
     // endregion mixes
+    // region lyrics
+    override val lyrics = "Letra"
+    override val lyricsLoading = "Carregando a letra…"
+    override val lyricsNotFound = "Letra não encontrada"
+    override val lyricsInstrumental = "Instrumental"
+    override val lyricsSource = "Letra: LRCLIB"
+    // endregion lyrics
     // region backdrop
     override val backdropTitle = "Fundo"
     override val backdropHint = "Uma imagem sua atrás do app"

@@ -156,6 +156,13 @@ object KoStrings : Strings() {
     override val yourMixes = "나만의 믹스"
     override fun mixTitle(n: Int) = "믹스 $n"
     // endregion mixes
+    // region lyrics
+    override val lyrics = "가사"
+    override val lyricsLoading = "가사 불러오는 중…"
+    override val lyricsNotFound = "가사를 찾을 수 없습니다"
+    override val lyricsInstrumental = "연주곡"
+    override val lyricsSource = "가사: LRCLIB"
+    // endregion lyrics
     // region backdrop
     override val backdropTitle = "배경"
     override val backdropHint = "앱 뒤에 나만의 사진을"

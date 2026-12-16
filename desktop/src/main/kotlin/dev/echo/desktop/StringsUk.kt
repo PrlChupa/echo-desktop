@@ -156,6 +156,13 @@ object UkStrings : Strings() {
     override val yourMixes = "Твої мікси"
     override fun mixTitle(n: Int) = "Мікс $n"
     // endregion mixes
+    // region lyrics
+    override val lyrics = "Текст"
+    override val lyricsLoading = "Завантажую текст…"
+    override val lyricsNotFound = "Текст не знайдено"
+    override val lyricsInstrumental = "Інструментал"
+    override val lyricsSource = "Текст: LRCLIB"
+    // endregion lyrics
     // region backdrop
     override val backdropTitle = "Тло"
     override val backdropHint = "Своя картинка за застосунком"

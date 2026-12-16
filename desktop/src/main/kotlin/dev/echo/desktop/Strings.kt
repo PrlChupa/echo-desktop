@@ -201,6 +201,16 @@ abstract class Strings {
     /** "Микс 1", by the mix's place in the row (1 to 5). */
     abstract fun mixTitle(n: Int): String
     // endregion mixes
+    // region lyrics
+    /** "Текст": the button that shows a song's words in the full player. */
+    abstract val lyrics: String
+    abstract val lyricsLoading: String
+    abstract val lyricsNotFound: String
+    /** Shown instead of words for a track without singing. */
+    abstract val lyricsInstrumental: String
+    /** Credit under the words: where they come from. */
+    abstract val lyricsSource: String
+    // endregion lyrics
     // region backdrop
     abstract val backdropTitle: String
     abstract val backdropHint: String
