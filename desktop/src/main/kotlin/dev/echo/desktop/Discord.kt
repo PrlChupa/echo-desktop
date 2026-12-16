@@ -23,13 +23,14 @@ import java.nio.ByteOrder
  * Application ID). Not a secret: every Rich Presence client ships its own. Empty: the Discord
  * status is off altogether.
  */
-const val DISCORD_APP_ID = ""
+const val DISCORD_APP_ID = "1582793673630941297"
 
 /**
- * The key of an image uploaded under Rich Presence → Art Assets of that application, shown small
- * in the corner of the cover and in place of a missing one. Empty: no logo.
+ * The logo, shown small in the corner of the cover and in place of a missing one: Discord takes an
+ * https link as readily as the key of an uploaded art asset, so the app icon is linked from the
+ * repository rather than uploaded. Empty: no logo.
  */
-const val DISCORD_LOGO = "echo"
+const val DISCORD_LOGO = "https://raw.githubusercontent.com/PrlChupa/echo-desktop/main/desktop/src/main/resources/icon.png"
 
 /** "Listening to …" on the listener's Discord profile (Rich Presence). See [DiscordPresence]. */
 object DiscordStatus {
