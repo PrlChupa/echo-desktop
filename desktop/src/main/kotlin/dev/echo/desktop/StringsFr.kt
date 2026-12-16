@@ -175,5 +175,24 @@ object FrStrings : Strings() {
     override val profileNoListens = "Écoute un titre jusqu'au bout et tes artistes apparaîtront ici"
     override fun profileListensWord(n: Int) = if (n <= 1) "écoute" else "écoutes"
     // endregion profile
+    // region import
+    override val importFromLink = "Importer depuis un lien"
+    override val importTitle = "Importer une playlist"
+    override val importHint = "Un lien vers une playlist ou un album Spotify ou Yandex Music — Echo trouvera ces titres sur YouTube Music"
+    override val importStart = "Importer"
+    override val importBadLink = "Ce n’est pas un lien vers une playlist ou un album Spotify ou Yandex Music"
+    override val importOpening = "Ouverture de la playlist…"
+    override val importNotFound = "Playlist introuvable. Si elle est privée, rends-la publique"
+    override val importUnavailable = "Impossible de charger la playlist. Vérifie ta connexion"
+    override val importEmpty = "La playlist ne contient aucun titre"
+    override val importNothingFound = "Aucun titre trouvé sur YouTube Music"
+    override fun importFound(found: Int, total: Int) = "$found sur $total trouvés"
+    override val importDone = "Playlist prête"
+    override fun importMissing(n: Int) = "Introuvables : $n"
+    override fun importAndMore(n: Int) = "et $n de plus"
+    override fun importPartial(shown: Int, total: Int) = "Sans connexion au compte, seuls les $shown premiers titres sur $total sont visibles"
+    override val importOpen = "Ouvrir"
+    override val importClose = "Terminé"
+    // endregion import
     override fun tracks(n: Int) = if (n <= 1) "$n titre" else "$n titres"
 }

@@ -180,6 +180,25 @@ object UkStrings : Strings() {
         else -> "прослуховувань"
     }
     // endregion profile
+    // region import
+    override val importFromLink = "Імпорт за посиланням"
+    override val importTitle = "Імпорт плейлиста"
+    override val importHint = "Посилання на плейлист або альбом у Spotify чи Яндекс Музиці — Echo знайде ці пісні на YouTube Music"
+    override val importStart = "Імпортувати"
+    override val importBadLink = "Це не посилання на плейлист або альбом Spotify чи Яндекс Музики"
+    override val importOpening = "Відкриваю плейлист…"
+    override val importNotFound = "Плейлист не знайдено. Якщо він закритий, відкрий до нього доступ"
+    override val importUnavailable = "Не вдалося завантажити плейлист. Перевір підключення"
+    override val importEmpty = "У плейлисті немає пісень"
+    override val importNothingFound = "Жодна пісня не знайшлася на YouTube Music"
+    override fun importFound(found: Int, total: Int) = "Знайдено $found з $total"
+    override val importDone = "Плейлист готовий"
+    override fun importMissing(n: Int) = "Не знайшлося: $n"
+    override fun importAndMore(n: Int) = "і ще $n"
+    override fun importPartial(shown: Int, total: Int) = "Без входу видно лише перші $shown з $total пісень"
+    override val importOpen = "Відкрити"
+    override val importClose = "Готово"
+    // endregion import
     override fun tracks(n: Int): String {
         val word = when {
             n % 100 in 11..14 -> "треків"
