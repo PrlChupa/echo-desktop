@@ -64,6 +64,14 @@ class Settings(private val file: File) {
             save()
         }
 
+    /** The smooth transition between tracks, in seconds (see Crossfade.kt); off (0) until picked. */
+    var crossfade: Int
+        get() = props.getProperty("crossfade")?.toIntOrNull()?.takeIf { it in TrackFade.choices } ?: 0
+        set(value) {
+            props.setProperty("crossfade", value.toString())
+            save()
+        }
+
     /** Where the island was dragged to: the middle of its top edge, on screen; null: top centre. */
     var islandAt: Pair<Int, Int>?
         get() {

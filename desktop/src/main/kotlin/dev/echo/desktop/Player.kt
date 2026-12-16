@@ -12,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import uk.co.caprica.vlcj.factory.MediaPlayerFactory
 import uk.co.caprica.vlcj.factory.discovery.NativeDiscovery
+import uk.co.caprica.vlcj.player.base.Equalizer
 import uk.co.caprica.vlcj.player.base.MediaPlayer
 import uk.co.caprica.vlcj.player.base.MediaPlayerEventAdapter
 
@@ -61,7 +63,10 @@ class Player private constructor(
 ) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val player: MediaPlayer = factory.mediaPlayers().newMediaPlayer()
+    /** The player whose track the state shows; during a crossfade, the incoming one. */
+    @Volatile private var player: MediaPlayer = factory.mediaPlayers().newMediaPlayer()
+    /** Every native player: the main one, and a second once a crossfade has needed it. */
+    private val players = mutableListOf(player)
     private val _state = MutableStateFlow(PlayerState())
     val state: StateFlow<PlayerState> = _state.asStateFlow()
     private var loadJob: Job? = null
@@ -90,10 +95,50 @@ class Player private constructor(
      */
     var onLeave: ((track: Track, completed: Boolean, skipped: Boolean) -> Unit)? = null
 
+    /**
+     * How long one track fades into the next when it plays to its end; 0: no fade, the next
+     * one starts as the last one ends. Takes effect from the next track that starts.
+     */
+    @Volatile var crossfadeMs: Long = 0
+
+    /** Guards [pending] and [fade]. Never taken inside [native] or from VLC's callbacks. */
+    private val fadeLock = Any()
+    /** The next track warming up on the second player, paused, until its fade begins. */
+    @Volatile private var pending: Pending? = null
+    /** The fade under way: the last track going quiet as the next one comes up. */
+    @Volatile private var fade: Fade? = null
+    /** Each player's own gain, for fading (see [CrossfadeCurve]); none while crossfade is off. */
+    private val equalizers = HashMap<MediaPlayer, Equalizer>()
+    /** Players whose track began with their gain in place: only those can fade out without a click. */
+    private val fadeable = HashSet<MediaPlayer>()
+    /** Counts the tracks started, so a crossfade is tried once per track, not on every tick. */
+    @Volatile private var started = 0
+    @Volatile private var triedFor = -1
+
+    private class Pending(val mp: MediaPlayer, val fromId: String, val track: Track, val fadeMs: Long) {
+        /** Opened and paused on its first moment: ready to start without a wait. */
+        @Volatile var ready = false
+        /** Told to play: its "playing" begins the fade. */
+        @Volatile var go = false
+    }
+
+    private class Fade(val out: MediaPlayer, val into: MediaPlayer, val ms: Long) {
+        var job: Job? = null
+    }
+
     init {
-        player.events().addMediaPlayerEventListener(object : MediaPlayerEventAdapter() {
+        listen(player)
+    }
+
+    private fun listen(mp: MediaPlayer) {
+        mp.events().addMediaPlayerEventListener(object : MediaPlayerEventAdapter() {
             override fun playing(mediaPlayer: MediaPlayer) {
                 if (muted) mediaPlayer.audio().setMute(true)
+                if (mediaPlayer !== player) {
+                    val p = pending
+                    if (p != null && p.mp === mediaPlayer && p.go) mediaPlayer.submit { beginFade(p) }
+                    return
+                }
                 // Some audio outputs start each new stream at their own level: put ours back.
                 mediaPlayer.audio().setVolume(_state.value.volume)
                 retriedId = null
@@ -102,27 +147,45 @@ class Player private constructor(
                 _state.update { it.copy(playing = true, loading = false, error = null) }
             }
 
-            override fun paused(mediaPlayer: MediaPlayer) = _state.update { it.copy(playing = false) }
+            override fun paused(mediaPlayer: MediaPlayer) {
+                if (mediaPlayer === player) return _state.update { it.copy(playing = false) }
+                pending?.takeIf { it.mp === mediaPlayer }?.ready = true
+            }
 
             // VLC tells the time many times a second; each change redraws the player bar (and the
             // glass over it). Full graphics take every one. Light graphics a few a second, which
             // is all the bar needs on a weak computer: what must move smoothly (the equalizer)
             // counts on from the last report by itself.
             override fun timeChanged(mediaPlayer: MediaPlayer, newTime: Long) {
+                if (mediaPlayer !== player) return
                 val shown = _state.value.positionMs
                 if (!Graphics.lite || newTime < shown || newTime - shown >= TIME_STEP_MS) {
                     _state.update { it.copy(positionMs = newTime) }
                 }
+                watchTheEnd(mediaPlayer, newTime)
             }
 
-            override fun lengthChanged(mediaPlayer: MediaPlayer, newLength: Long) =
-                _state.update { it.copy(lengthMs = newLength) }
+            override fun lengthChanged(mediaPlayer: MediaPlayer, newLength: Long) {
+                if (mediaPlayer === player) _state.update { it.copy(lengthMs = newLength) }
+            }
 
             // libVLC forbids calling the player from its own callback thread, hence submit().
-            override fun finished(mediaPlayer: MediaPlayer) = mediaPlayer.submit { advance(auto = true) }
+            override fun finished(mediaPlayer: MediaPlayer) {
+                if (mediaPlayer === player) mediaPlayer.submit { advance(auto = true) } else leftBehind(mediaPlayer)
+            }
 
             // Now and then VLC can't open a stream URL; a fresh one usually works.
             override fun error(mediaPlayer: MediaPlayer) {
+                if (mediaPlayer !== player) return leftBehind(mediaPlayer)
+                if (pending != null || fade != null) {
+                    // Ending a fade stops a player: not from VLC's own thread.
+                    mediaPlayer.submit { if (mediaPlayer === player) settle(); retry() }
+                } else {
+                    retry()
+                }
+            }
+
+            private fun retry() {
                 val s = _state.value
                 val track = s.current ?: return
                 YouTube.invalidate(track.id)
@@ -134,6 +197,12 @@ class Player private constructor(
                 }
             }
         })
+    }
+
+    /** The second player ended or failed: a fading track is over, a warming one is given up. */
+    private fun leftBehind(mp: MediaPlayer) {
+        fade?.takeIf { it.out === mp }?.let { f -> mp.submit { endFade(f) } }
+        pending?.takeIf { it.mp === mp }?.let { p -> mp.submit { synchronized(fadeLock) { drop(p) } } }
     }
 
     /** Plays [track] with [queue] around it. With a [source] the queue never ends: it asks for more as it runs low. */
@@ -198,6 +267,7 @@ class Player private constructor(
 
     /** Stops and empties the queue. Shuffle and repeat stay as they are. */
     fun clear() {
+        settle()
         reportLeave(auto = false)
         source = null
         unshuffled = null
@@ -259,20 +329,9 @@ class Player private constructor(
 
     private fun load(queue: List<Track>, index: Int) {
         val track = queue.getOrNull(index) ?: return
-        _state.update {
-            PlayerState(
-                queue = queue,
-                index = index,
-                loading = true,
-                lengthMs = track.durationSec * 1000,
-                endless = source != null,
-                // Settings carry over from track to track; without this the volume fell back to
-                // the default 100 on every new track, and VLC was set to it as the track began.
-                shuffle = it.shuffle,
-                repeat = it.repeat,
-                volume = it.volume,
-            )
-        }
+        settle()
+        started++
+        _state.update { fresh(it, queue, index, track) }
         loadJob?.cancel()
         loadJob = scope.launch {
             val url = runCatching { resolve(track.id) }.getOrElse { e ->
@@ -280,10 +339,208 @@ class Player private constructor(
                 return@launch
             }
             // The URL lookup blocks and ignores cancellation, so check again before touching VLC.
-            native { if (isActive) player.media().play(url, ":http-user-agent=${OkHttpDownloader.USER_AGENT}", ":no-video") }
+            native {
+                if (isActive) {
+                    val mp = player
+                    gainFor(mp, crossfadeMs > 0, 0f)
+                    mp.media().play(url, ":http-user-agent=${OkHttpDownloader.USER_AGENT}", ":no-video")
+                }
+            }
         }
         extendIfLow()
     }
+
+    /** The state as [track] at [index] of [queue] begins. */
+    private fun fresh(st: PlayerState, queue: List<Track>, index: Int, track: Track) = PlayerState(
+        queue = queue,
+        index = index,
+        loading = true,
+        lengthMs = track.durationSec * 1000,
+        endless = source != null,
+        // Settings carry over from track to track; without this the volume fell back to
+        // the default 100 on every new track, and VLC was set to it as the track began.
+        shuffle = st.shuffle,
+        repeat = st.repeat,
+        volume = st.volume,
+    )
+
+    /**
+     * Before [mp] opens a track: gives it its own gain, at [db], when it may fade, or takes the
+     * gain away when it won't (then its sound path is exactly VLC's own). Call inside [native].
+     */
+    private fun gainFor(mp: MediaPlayer, on: Boolean, db: Float) {
+        if (on) {
+            val eq = equalizers.getOrPut(mp) { factory.equalizer().newEqualizer() }
+            eq.setPreamp(db)
+            if (mp.audio().equalizer() !== eq) mp.audio().setEqualizer(eq)
+            fadeable += mp
+        } else {
+            if (equalizers.remove(mp) != null) mp.audio().setEqualizer(null)
+            fadeable -= mp
+        }
+    }
+
+    /** Where a track playing to its end goes next, when that's another track; null otherwise. */
+    private fun naturalNext(s: PlayerState): Int? {
+        val repeat = if (source != null) Repeat.Off else s.repeat
+        return when {
+            s.current == null || repeat == Repeat.One -> null
+            s.index + 1 < s.queue.size -> s.index + 1
+            repeat == Repeat.All && s.queue.size > 1 -> 0
+            else -> null
+        }
+    }
+
+    /**
+     * Called as the active track plays: near its end, warms the next track up on the second
+     * player, paused, and starts it as the fade is due. Runs on VLC's callback thread, so it
+     * only looks and hands the work on.
+     */
+    private fun watchTheEnd(mp: MediaPlayer, time: Long) {
+        val settingMs = crossfadeMs
+        if (settingMs <= 0 || fade != null) return
+        val s = _state.value
+        if (!s.playing || s.lengthMs <= 0) return
+        val remaining = s.lengthMs - time
+        val p = pending
+        if (p == null) {
+            if (remaining <= settingMs + PRELOAD_MS && triedFor != started) {
+                triedFor = started
+                val token = started
+                scope.launch { preload(token) }
+            }
+        } else if (!p.go && remaining <= p.fadeMs) {
+            p.go = true
+            mp.submit { startIncoming(p) }
+        }
+    }
+
+    private fun preload(token: Int) {
+        val s = _state.value
+        val from = s.current ?: return
+        val next = naturalNext(s) ?: return
+        val track = s.queue[next]
+        val fadeMs = CrossfadeCurve.lengthMs(crossfadeMs, s.lengthMs, track.durationSec * 1000L)
+        if (fadeMs <= 0 || track.id == from.id) return
+        val url = runCatching { resolve(track.id) }.getOrNull() ?: return
+        synchronized(fadeLock) {
+            if (token != started || pending != null || fade != null) return
+            val out = player
+            val ok = native {
+                if (out !in fadeable) return@native false
+                val mp = players.firstOrNull { it !== out } ?: factory.mediaPlayers().newMediaPlayer().also {
+                    players += it
+                    listen(it)
+                }
+                // The level and silence it starts at are its own until it plays: give it ours.
+                mp.audio().setVolume(s.volume)
+                if (muted) mp.audio().setMute(true)
+                gainFor(mp, true, CrossfadeCurve.FLOOR_DB)
+                pending = Pending(mp, from.id, track, fadeMs)
+                mp.media().play(url, ":http-user-agent=${OkHttpDownloader.USER_AGENT}", ":no-video", ":start-paused")
+                true
+            }
+            if (ok != true) pending = null
+        }
+    }
+
+    /** True while [p] still follows what plays: the listener hasn't moved on, paused or changed the queue. */
+    private fun stillNext(p: Pending): Boolean {
+        val s = _state.value
+        if (!s.playing || s.current?.id != p.fromId) return false
+        val next = naturalNext(s) ?: return false
+        return s.queue[next].id == p.track.id
+    }
+
+    private fun startIncoming(p: Pending) {
+        synchronized(fadeLock) {
+            if (pending !== p) return
+            // Not opened in time (a slow network), or turned off meanwhile: the plain way, after this one ends.
+            if (!p.ready || crossfadeMs <= 0 || !stillNext(p)) return drop(p)
+            native { p.mp.controls().play() }
+        }
+    }
+
+    /**
+     * The next track has begun: from here the state shows it, as a fade begins (as Spotify does),
+     * and the last one is counted as played to the end. Then the two cross over.
+     */
+    private fun beginFade(p: Pending): Unit = synchronized(fadeLock) {
+        if (pending !== p) return
+        if (!stillNext(p)) return drop(p)
+        pending = null
+        val s = _state.value
+        val next = naturalNext(s)!!
+        val remaining = s.lengthMs - s.positionMs
+        reportLeave(auto = true)
+        val out = player
+        player = p.mp
+        started++
+        val length = native { p.mp.status().length() }?.takeIf { it > 0 } ?: (p.track.durationSec * 1000L)
+        val time = native { p.mp.status().time() }?.coerceAtLeast(0) ?: 0
+        retriedId = null
+        failuresInRow = 0
+        startedId = p.track.id
+        _state.update {
+            fresh(it, it.queue, next, p.track).copy(loading = false, playing = true, lengthMs = length, positionMs = time)
+        }
+        native { p.mp.audio().setVolume(s.volume) }
+        val f = Fade(out, p.mp, remaining.coerceIn(MIN_TAIL_MS, p.fadeMs))
+        fade = f
+        f.job = scope.launch {
+            val begun = System.currentTimeMillis()
+            while (isActive) {
+                val progress = (System.currentTimeMillis() - begun).toFloat() / f.ms
+                if (progress >= 1f) break
+                val (outGain, inGain) = CrossfadeCurve.gains(progress)
+                native {
+                    if (fade !== f) return@native // cut short meanwhile: leave the levels it set
+                    equalizers[f.out]?.setPreamp(CrossfadeCurve.preampDb(outGain))
+                    equalizers[f.into]?.setPreamp(CrossfadeCurve.preampDb(inGain))
+                }
+                delay(FADE_TICK_MS)
+            }
+            endFade(f)
+        }
+        extendIfLow()
+    }
+
+    /** The fade is over (or cut short): the last track stops, the new one is at full level. */
+    private fun endFade(f: Fade): Unit = synchronized(fadeLock) {
+        if (fade !== f) return
+        fade = null
+        f.job?.cancel()
+        native {
+            f.out.controls().stop()
+            equalizers[f.out]?.setPreamp(0f)
+            equalizers[f.into]?.setPreamp(0f)
+        }
+    }
+
+    /** Gives up the warming track. Call holding [fadeLock]. */
+    private fun drop(p: Pending) {
+        if (pending !== p) return
+        pending = null
+        native { p.mp.controls().stop() }
+    }
+
+    /**
+     * The listener does something (skips, seeks, pauses): any fade ends at once, with the new
+     * track playing on its own at full level, and a track warming up is given up.
+     */
+    private fun settle() {
+        if (pending == null && fade == null) return
+        synchronized(fadeLock) {
+            pending?.let(::drop)
+            fade?.let(::endFade)
+        }
+    }
+
+    /** A fade is under way. For tests. */
+    internal val fading: Boolean get() = fade != null
+
+    /** How many native players are playing right now. For tests. */
+    internal fun playingCount(): Int = native { players.count { it.status().isPlaying } } ?: 0
 
     /**
      * The current track won't play (removed from YouTube, blocked in this country, a stream that
@@ -366,10 +623,12 @@ class Player private constructor(
 
     /** Pauses if it plays; otherwise nothing. */
     fun pause() {
+        settle()
         if (_state.value.playing) native { player.controls().setPause(true) }
     }
 
     fun toggle() {
+        settle()
         val s = _state.value
         when {
             s.current == null -> Unit
@@ -382,6 +641,7 @@ class Player private constructor(
     fun next() = advance(auto = false)
 
     private fun advance(auto: Boolean) {
+        settle()
         val s = _state.value
         val repeat = if (source != null) Repeat.Off else s.repeat // an endless queue never repeats
         when {
@@ -421,7 +681,8 @@ class Player private constructor(
         val v = volume.coerceIn(0, 100)
         if (v > 0) unmutedVolume = v
         _state.update { it.copy(volume = v) }
-        native { player.audio().setVolume(v) }
+        // One audio session for both players, but each keeps the level it starts its next track at.
+        native { players.forEach { it.audio().setVolume(v) } }
     }
 
     /** Silence, and back to the level it had before. */
@@ -431,6 +692,7 @@ class Player private constructor(
     @Volatile private var unmutedVolume = 100
 
     fun seek(ms: Long) {
+        settle()
         native { player.controls().setTime(ms) }
         _state.update { it.copy(positionMs = ms) }
     }
@@ -443,7 +705,9 @@ class Player private constructor(
             if (released) return
             released = true
             scope.cancel()
-            player.release()
+            pending = null
+            fade = null
+            players.forEach { it.release() }
             factory.release()
         }
     }
@@ -506,6 +770,12 @@ class Player private constructor(
         const val MAX_FAILURES_IN_ROW = 3
         /** With light graphics the position on screen moves on in steps this long (see timeChanged). */
         const val TIME_STEP_MS = 200L
+        /** The next track starts opening this long before its fade is due, so it's ready on time. */
+        const val PRELOAD_MS = 10_000L
+        /** A fade that begins later than planned still lasts at least this long. */
+        const val MIN_TAIL_MS = 300L
+        /** How often the levels move during a fade. */
+        const val FADE_TICK_MS = 40L
 
         /** Null when libVLC was not found on this computer. [muted] is for tests. */
         fun create(muted: Boolean = false, resolve: (String) -> String = YouTube::audioUrl): Player? {

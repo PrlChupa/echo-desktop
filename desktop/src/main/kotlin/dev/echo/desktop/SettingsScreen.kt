@@ -246,6 +246,20 @@ fun SettingsScreen(bottomInset: Dp = 0.dp, player: Player? = null) {
                 }
 
                 Spacer(Modifier.height(28.dp))
+                Group(S.playback) {
+                    SettingRow(S.crossfade, S.crossfadeHint) {
+                        SegmentedControl(
+                            options = TrackFade.choices,
+                            selected = TrackFade.seconds,
+                            label = { if (it == 0) S.crossfadeOff else S.crossfadeSeconds(it) },
+                            onSelect = { TrackFade.seconds = it },
+                            modifier = Modifier.width(320.dp),
+                            tag = "crossfade",
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(28.dp))
                 Group(S.help) { ReportProblem(player) }
 
                 Spacer(Modifier.height(28.dp))

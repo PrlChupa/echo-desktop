@@ -204,6 +204,8 @@ private fun start() {
     Graphics.lite = settings.liteGraphics
     Island.on = settings.island
     DiscordStatus.on = settings.discord
+    TrackFade.seconds = settings.crossfade
+    player?.crossfadeMs = TrackFade.seconds * 1000L
     BackdropImage.path = settings.backdrop
     Me.name = settings.profileName
     Me.avatar = settings.avatar
@@ -288,6 +290,12 @@ private fun start() {
         LaunchedEffect(Unit) { snapshotFlow { Graphics.lite }.drop(1).collect { settings.liteGraphics = it } }
         LaunchedEffect(Unit) { snapshotFlow { Island.on }.drop(1).collect { settings.island = it } }
         LaunchedEffect(Unit) { snapshotFlow { DiscordStatus.on }.drop(1).collect { settings.discord = it } }
+        LaunchedEffect(Unit) {
+            snapshotFlow { TrackFade.seconds }.drop(1).collect {
+                settings.crossfade = it
+                player?.crossfadeMs = it * 1000L
+            }
+        }
         LaunchedEffect(Unit) { snapshotFlow { BackdropImage.path }.drop(1).collect { settings.backdrop = it } }
         LaunchedEffect(Unit) { snapshotFlow { Me.name }.drop(1).collect { settings.profileName = it } }
         LaunchedEffect(Unit) { snapshotFlow { Me.avatar }.drop(1).collect { settings.avatar = it } }
