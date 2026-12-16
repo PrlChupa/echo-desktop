@@ -70,6 +70,24 @@ class SettingsTest {
         }
     }
 
+    /** The smooth transition is off until picked; only the offered lengths are taken back from the file. */
+    @Test
+    fun theSettingIsRemembered() {
+        val file = File.createTempFile("settings", ".properties").apply { delete() }
+        try {
+            assertEquals(0, Settings(file).crossfade)
+            Settings(file).crossfade = 6
+            assertEquals(6, Settings(file).crossfade)
+            file.writeText("crossfade=7\n")
+            assertEquals(0, Settings(file).crossfade)
+            file.writeText("crossfade=soon\n")
+            assertEquals(0, Settings(file).crossfade)
+            assertEquals(listOf(0, 3, 6, 10), TrackFade.choices)
+        } finally {
+            file.delete()
+        }
+    }
+
     @Test
     fun languageFollowsTheSystemUntilPicked() {
         assertEquals(Language.Ru, Language.ofSystem(java.util.Locale.forLanguageTag("ru-RU")))

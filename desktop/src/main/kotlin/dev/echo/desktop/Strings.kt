@@ -60,6 +60,11 @@ abstract class Strings {
     abstract val islandHint: String
     abstract val islandOff: String
     abstract val islandOn: String
+    abstract val playback: String
+    abstract val crossfade: String
+    abstract val crossfadeHint: String
+    abstract val crossfadeOff: String
+    abstract fun crossfadeSeconds(n: Int): String
     abstract val about: String
     abstract fun version(v: String): String
     abstract val allVersions: String
