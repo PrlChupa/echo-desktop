@@ -216,6 +216,17 @@ fun SettingsScreen(bottomInset: Dp = 0.dp, player: Player? = null) {
                         )
                     }
                     Hairline()
+                    SettingRow(S.coverTint, S.coverTintHint) {
+                        SegmentedControl(
+                            options = listOf(false, true),
+                            selected = CoverTint.on,
+                            label = { if (it) S.islandOn else S.islandOff },
+                            onSelect = { CoverTint.on = it },
+                            modifier = Modifier.width(240.dp),
+                            tag = "cover-tint",
+                        )
+                    }
+                    Hairline()
                     SettingRow(S.island, S.islandHint) {
                         SegmentedControl(
                             options = listOf(false, true),

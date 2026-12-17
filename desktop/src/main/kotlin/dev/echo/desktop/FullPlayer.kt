@@ -82,7 +82,7 @@ fun rememberPlayerSheetState(): PlayerSheetState {
     return remember { PlayerSheetState(scope) }
 }
 
-/** The cover large, in its own grey light, with everything needed to listen beside it. */
+/** The cover large, in its own grey light (tinted with its color, if that's on), with everything needed to listen beside it. */
 @Composable
 fun FullPlayer(
     state: PlayerState,
@@ -100,6 +100,8 @@ fun FullPlayer(
     }
     // Like Apple Music: the cover steps back while paused and springs forward on play.
     val artScale by animateFloatAsState(if (state.playing || state.loading) 1f else 0.86f, Motion.lively(), label = "art")
+    // The cover's color from the top down to the theme's own background; plain when off or grey.
+    val tone = coverTone(track)
 
     Box(
         Modifier
@@ -107,6 +109,7 @@ fun FullPlayer(
             .onSizeChanged { sheet.heightPx = it.height.toFloat().coerceAtLeast(1f) }
             .graphicsLayer { translationY = sheet.offset.value * sheet.heightPx }
             .background(Ink.Background)
+            .background(Brush.verticalGradient(0f to tone, 0.85f to Ink.Background))
             .draggable(
                 orientation = Orientation.Vertical,
                 state = rememberDraggableState { delta -> sheet.dragBy(delta) },
@@ -127,7 +130,7 @@ fun FullPlayer(
         Box(
             Modifier
                 .fillMaxSize()
-                .background(Brush.verticalGradient(listOf(Ink.Background.copy(alpha = 0.3f), Ink.Background.copy(alpha = 0.85f)))),
+                .background(Brush.verticalGradient(listOf(tone.copy(alpha = 0.3f), Ink.Background.copy(alpha = 0.85f)))),
         )
 
         IconAction(

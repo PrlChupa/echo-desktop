@@ -18,6 +18,8 @@ object TrStrings : Strings() {
     override val islandHint = "Echo arka plandayken ekranın üstünde küçük bir oynatıcı. Üzerine gelince açılır"
     override val islandOff = "Kapalı"
     override val islandOn = "Açık"
+    override val coverTint = "Kapak rengi"
+    override val coverTintHint = "Oynatıcının arka planı çalan kapağın rengine hafifçe bürünür"
     override val discord = "Discord durumu"
     override val discordHint = "Discord'daki arkadaşlarına ne dinlediğini gösterir. Duraklatınca gizlenir"
     override val discordButton = "YouTube'da dinle"
