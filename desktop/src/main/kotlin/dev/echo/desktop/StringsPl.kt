@@ -18,8 +18,6 @@ object PlStrings : Strings() {
     override val islandHint = "Mały odtwarzacz u góry ekranu, gdy Echo działa w tle. Rozwija się po najechaniu"
     override val islandOff = "Wył."
     override val islandOn = "Wł."
-    override val coverTint = "Kolor okładki"
-    override val coverTintHint = "Tło odtwarzacza delikatnie przybiera kolor bieżącej okładki"
     override val discord = "Status w Discordzie"
     override val discordHint = "Pokazuje znajomym na Discordzie, czego słuchasz. Znika podczas pauzy"
     override val discordButton = "Słuchaj w YouTube"

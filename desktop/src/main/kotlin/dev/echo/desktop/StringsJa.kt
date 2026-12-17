@@ -18,8 +18,6 @@ object JaStrings : Strings() {
     override val islandHint = "Echo がバックグラウンドのとき画面上部に小さなプレーヤーを表示。マウスを重ねると開きます"
     override val islandOff = "オフ"
     override val islandOn = "オン"
-    override val coverTint = "ジャケットの色"
-    override val coverTintHint = "プレーヤーの背景が再生中のジャケットの色にほんのり染まります"
     override val discord = "Discord ステータス"
     override val discordHint = "再生中の曲を Discord のフレンドに表示します。一時停止中は非表示"
     override val discordButton = "YouTube で聴く"

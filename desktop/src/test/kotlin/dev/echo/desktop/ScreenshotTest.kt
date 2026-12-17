@@ -179,34 +179,6 @@ class ScreenshotTest {
         }
     }
 
-    /** The full player and the main window washed in a cover's color, dark and light. Covers are offline: the color is given. */
-    @Test
-    fun coverTint() = runDesktopComposeUiTest(1400, 960) {
-        try {
-            // Offline, the player skips through the queue: every track has the same cover color.
-            tracks.forEach { CoverTint.remember(it.id, 0xC0392B) }
-            setContent { App(library, player, Wave(library)) }
-            runOnIdle { player.play(tracks[1], tracks) }
-            mainClock.advanceTimeBy(1500)
-            onNodeWithTag("cover-glow").assertExists()
-            shot("24-cover-tint-window")
-            onNodeWithContentDescription("Открыть плеер").performClick()
-            mainClock.advanceTimeBy(1500)
-            shot("25-cover-tint-player")
-            runOnIdle { Ink.mode = ThemeMode.Light }
-            mainClock.advanceTimeBy(1500)
-            shot("26-cover-tint-player-light")
-            // Off: back to black and white.
-            runOnIdle { CoverTint.on = false }
-            mainClock.advanceTimeBy(1500)
-            onNodeWithTag("cover-glow").assertDoesNotExist()
-        } finally {
-            Ink.mode = ThemeMode.Dark
-            CoverTint.on = true
-            tracks.forEach { CoverTint.forget(it.id) }
-        }
-    }
-
     /** The island in each of its shapes, on a grey desktop-like backdrop. */
     @Test
     fun island() = runDesktopComposeUiTest(440, 200) {

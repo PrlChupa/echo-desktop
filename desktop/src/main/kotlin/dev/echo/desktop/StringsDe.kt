@@ -18,8 +18,6 @@ object DeStrings : Strings() {
     override val islandHint = "Ein kleiner Player oben am Bildschirm, solange Echo im Hintergrund ist. Öffnet sich beim Darüberfahren"
     override val islandOff = "Aus"
     override val islandOn = "An"
-    override val coverTint = "Farbe des Covers"
-    override val coverTintHint = "Der Hintergrund des Players nimmt leicht die Farbe des aktuellen Covers an"
     override val discord = "Discord-Status"
     override val discordHint = "Zeigt deinen Freunden auf Discord, was gerade läuft. Bei Pause ausgeblendet"
     override val discordButton = "Auf YouTube anhören"

@@ -18,8 +18,6 @@ object EnStrings : Strings() {
     override val islandHint = "A small player at the top of the screen while Echo is in the background. Opens on hover"
     override val islandOff = "Off"
     override val islandOn = "On"
-    override val coverTint = "Cover color"
-    override val coverTintHint = "The player's background takes on a soft shade of the current cover"
     override val discord = "Discord status"
     override val discordHint = "Shows your friends on Discord what's playing. Hidden while paused"
     override val discordButton = "Listen on YouTube"

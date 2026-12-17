@@ -209,8 +209,6 @@ object Motion {
     fun <T> sheet(): FiniteAnimationSpec<T> = spring(dampingRatio = 0.86f, stiffness = stiffness(0.34f))
     fun <T> lively(): FiniteAnimationSpec<T> = spring(dampingRatio = 0.72f, stiffness = stiffness(0.4f))
     fun <T> press(): FiniteAnimationSpec<T> = spring(dampingRatio = 1f, stiffness = stiffness(0.1f))
-    /** Ambient changes nobody asked for (the cover's color behind the player): unhurried, no edge. */
-    fun <T> slow(): FiniteAnimationSpec<T> = spring(dampingRatio = 1f, stiffness = stiffness(0.75f))
 }
 
 /**

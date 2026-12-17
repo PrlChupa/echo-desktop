@@ -18,8 +18,6 @@ object UkStrings : Strings() {
     override val islandHint = "Маленький плеєр угорі екрана, поки Echo у фоні. Розкривається при наведенні"
     override val islandOff = "Вимк"
     override val islandOn = "Увімк"
-    override val coverTint = "Колір обкладинки"
-    override val coverTintHint = "Тло плеєра м’яко забарвлюється в колір поточної обкладинки"
     override val discord = "Статус у Discord"
     override val discordHint = "Показує друзям у Discord, що зараз грає. На паузі статус зникає"
     override val discordButton = "Слухати на YouTube"

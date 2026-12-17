@@ -18,8 +18,6 @@ object KoStrings : Strings() {
     override val islandHint = "Echo가 백그라운드에 있을 때 화면 위쪽에 작은 플레이어를 보여 줍니다. 마우스를 올리면 펼쳐집니다"
     override val islandOff = "끔"
     override val islandOn = "켬"
-    override val coverTint = "앨범 커버 색"
-    override val coverTintHint = "플레이어 배경이 지금 재생 중인 커버의 색으로 은은하게 물듭니다"
     override val discord = "Discord 상태"
     override val discordHint = "지금 재생 중인 곡을 Discord 친구에게 보여 줍니다. 일시 정지 중에는 숨겨집니다"
     override val discordButton = "YouTube에서 듣기"

@@ -260,8 +260,6 @@ fun App(
             Box(Modifier.fillMaxSize().background(Ink.Background)) {
                 // Your own picture behind the app, if you chose one (see Backdrop.kt).
                 Backdrop()
-                // Or, without one, a faint wash of the cover's color at the top (see CoverTint.kt).
-                CoverGlow(state.current)
                 Row(Modifier.fillMaxSize().scrubFocus().then(if (haze != null) Modifier.hazeSource(haze) else Modifier)) {
                     Sidebar(
                         screen = screen,

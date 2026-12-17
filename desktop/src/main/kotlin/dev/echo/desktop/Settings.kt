@@ -56,14 +56,6 @@ class Settings(private val file: File) {
             save()
         }
 
-    /** The background takes the cover's color (see CoverTint.kt); on until turned off. */
-    var coverTint: Boolean
-        get() = props.getProperty("coverTint")?.toBooleanStrictOrNull() ?: true
-        set(value) {
-            props.setProperty("coverTint", value.toString())
-            save()
-        }
-
     /** "Listening to …" in Discord (see Discord.kt); on until turned off. */
     var discord: Boolean
         get() = props.getProperty("discord")?.toBooleanStrictOrNull() ?: true

@@ -18,8 +18,6 @@ object EsStrings : Strings() {
     override val islandHint = "Un reproductor pequeño arriba de la pantalla mientras Echo está en segundo plano. Se abre al pasar el ratón"
     override val islandOff = "No"
     override val islandOn = "Sí"
-    override val coverTint = "Color de la portada"
-    override val coverTintHint = "El fondo del reproductor toma un tono suave de la portada actual"
     override val discord = "Estado en Discord"
     override val discordHint = "Muestra a tus amigos en Discord lo que suena. Se oculta en pausa"
     override val discordButton = "Escuchar en YouTube"

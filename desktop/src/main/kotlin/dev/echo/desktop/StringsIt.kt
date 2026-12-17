@@ -18,8 +18,6 @@ object ItStrings : Strings() {
     override val islandHint = "Un piccolo player in cima allo schermo mentre Echo è in secondo piano. Si apre al passaggio del mouse"
     override val islandOff = "No"
     override val islandOn = "Sì"
-    override val coverTint = "Colore della copertina"
-    override val coverTintHint = "Lo sfondo del player assume una tinta tenue della copertina attuale"
     override val discord = "Stato su Discord"
     override val discordHint = "Mostra ai tuoi amici su Discord cosa stai ascoltando. Nascosto in pausa"
     override val discordButton = "Ascolta su YouTube"

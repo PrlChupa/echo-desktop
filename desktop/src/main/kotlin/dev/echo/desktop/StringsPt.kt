@@ -18,8 +18,6 @@ object PtStrings : Strings() {
     override val islandHint = "Um pequeno player no topo da tela enquanto o Echo está em segundo plano. Abre ao passar o mouse"
     override val islandOff = "Não"
     override val islandOn = "Sim"
-    override val coverTint = "Cor da capa"
-    override val coverTintHint = "O fundo do player ganha um tom suave da capa atual"
     override val discord = "Status no Discord"
     override val discordHint = "Mostra aos seus amigos no Discord o que está tocando. Some na pausa"
     override val discordButton = "Ouvir no YouTube"
