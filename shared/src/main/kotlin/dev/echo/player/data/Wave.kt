@@ -64,14 +64,7 @@ class Wave(
      * thrown, so the caller can tell "YouTube is limiting us" from "no internet".
      */
     suspend fun nextBatch(size: Int = 20): List<Track> {
-        val seeds = pickSeeds(SEEDS_PER_BATCH)
-        if (seeds.isEmpty()) return emptyList()
-
-        val fetched = coroutineScope {
-            seeds.map { seed ->
-                async(Dispatchers.IO) { runCatching { mix(seed.id) } }
-            }.awaitAll()
-        }
+        val (seeds, fetched) = takePrepared() ?: fetchMixes() ?: return emptyList()
         if (fetched.all { it.isFailure }) {
             // Rate limiting says the most about what to do next, so it wins over other errors.
             throw fetched.mapNotNull { it.exceptionOrNull() }
@@ -116,6 +109,38 @@ class Wave(
         return batch
     }
 
+    /** Seeds and their mixes, fetched before they were asked for, with when. */
+    private class Prepared(val seeds: List<Track>, val mixes: List<Result<List<Track>>>, val at: Long)
+
+    @Volatile
+    private var prepared: Prepared? = null
+
+    /**
+     * Fetches the mixes the next batch is built from ahead of time (say, as the app opens), so
+     * starting the wave doesn't wait for YouTube. Used once, within [PREPARED_FOR_MS].
+     */
+    suspend fun prepare() {
+        val (seeds, mixes) = fetchMixes() ?: return
+        if (mixes.any { it.isSuccess }) prepared = Prepared(seeds, mixes, System.currentTimeMillis())
+    }
+
+    private fun takePrepared(): Pair<List<Track>, List<Result<List<Track>>>>? {
+        val p = prepared ?: return null
+        prepared = null
+        return if (System.currentTimeMillis() - p.at < PREPARED_FOR_MS) p.seeds to p.mixes else null
+    }
+
+    private suspend fun fetchMixes(): Pair<List<Track>, List<Result<List<Track>>>>? {
+        val seeds = pickSeeds(SEEDS_PER_BATCH)
+        if (seeds.isEmpty()) return null
+        val fetched = coroutineScope {
+            seeds.map { seed ->
+                async(Dispatchers.IO) { runCatching { mix(seed.id) } }
+            }.awaitAll()
+        }
+        return seeds to fetched
+    }
+
     private fun pickSeeds(count: Int): List<Track> {
         val weights = LinkedHashMap<String, Pair<Track, Double>>()
         fun add(track: Track, weight: Double) {
@@ -155,6 +180,7 @@ class Wave(
         const val MIN_DURATION = 60L
         const val MAX_DURATION = 600L
         const val RECENT_MS = 14L * 24 * 60 * 60 * 1000
+        const val PREPARED_FOR_MS = 30L * 60 * 1000
 
         private val brackets = Regex("[(\\[{][^)\\]}]*[)\\]}]")
         private val noise = Regex(

@@ -31,6 +31,9 @@ import androidx.compose.runtime.LaunchedEffect
 import com.sun.jna.Native
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -186,6 +189,11 @@ private fun start() {
     YouTube.init(OkHttpDownloader(http))
     val library = Library(File(dataDir(), "library.json"))
     val wave = Wave(library)
+    // What the first search, track and wave would otherwise wait for, asked while the window opens.
+    Thread({
+        YouTube.warmUp()
+        if (wave.hasSeeds()) kotlinx.coroutines.runBlocking { runCatching { wave.prepare() } }
+    }, "warm-up").apply { isDaemon = true }.start()
     val cache = AudioCache(
         dir = File(dataDir(), "cache/audio"),
         http = http,
@@ -279,6 +287,22 @@ private fun start() {
                 now?.let(lyrics::request)
                 next?.let(lyrics::request)
             }
+        }
+        // The tracks after this one get ready while it plays: their links looked up, and the very
+        // next one downloaded once this one is (so the two don't share a slow connection), so
+        // pressing "next" or reaching the end starts it at once.
+        LaunchedEffect(player) {
+            player?.state?.map { s -> s.current to (1..2).mapNotNull { s.queue.getOrNull(s.index + it) } }
+                ?.distinctUntilChanged()
+                ?.collectLatest { (now, ahead) ->
+                    if (now == null || ahead.isEmpty()) return@collectLatest
+                    withContext(Dispatchers.IO) {
+                        ahead.forEach { runCatching { YouTube.audioUrl(it.id) } }
+                        delay(1000) // the playing track's own download starts as the player asks for it
+                        while (cache.isDownloading(now.id)) delay(1000)
+                        cache.prefetch(ahead.first().id)
+                    }
+                }
         }
         // Music started some other way after the headphones went: they no longer bring it back.
         LaunchedEffect(player) {

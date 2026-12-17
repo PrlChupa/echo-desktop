@@ -343,12 +343,20 @@ class Player private constructor(
                 if (isActive) {
                     val mp = player
                     gainFor(mp, crossfadeMs > 0, 0f)
-                    mp.media().play(url, ":http-user-agent=${OkHttpDownloader.USER_AGENT}", ":no-video")
+                    mp.media().play(url, ":http-user-agent=${OkHttpDownloader.USER_AGENT}", ":no-video", caching(url))
                 }
             }
         }
         extendIfLow()
     }
+
+    /**
+     * How much VLC buffers before it plays. Its default, a second, is for the open internet; our
+     * own server on this computer hands the audio over as fast as it has it (and keeps a
+     * download running ahead), so a short buffer starts the sound that much sooner.
+     */
+    private fun caching(url: String): String =
+        ":network-caching=" + if (url.startsWith("http://127.0.0.1:")) LOCAL_CACHING_MS else REMOTE_CACHING_MS
 
     /** The state as [track] at [index] of [queue] begins. */
     private fun fresh(st: PlayerState, queue: List<Track>, index: Int, track: Track) = PlayerState(
@@ -437,7 +445,7 @@ class Player private constructor(
                 if (muted) mp.audio().setMute(true)
                 gainFor(mp, true, CrossfadeCurve.FLOOR_DB)
                 pending = Pending(mp, from.id, track, fadeMs)
-                mp.media().play(url, ":http-user-agent=${OkHttpDownloader.USER_AGENT}", ":no-video", ":start-paused")
+                mp.media().play(url, ":http-user-agent=${OkHttpDownloader.USER_AGENT}", ":no-video", caching(url), ":start-paused")
                 true
             }
             if (ok != true) pending = null
@@ -772,6 +780,9 @@ class Player private constructor(
         const val TIME_STEP_MS = 200L
         /** The next track starts opening this long before its fade is due, so it's ready on time. */
         const val PRELOAD_MS = 10_000L
+        /** VLC's buffer for audio from our own server, and from anywhere else (its default). */
+        const val LOCAL_CACHING_MS = 300
+        const val REMOTE_CACHING_MS = 1000
         /** A fade that begins later than planned still lasts at least this long. */
         const val MIN_TAIL_MS = 300L
         /** How often the levels move during a fade. */

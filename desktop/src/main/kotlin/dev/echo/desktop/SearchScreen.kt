@@ -183,6 +183,11 @@ class SearchState(
                 val result = withContext(Dispatchers.IO) { YouTube.search(q) }
                 page = result
                 tracks = result.tracks.distinctBy { it.id }
+                // The top results are the likeliest to be played: their audio links get looked
+                // up now, so the one clicked starts without that wait.
+                scope.launch(Dispatchers.IO) {
+                    tracks.take(PREPARED_RESULTS).forEach { runCatching { YouTube.audioUrl(it.id) } }
+                }
                 canLoadMore = result.hasMore
                 if (result.tracks.isEmpty()) error = S.nothingFound
             } catch (e: CancellationException) {
@@ -473,3 +478,6 @@ private fun HistoryRow(q: String, state: SearchState) {
         IconAction(AppIcons.Close, S.forgetSearch, size = 32.dp, iconSize = 16.dp, tint = Ink.Faint) { state.forget(q) }
     }
 }
+
+/** How many of the top search results get their audio links looked up ahead of a click. */
+private const val PREPARED_RESULTS = 3

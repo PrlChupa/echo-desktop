@@ -82,6 +82,19 @@ class AudioCacheTest {
     }
 
     @Test
+    fun prefetchedTrackIsReadFromDiskWithoutAskingAgain() {
+        val c = cache()
+        c.prefetch("next")
+        c.prefetch("next") // asked twice while on its way: still one download
+        waitFor { c.isCached("next") && !c.isDownloading("next") }
+        val asked = requests.get()
+        assertEquals(6, asked) // 5 MB and a bit, in 1 MB ranges
+        assertArrayEquals(audio, readAll(c.open("next")))
+        c.prefetch("next")
+        assertEquals(asked, requests.get())
+    }
+
+    @Test
     fun serverAnswersRangesForSeeking() {
         val server = AudioServer(cache())
         try {

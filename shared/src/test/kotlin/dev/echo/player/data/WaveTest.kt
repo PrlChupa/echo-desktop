@@ -49,4 +49,29 @@ class WaveTest {
         val e = caught(wave) ?: return fail("expected the failure to come through")
         assertEquals(IOException::class.java, e.javaClass)
     }
+
+    @Test
+    fun preparedMixesAreUsedOnceForTheNextBatch() {
+        var asked = 0
+        val wave = Wave(library(), mix = { seed -> asked++; (1..10).map { track("$seed-$it") } })
+        runBlocking { wave.prepare() }
+        val prepared = asked
+        assertTrue(prepared > 0)
+        wave.start()
+        val first = runBlocking { wave.nextBatch() }
+        assertTrue(first.isNotEmpty())
+        assertEquals(prepared, asked) // the wave started on what was fetched ahead
+        runBlocking { wave.nextBatch() }
+        assertTrue(asked > prepared) // and only once
+    }
+
+    @Test
+    fun aFailedPreparationIsNotKept() {
+        var failing = true
+        val wave = Wave(library(), mix = { seed -> if (failing) throw IOException("offline") else (1..10).map { track("$seed-$it") } })
+        runBlocking { wave.prepare() }
+        failing = false
+        wave.start()
+        assertTrue(runBlocking { wave.nextBatch() }.isNotEmpty())
+    }
 }

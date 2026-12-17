@@ -66,6 +66,21 @@ class YouTubeLiveTest {
     }
 
     @Test
+    fun quickAudioLinkPlays() {
+        val id = YouTube.search("Кино Группа крови").tracks.first().id
+        val started = System.nanoTime()
+        val url = YouTube.quickAudioUrl(id)
+        println("quick audio link in ${(System.nanoTime() - started) / 1_000_000} ms")
+        assertTrue(url != null && url.startsWith("https://"))
+        client.newCall(
+            Request.Builder().url(url!!)
+                .header("User-Agent", OkHttpDownloader.USER_AGENT)
+                .header("Range", "bytes=0-65535")
+                .build()
+        ).execute().use { assertEquals(206, it.code) }
+    }
+
+    @Test
     fun searchesResolvesAndDownloadsAudio() {
         val page = YouTube.search("Кино Группа крови")
         println("found ${page.tracks.size}, more=${page.hasMore}")

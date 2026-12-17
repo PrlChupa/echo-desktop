@@ -46,6 +46,17 @@ class AudioCache(
         return Audio.Partial(download)
     }
 
+    /**
+     * Starts downloading [id] in the background, unless it's on disk or on its way already:
+     * the track about to play is then read from disk the moment it starts.
+     */
+    fun prefetch(id: String) {
+        if (!file(id).exists()) downloads.computeIfAbsent(id) { Download(id).also { pool.execute(it) } }
+    }
+
+    /** True while [id] is being downloaded. */
+    fun isDownloading(id: String): Boolean = downloads.containsKey(id)
+
     private fun file(id: String) = File(dir, "${safe(id)}.audio")
     private fun safe(id: String) = id.replace(Regex("[^A-Za-z0-9_-]"), "_")
 
