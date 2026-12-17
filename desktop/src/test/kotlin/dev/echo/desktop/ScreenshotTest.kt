@@ -243,7 +243,7 @@ class ScreenshotTest {
     }
 
     @Test
-    fun islandLyrics() = runDesktopComposeUiTest(440, 200) {
+    fun islandShowsArtistNotLyrics() = runDesktopComposeUiTest(440, 200) {
         LyricsSource.store = LyricsStore(
             LyricsCache(File(dir, "lyrics")),
             fetch = { Lyrics.Synced(listOf(LyricLine(80_000, "Waiting for a ride in the dark, the night city grows"))) },
@@ -266,8 +266,9 @@ class ScreenshotTest {
                 }
             }
             mainClock.advanceTimeBy(800)
-            onNodeWithTag("island-lyric").assertExists()
-            shot("24-island-lyrics")
+            onNodeWithTag("island-artist").assertExists()
+            onNodeWithTag("island-lyric").assertDoesNotExist()
+            shot("24-island-artist")
         } finally {
             LyricsSource.store = null
         }

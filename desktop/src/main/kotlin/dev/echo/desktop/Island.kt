@@ -5,12 +5,9 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -194,7 +191,7 @@ private fun OpenContent(state: PlayerState, track: Track, player: Player?, onOpe
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                IslandSubtitle(state, track)
+                IslandSubtitle(track)
             }
             Spacer(Modifier.width(8.dp))
             IslandIcon(AppIcons.Wave, S.openEcho, size = 32.dp, iconSize = 18.dp, tint = IslandMuted, onClick = onOpen)
@@ -220,42 +217,18 @@ private fun OpenContent(state: PlayerState, track: Track, player: Player?, onOpe
     }
 }
 
-/**
- * Under the name: the line being sung, if the track has timed words, else the artist. Lines take
- * each other's place sliding up; one too long for the pill scrolls by once it has been read a moment.
- */
+/** Under the name: the artist. */
 @Composable
-private fun IslandSubtitle(state: PlayerState, track: Track) {
-    val lines = syncedLinesOf(track)
-    val sung = lines?.let { l -> l.getOrNull(rememberLyricIndex(l, state))?.text?.takeIf { it.isNotBlank() } }
-    val text = sung ?: track.artist
-    if (text.isBlank()) return
-    AnimatedContent(
-        targetState = text,
-        transitionSpec = {
-            (slideInVertically(Motion.smooth()) { it } + fadeIn(Motion.smooth())) togetherWith
-                (slideOutVertically(Motion.smooth()) { -it } + fadeOut(Motion.quick()))
-        },
-        label = "islandLine",
-    ) { shown ->
-        val isLine = shown == sung
-        Text(
-            shown,
-            color = if (isLine) IslandInk.copy(alpha = 0.85f) else IslandMuted,
-            fontSize = 12.sp,
-            maxLines = 1,
-            overflow = if (isLine && !Graphics.lite) TextOverflow.Clip else TextOverflow.Ellipsis,
-            modifier = Modifier
-                .testTag(if (isLine) "island-lyric" else "island-artist")
-                .then(
-                    if (isLine && !Graphics.lite) {
-                        Modifier.basicMarquee(iterations = 1, initialDelayMillis = 1200, velocity = 40.dp)
-                    } else {
-                        Modifier
-                    },
-                ),
-        )
-    }
+private fun IslandSubtitle(track: Track) {
+    if (track.artist.isBlank()) return
+    Text(
+        track.artist,
+        color = IslandMuted,
+        fontSize = 12.sp,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.testTag("island-artist"),
+    )
 }
 
 /** Elapsed, a thin bar to click or drag along, total. */
