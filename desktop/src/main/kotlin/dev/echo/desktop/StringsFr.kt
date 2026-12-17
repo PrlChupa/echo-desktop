@@ -18,6 +18,8 @@ object FrStrings : Strings() {
     override val islandHint = "Un petit lecteur en haut de l’écran quand Echo est en arrière-plan. S’ouvre au survol"
     override val islandOff = "Non"
     override val islandOn = "Oui"
+    override val coverTint = "Couleur de la pochette"
+    override val coverTintHint = "Le fond du lecteur prend une teinte douce de la pochette en cours"
     override val discord = "Statut Discord"
     override val discordHint = "Montre à vos amis sur Discord ce que vous écoutez. Masqué en pause"
     override val discordButton = "Écouter sur YouTube"

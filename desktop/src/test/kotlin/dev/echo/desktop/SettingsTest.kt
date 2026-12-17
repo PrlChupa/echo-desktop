@@ -83,6 +83,19 @@ class SettingsTest {
         }
     }
 
+    /** The cover's color is on until turned off. */
+    @Test
+    fun coverTintIsRemembered() {
+        val file = File.createTempFile("settings", ".properties").apply { delete() }
+        try {
+            assertEquals(true, Settings(file).coverTint)
+            Settings(file).coverTint = false
+            assertEquals(false, Settings(file).coverTint)
+        } finally {
+            file.delete()
+        }
+    }
+
     /** The smooth transition is off until picked; only the offered lengths are taken back from the file. */
     @Test
     fun crossfadeIsRemembered() {

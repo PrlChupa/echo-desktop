@@ -18,6 +18,8 @@ object ZhStrings : Strings() {
     override val islandHint = "Echo 在后台时，屏幕顶部显示一个小播放器。鼠标悬停时展开"
     override val islandOff = "关"
     override val islandOn = "开"
+    override val coverTint = "封面颜色"
+    override val coverTintHint = "播放器背景会染上当前封面的淡淡色调"
     override val discord = "Discord 状态"
     override val discordHint = "向 Discord 好友显示正在播放的歌曲。暂停时隐藏"
     override val discordButton = "在 YouTube 上收听"

@@ -18,6 +18,8 @@ object RuStrings : Strings() {
     override val islandHint = "Маленький плеер вверху экрана, пока Echo в фоне. Раскрывается при наведении"
     override val islandOff = "Выкл"
     override val islandOn = "Вкл"
+    override val coverTint = "Цвет обложки"
+    override val coverTintHint = "Фон плеера мягко окрашивается в цвет текущей обложки"
     override val discord = "Статус в Discord"
     override val discordHint = "Показывает друзьям в Discord, что сейчас играет. На паузе статус пропадает"
     override val discordButton = "Слушать на YouTube"
