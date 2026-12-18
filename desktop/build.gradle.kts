@@ -1,4 +1,6 @@
 import java.util.Base64
+import org.jetbrains.compose.desktop.application.dsl.AotMode
+import org.jetbrains.compose.desktop.application.dsl.JvmApplicationBuildType
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 
 // Echo for Windows: Compose for Desktop on top of the shared data layer.
@@ -44,22 +46,65 @@ dependencies {
 }
 
 /**
- * VLC, whole, inside the app: libVLC, every plugin and the Lua scripts, plus its licence and
- * credits. Taken from an installed 64-bit VLC 3 (VLC_HOME, or the usual folder); the app looks
- * for this copy first (see BundledVlc), so a listener needs nothing but Echo's installer.
+ * The VLC plugins Echo uses. Echo only plays audio (--no-video): YouTube's webm/opus and
+ * m4a/aac over https, the same files from its own cache server on http://127.0.0.1, through
+ * Windows' audio output, with an equalizer (the crossfade gain is its preamp). Everything else
+ * VLC has (video, subtitles, its own windows, discs, streaming out, Lua) stays out: 130 MB less
+ * to download and install. A plugin missing here means "no sound" for that kind of file, so
+ * check with the live tests (PlayerLiveTest, LevelsLiveTest) after changing the list.
+ */
+val vlcPlugins = listOf(
+    // Where the audio comes from: the cache server (http), YouTube (https), files on disk.
+    "access/libhttp_plugin.dll", "access/libhttps_plugin.dll", "access/libfilesystem_plugin.dll",
+    // TLS for https, and the keystores https asks for credentials (none are kept).
+    "misc/libgnutls_plugin.dll", "keystore/*",
+    // Buffering and tag skipping between the network and the demuxer.
+    "stream_filter/libprefetch_plugin.dll", "stream_filter/libcache_read_plugin.dll",
+    "stream_filter/libcache_block_plugin.dll", "stream_filter/libskiptags_plugin.dll",
+    "stream_filter/libinflate_plugin.dll",
+    // Containers: webm (mkv), m4a (mp4), ogg, raw mp3/aac (es), wav, flac.
+    "demux/libmkv_plugin.dll", "demux/libmp4_plugin.dll", "demux/libogg_plugin.dll",
+    "demux/libes_plugin.dll", "demux/libwav_plugin.dll", "demux/libflacsys_plugin.dll",
+    "packetizer/libpacketizer_mpeg4audio_plugin.dll", "packetizer/libpacketizer_mpegaudio_plugin.dll",
+    "packetizer/libpacketizer_flac_plugin.dll", "packetizer/libpacketizer_copy_plugin.dll",
+    // Decoders: opus, vorbis, aac, mp3, flac, plain PCM (also the encoder for the levels' WAV).
+    "codec/libopus_plugin.dll", "codec/libvorbis_plugin.dll", "codec/libfaad_plugin.dll",
+    "codec/libmpg123_plugin.dll", "codec/libflac_plugin.dll", "codec/libaraw_plugin.dll",
+    // The sound path: format and rate converters, channel mixers, the equalizer, tempo, the mixer.
+    "audio_filter/libaudio_format_plugin.dll", "audio_filter/libsamplerate_plugin.dll",
+    "audio_filter/libspeex_resampler_plugin.dll", "audio_filter/libugly_resampler_plugin.dll",
+    "audio_filter/libtrivial_channel_mixer_plugin.dll", "audio_filter/libsimple_channel_mixer_plugin.dll",
+    "audio_filter/libremap_plugin.dll", "audio_filter/libequalizer_plugin.dll",
+    "audio_filter/libscaletempo_plugin.dll", "audio_mixer/*",
+    // Windows' audio outputs (mmdevice with wasapi first, the older ones as a fallback).
+    "audio_output/*",
+    // The equalizer's levels (Player.levels): transcode to 16-bit PCM, written as a WAV file.
+    "stream_out/libstream_out_transcode_plugin.dll", "stream_out/libstream_out_standard_plugin.dll",
+    "mux/libmux_wav_plugin.dll", "access_output/libaccess_output_file_plugin.dll",
+)
+
+/**
+ * VLC inside the app: libVLC and the plugins above, plus its licence and credits. Taken from an
+ * installed 64-bit VLC 3 (VLC_HOME, or the usual folder); the app looks for this copy first (see
+ * BundledVlc), so a listener needs nothing but Echo's installer. Its plugin list (plugins.dat) is
+ * made on the listener's computer, for these files (BundledVlc.refreshPluginList).
  * VLC is free software (LGPL/GPL): it may be passed on like this, with COPYING.txt alongside.
  */
 val appResources = layout.buildDirectory.dir("app-resources")
 val vlcHome = providers.environmentVariable("VLC_HOME").orElse("C:/Program Files/VideoLAN/VLC")
 val bundleVlc by tasks.registering(Sync::class) {
     val home = file(vlcHome.get())
+    inputs.property("plugins", vlcPlugins)
     doFirst {
         check(File(home, "libvlc.dll").isFile) {
             "VLC 3 (64-bit) not found in $home: install it (winget install VideoLAN.VLC) or set VLC_HOME"
         }
+        val missing = vlcPlugins.filter { !it.endsWith("*") && !File(home, "plugins/$it").isFile }
+        check(missing.isEmpty()) { "Not in this VLC ($home): $missing" }
     }
     from(home) {
-        include("libvlc.dll", "libvlccore.dll", "plugins/**", "lua/**", "hrtfs/**")
+        include("libvlc.dll", "libvlccore.dll")
+        include(vlcPlugins.map { "plugins/$it" })
         include("COPYING.txt", "AUTHORS.txt", "THANKS.txt", "README.txt", "NEWS.txt")
     }
     into(appResources.map { it.dir("windows/vlc") })
@@ -79,6 +124,17 @@ compose.desktop {
             "-XX:MaxHeapFreeRatio=30",
             "-XX:G1PeriodicGCInterval=60000",
         )
+        // Faster start (AppCDS): on its first run the app writes the classes it loaded, already
+        // parsed and checked, to app/app.jsa (the install folder is the user's own, so writable);
+        // later starts map that file instead of reading and verifying hundreds of jars again.
+        // The runtime also gets the JDK's own archive (lib/server/classes.jsa), which this needs.
+        // After an update the old file no longer matches the jars, and Java then only ignores it
+        // (JDK 21 doesn't write a new one over it), so the installer deletes it (close-echo.ps1):
+        // the new version starts the usual way once and writes its own as it exits.
+        // The plugin offers this only for the release build type (with ProGuard); ours is set on
+        // the default one, which packageExe builds, through the plugin's internal getter.
+        val defaultBuildType = buildTypes.javaClass.getMethod("getDefault\$compose").invoke(buildTypes) as JvmApplicationBuildType
+        defaultBuildType.aot { mode = AotMode.AppCdsAuto }
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Exe)
             // VLC goes inside the installer (see bundleVlc): one setup, nothing else to install.
@@ -136,6 +192,10 @@ tasks.withType<org.jetbrains.compose.desktop.application.tasks.AbstractJPackageT
 tasks.withType<Test>().configureEach {
     val scratch = layout.buildDirectory.dir("test-tmp").get().asFile
     systemProperty("java.io.tmpdir", scratch.absolutePath)
+    // The live tests play with the VLC that goes into the installer (only its chosen plugins),
+    // not the whole one installed on this computer.
+    dependsOn(bundleVlc)
+    systemProperty("compose.application.resources.dir", appResources.get().dir("windows").asFile.absolutePath)
     doFirst {
         scratch.deleteRecursively()
         scratch.mkdirs()
@@ -144,3 +204,12 @@ tasks.withType<Test>().configureEach {
 
 // The app's own resources (VLC) are copied in before every run and every installer.
 tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(bundleVlc) }
+
+// The JDK's archive comes twice (see aot above): classes_nocoops.jsa is for heaps over 32 GB,
+// which -Xmx768m never is. 12 MB less to install.
+tasks.matching { it.name == "createRuntimeImage" }.configureEach {
+    doLast {
+        fileTree(layout.buildDirectory.dir("compose/tmp/main/runtime")) { include("bin/server/classes_nocoops.jsa") }
+            .forEach { it.delete() }
+    }
+}
