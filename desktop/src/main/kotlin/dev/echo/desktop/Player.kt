@@ -351,6 +351,36 @@ class Player private constructor(
     }
 
     /**
+     * The audio of [id] is about to be swapped for another stream of it ([swap], e.g. a lighter
+     * one for a slow connection). If it's the track playing, VLC lets go of the old stream first
+     * (else it would read its end as the track's), then opens the new one where it was, paused
+     * if it was paused. Any other track is just swapped. Call off VLC's own threads.
+     */
+    fun reopen(id: String, swap: () -> Unit) {
+        val s = _state.value
+        if (s.current?.id != id) return swap()
+        settle()
+        val wasPaused = !s.playing && !s.loading
+        val at = native {
+            val ms = player.status().time().takeIf { it > 0 } ?: s.positionMs
+            player.controls().stop()
+            ms
+        } ?: return swap()
+        swap()
+        if (_state.value.current?.id != id) return // the listener moved on meanwhile
+        val url = runCatching { resolve(id) }.getOrNull() ?: return
+        if (!wasPaused) _state.update { it.copy(loading = true) }
+        native {
+            val mp = player
+            gainFor(mp, crossfadeMs > 0, 0f)
+            val options = mutableListOf(":http-user-agent=${OkHttpDownloader.USER_AGENT}", ":no-video", caching(url))
+            if (at > 0) options += ":start-time=${at / 1000.0}"
+            if (wasPaused) options += ":start-paused"
+            mp.media().play(url, *options.toTypedArray())
+        }
+    }
+
+    /**
      * How much VLC buffers before it plays. Its default, a second, is for the open internet; our
      * own server on this computer hands the audio over as fast as it has it (and keeps a
      * download running ahead), so a short buffer starts the sound that much sooner.

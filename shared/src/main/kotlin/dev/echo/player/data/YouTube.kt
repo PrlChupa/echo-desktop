@@ -181,17 +181,45 @@ object YouTube {
         return info.relatedItems.mapNotNull(::toTrack)
     }
 
-    /** Direct URL of the best audio-only stream. Cached until shortly before it expires. */
-    fun audioUrl(id: String): String {
+    /**
+     * Direct URL of an audio-only stream of [id]: the best one, or a light one for a slow
+     * connection (see [pickAudio]). Each quality is cached apart until shortly before it expires.
+     */
+    fun audioUrl(id: String, quality: AudioQuality = AudioQuality.High): String {
         val now = System.currentTimeMillis()
-        audioUrls[id]?.takeIf { it.expiresAt > now }?.let { return it.url }
+        val key = cacheKey(id, quality)
+        audioUrls[key]?.takeIf { it.expiresAt > now }?.let { return it.url }
 
-        val url = runCatching { quickAudioUrl(id) }.getOrNull() ?: fullAudioUrl(id)
+        val url = runCatching { quickAudioUrl(id, quality) }.getOrNull() ?: fullAudioUrl(id, quality)
         val expire = Regex("[?&]expire=(\\d+)").find(url)?.groupValues?.get(1)?.toLongOrNull()
         val expiresAt = (expire?.times(1000) ?: (now + FALLBACK_TTL_MS)) - EXPIRY_MARGIN_MS
-        audioUrls[id] = CachedUrl(url, expiresAt)
+        audioUrls[key] = CachedUrl(url, expiresAt)
         return url
     }
+
+    private fun cacheKey(id: String, quality: AudioQuality) = "$id/${quality.name}"
+
+    /** One audio stream on offer: its itag, its type ("audio/webm; codecs=opus"), its average bitrate. */
+    internal data class AudioFormat(val itag: Int, val mimeType: String, val bitrate: Int) {
+        val opus: Boolean get() = "opus" in mimeType
+    }
+
+    /**
+     * The stream to fetch. High: the one with the highest bitrate. Light: the lowest that still
+     * sounds like music (opus at ~50–70 kbit/s, itag 249/250), opus before AAC; the "ultra low"
+     * ones under [MIN_LIGHT_BITRATE] are for phones on 2G. Without any decent one, the best there is.
+     */
+    internal fun pickAudio(formats: List<AudioFormat>, quality: AudioQuality): AudioFormat? {
+        val best = formats.maxByOrNull { it.bitrate }
+        if (quality == AudioQuality.High) return best
+        val decent = formats.filter { it.bitrate >= MIN_LIGHT_BITRATE }
+        return decent.filter { it.opus }.minByOrNull { it.bitrate }
+            ?: decent.minByOrNull { it.bitrate }
+            ?: best
+    }
+
+    /** Below this an audio stream sounds thin (YouTube's "ultra low" ones, ~30 kbit/s). */
+    internal const val MIN_LIGHT_BITRATE = 40_000
 
     /**
      * The audio link from the one answer that carries it. NewPipe's full lookup ([fullAudioUrl])
@@ -199,7 +227,7 @@ object YouTube {
      * which on a slow mobile connection is seconds sooner. Null when the answer isn't what's
      * expected, and the full lookup takes over.
      */
-    internal fun quickAudioUrl(id: String): String? {
+    internal fun quickAudioUrl(id: String, quality: AudioQuality = AudioQuality.High): String? {
         val cpn = YoutubeParsingHelper.generateContentPlaybackNonce()
         val response = YoutubeStreamHelper.getVisionOsPlayerResponse(
             NewPipe.getPreferredContentCountry(), NewPipe.getPreferredLocalization(), id, cpn,
@@ -208,31 +236,38 @@ object YouTube {
         if (status != null && !status.equals("ok", ignoreCase = true)) return null
         if (response.getObject("videoDetails").getString("videoId") != id) return null
         val formats = response.getObject("streamingData").getArray("adaptiveFormats")
-        val best = (0 until formats.size).map { formats.getObject(it) }
+        val audio = (0 until formats.size).map { formats.getObject(it) }
             .filter { it.getString("mimeType", "").startsWith("audio/") && it.has("url") }
             // Dubbed tracks of the same video: only the original voice, like the full lookup.
             .filter { !it.has("audioTrack") || it.getObject("audioTrack").getBoolean("audioIsDefault", false) }
             // The same stream with its loud and quiet parts evened out: the plain one sounds as made.
             .filter { !it.getBoolean("isDrc", false) }
-            .maxByOrNull { if (it.getInt("averageBitrate") > 0) it.getInt("averageBitrate") else it.getInt("bitrate") }
-            ?: return null
-        val url = YoutubeJavaScriptPlayerManager.getUrlWithThrottlingParameterDeobfuscated(id, best.getString("url"))
+        val offered = audio.map {
+            val bitrate = if (it.getInt("averageBitrate") > 0) it.getInt("averageBitrate") else it.getInt("bitrate")
+            AudioFormat(it.getInt("itag"), it.getString("mimeType", ""), bitrate)
+        }
+        val chosen = pickAudio(offered, quality) ?: return null
+        val format = audio[offered.indexOf(chosen)]
+        val url = YoutubeJavaScriptPlayerManager.getUrlWithThrottlingParameterDeobfuscated(id, format.getString("url"))
         return "$url&cpn=$cpn"
     }
 
     /** NewPipe's whole lookup of the video: slower, but it knows every way YouTube answers. */
-    private fun fullAudioUrl(id: String): String {
+    private fun fullAudioUrl(id: String, quality: AudioQuality): String {
         val info = StreamInfo.getInfo(service, "https://www.youtube.com/watch?v=$id")
-        val stream = info.audioStreams
+        val streams = info.audioStreams
             .filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }
             .filter { it.audioTrackType == null || it.audioTrackType == AudioTrackType.ORIGINAL }
-            .maxByOrNull { if (it.averageBitrate > 0) it.averageBitrate else it.bitrate }
-            ?: throw ExtractionException("У трека нет аудиопотока")
-        return stream.content
+        val offered = streams.map {
+            AudioFormat(it.itag, "${it.format?.mimeType.orEmpty()}; codecs=${it.codec.orEmpty()}", if (it.averageBitrate > 0) it.averageBitrate else it.bitrate)
+        }
+        val chosen = pickAudio(offered, quality) ?: throw ExtractionException("У трека нет аудиопотока")
+        return streams[offered.indexOf(chosen)].content
     }
 
+    /** Forgets the links of [id], of every quality. */
     fun invalidate(id: String) {
-        audioUrls.remove(id)
+        AudioQuality.entries.forEach { audioUrls.remove(cacheKey(id, it)) }
     }
 
     private fun toTrack(item: InfoItem): Track? {

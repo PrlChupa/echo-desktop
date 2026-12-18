@@ -1,5 +1,9 @@
 package dev.echo.desktop
 
+import dev.echo.player.data.AudioQuality
+import dev.echo.player.data.FallingBehind
+import dev.echo.player.data.StreamQuality
+import okhttp3.Call
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
@@ -7,25 +11,36 @@ import java.io.IOException
 import java.io.RandomAccessFile
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
 
 /**
  * Recently played audio on disk, at most [maxBytes], least recently played evicted first.
  *
  * A track that isn't cached yet is downloaded in [chunkBytes] ranges (googlevideo serves a whole file
  * slower than it plays) into a `.part` file; readers get its bytes as soon as they arrive.
- * [urlFor] gives the stream URL of a track id, [invalidate] drops one that stopped working.
+ * [urlFor] gives the stream URL of a track id in a quality, [invalidate] drops one that stopped working.
+ *
+ * Every download tells [streamQuality] how fast it went, and new ones fetch the quality it picks. A track
+ * that plays while its best-quality download falls behind it (see [FallingBehind]) is reported to
+ * [onFellBehind], which by default switches it to the light stream ([switchToLight]).
  */
 class AudioCache(
     private val dir: File,
     private val http: OkHttpClient,
-    private val urlFor: (String) -> String,
+    private val urlFor: (String, AudioQuality) -> String,
     private val invalidate: (String) -> Unit,
     private val maxBytes: Long = 512L * 1024 * 1024,
     private val chunkBytes: Long = 2L * 1024 * 1024,
     private val userAgent: String? = null,
+    val streamQuality: StreamQuality = StreamQuality(),
 ) {
     private val downloads = ConcurrentHashMap<String, Download>()
     private val pool = Executors.newCachedThreadPool { r -> Thread(r, "audio-download").apply { isDaemon = true } }
+    private val watcher = Executors.newSingleThreadScheduledExecutor { r -> Thread(r, "audio-watch").apply { isDaemon = true } }
+
+    /** A playing track's download fell behind it; called once per download, off the player's threads. */
+    var onFellBehind: (id: String) -> Unit = { switchToLight(it) }
 
     init {
         dir.mkdirs()
@@ -42,16 +57,42 @@ class AudioCache(
             done.setLastModified(System.currentTimeMillis()) // the "recently" in LRU
             return Audio.Complete(done)
         }
-        val download = downloads.computeIfAbsent(id) { Download(id).also { pool.execute(it) } }
+        val download = downloads.computeIfAbsent(id) { start(id) }
+        download.watch()
         return Audio.Partial(download)
     }
+
+    private fun start(id: String, quality: AudioQuality = streamQuality.current()) =
+        Download(id, quality).also { pool.execute(it) }
+
+    /**
+     * Swaps the best-quality download of [id] for the light stream, from the start: the two are
+     * different files. Readers of the old one get an error, so stop them first. False when there
+     * was nothing to swap (on disk already, light already, or no download).
+     */
+    fun switchToLight(id: String): Boolean {
+        if (file(id).exists()) return false
+        var switched = false
+        downloads.computeIfPresent(id) { _, d ->
+            if (d.quality == AudioQuality.High && d.cancel()) {
+                switched = true
+                start(id, AudioQuality.Light)
+            } else {
+                d
+            }
+        }
+        return switched
+    }
+
+    /** The quality [id] is downloading in; null if it isn't. For tests. */
+    internal fun downloadingIn(id: String): AudioQuality? = downloads[id]?.quality
 
     /**
      * Starts downloading [id] in the background, unless it's on disk or on its way already:
      * the track about to play is then read from disk the moment it starts.
      */
     fun prefetch(id: String) {
-        if (!file(id).exists()) downloads.computeIfAbsent(id) { Download(id).also { pool.execute(it) } }
+        if (!file(id).exists()) downloads.computeIfAbsent(id) { start(id) }
     }
 
     /** True while [id] is being downloaded. */
@@ -93,28 +134,48 @@ class AudioCache(
         }
     }
 
-    internal inner class Download(private val id: String) : Runnable {
-        private val part = File(dir, "${safe(id)}.part")
+    internal inner class Download(private val id: String, val quality: AudioQuality) : Runnable {
+        // Its own name per quality: a swapped-out download may still be cleaning up its file.
+        private val part = File(dir, "${safe(id)}.${quality.name.lowercase()}.part")
         private val lock = Object()
         private var length = -1L
         private var downloaded = 0L
         private var failure: IOException? = null
         private var completed = false
+        private var cancelled = false
+        private var call: Call? = null
+        /** How long the audio lasts, from the link (googlevideo puts `dur=` in it); null if unknown. */
+        private var durationSec: Double? = null
+        /** When the first request went out, and when a track first played from it (nanoTime; 0: not yet). */
+        private var requestedAt = 0L
+        private var watchedAt = 0L
+        private var check: ScheduledFuture<*>? = null
+        private var reported = false
 
         override fun run() {
             try {
                 RandomAccessFile(part, "rw").use { out ->
-                    var url = urlFor(id)
+                    var url = urlFor(id, quality)
                     var refreshed = false
+                    synchronized(lock) {
+                        durationSec = durationOf(url)
+                        requestedAt = System.nanoTime()
+                    }
                     while (length < 0 || downloaded < length) {
                         val end = downloaded + chunkBytes - 1
                         val request = Request.Builder().url(url).header("Range", "bytes=$downloaded-$end")
                         userAgent?.let { request.header("User-Agent", it) }
-                        http.newCall(request.build()).execute().use { response ->
+                        val asked = System.nanoTime()
+                        val newCall = http.newCall(request.build())
+                        synchronized(lock) {
+                            if (cancelled) throw IOException("Заменено лёгкой версией")
+                            call = newCall
+                        }
+                        newCall.execute().use { response ->
                             if (response.code == 403 && !refreshed) {
                                 // The link expired: get a fresh one once.
                                 invalidate(id)
-                                url = urlFor(id)
+                                url = urlFor(id, quality)
                                 refreshed = true
                                 return@use
                             }
@@ -129,20 +190,25 @@ class AudioCache(
                             val input = response.body.byteStream()
                             val buffer = ByteArray(64 * 1024)
                             out.seek(downloaded)
+                            var got = 0L
                             while (true) {
                                 val n = input.read(buffer)
                                 if (n < 0) break
                                 out.write(buffer, 0, n)
+                                got += n
                                 synchronized(lock) {
                                     downloaded += n
                                     lock.notifyAll()
                                 }
                             }
+                            // What the connection did, for the quality of the next tracks.
+                            streamQuality.measured(got, (System.nanoTime() - asked) / 1_000_000)
                         }
                     }
                 }
                 // Under the lock: Windows can't rename a file that a reader has open.
                 synchronized(lock) {
+                    if (cancelled) throw IOException("Заменено лёгкой версией")
                     if (!part.renameTo(file(id))) throw IOException("Не удалось сохранить в кэш")
                     completed = true
                 }
@@ -154,14 +220,65 @@ class AudioCache(
                 }
                 part.delete()
             } finally {
+                synchronized(lock) { check?.cancel(false) }
                 // Finished or failed: the next open() reads the file or starts over.
                 downloads.remove(id, this)
             }
         }
 
+        /** A track plays from this download: in its first seconds, see that it keeps up. */
+        fun watch() {
+            if (quality != AudioQuality.High) return
+            synchronized(lock) {
+                if (watchedAt != 0L || completed || failure != null) return
+                watchedAt = System.nanoTime()
+                downloadedWhenWatched = downloaded
+                check = watcher.scheduleWithFixedDelay(::checkPace, CHECK_MS, CHECK_MS, TimeUnit.MILLISECONDS)
+            }
+        }
+
+        private var downloadedWhenWatched = 0L
+
+        private fun checkPace() {
+            val behind = synchronized(lock) {
+                if (reported || cancelled || completed || failure != null) {
+                    check?.cancel(false)
+                    return
+                }
+                if (requestedAt == 0L) return // still looking up the link
+                val now = System.nanoTime()
+                // The clock runs from when both the track wants it and the request is out.
+                val from = maxOf(watchedAt, requestedAt)
+                val elapsedMs = (now - from) / 1_000_000
+                if (elapsedMs > FallingBehind.WINDOW_MS) check?.cancel(false)
+                val bytesPerSecond = durationSec?.takeIf { it > 0 && length > 0 }?.let { length / it } ?: DEFAULT_BYTES_PER_SECOND
+                FallingBehind.check(elapsedMs, downloaded, downloaded - downloadedWhenWatched, bytesPerSecond).also {
+                    if (it) {
+                        reported = true
+                        check?.cancel(false)
+                    }
+                }
+            }
+            if (behind) {
+                streamQuality.fellBehind()
+                pool.execute { runCatching { onFellBehind(id) } }
+            }
+        }
+
+        /** Stops it for good unless it's already done; true if it was stopped. */
+        fun cancel(): Boolean = synchronized(lock) {
+            if (completed || cancelled) return false
+            cancelled = true
+            check?.cancel(false)
+            call?.cancel()
+            lock.notifyAll()
+            true
+        }
+
         fun awaitLength(): Long = synchronized(lock) {
             while (length < 0) {
                 failure?.let { throw it }
+                if (cancelled) throw IOException("Заменено лёгкой версией")
                 lock.wait()
             }
             length
@@ -173,6 +290,7 @@ class AudioCache(
             synchronized(lock) {
                 while (downloaded <= position) {
                     failure?.let { throw it }
+                    if (cancelled) throw IOException("Заменено лёгкой версией")
                     lock.wait()
                 }
                 // Once complete, the bytes live in the renamed file.
@@ -183,5 +301,16 @@ class AudioCache(
                 }
             }
         }
+    }
+
+    companion object {
+        /** How often a playing download's pace is looked at. */
+        const val CHECK_MS = 500L
+        /** The pace a track plays at when its link doesn't say: ~160 kbit/s, the best stream. */
+        const val DEFAULT_BYTES_PER_SECOND = 20_000.0
+
+        /** The `dur=` of a googlevideo link, in seconds. */
+        internal fun durationOf(url: String): Double? =
+            Regex("[?&]dur=([0-9.]+)").find(url)?.groupValues?.get(1)?.toDoubleOrNull()
     }
 }
