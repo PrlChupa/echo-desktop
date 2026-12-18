@@ -6,7 +6,11 @@ function Get-Echo {
     Get-Process -Name Echo -ErrorAction SilentlyContinue |
         Where-Object { $_.Path -and $_.Path.StartsWith($dir, [StringComparison]::OrdinalIgnoreCase) }
 }
-if (-not (Get-Echo)) { exit 0 }
+# The class archive Echo writes for a faster start (app\app.jsa, see build.gradle.kts) belongs to
+# the files being replaced: Java would keep refusing it and never write a new one. Without it the
+# new version writes its own as it first exits.
+$archive = Join-Path $dir 'app\app.jsa'
+if (-not (Get-Echo)) { Remove-Item $archive -Force -ErrorAction SilentlyContinue; exit 0 }
 try {
     # SingleInstance.QUIT; versions before 1.0.8 just show their window and get stopped below.
     $port = (Get-Content (Join-Path $env:APPDATA 'Echo\instance.port') -Raw).Trim()
@@ -18,4 +22,5 @@ for ($i = 0; $i -lt 24 -and (Get-Echo); $i++) { Start-Sleep -Milliseconds 250 }
 Get-Echo | Stop-Process -Force -ErrorAction SilentlyContinue
 # Let Windows release the file handles of what was just stopped.
 Start-Sleep -Milliseconds 500
+Remove-Item $archive -Force -ErrorAction SilentlyContinue
 exit 0

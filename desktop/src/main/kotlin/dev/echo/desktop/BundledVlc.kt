@@ -3,9 +3,10 @@ package dev.echo.desktop
 import java.io.File
 
 /**
- * The VLC that comes inside Echo's installer (build.gradle.kts, bundleVlc): libVLC and all its
- * plugins in the app's resources folder. With it nobody has to install VLC separately, and Echo
- * always plays with the VLC it was tested with, whatever version (if any) the computer has.
+ * The VLC that comes inside Echo's installer (build.gradle.kts, bundleVlc): libVLC and the
+ * plugins Echo plays with, in the app's resources folder. With it nobody has to install VLC
+ * separately, and Echo always plays with the VLC it was tested with, whatever version (if any)
+ * the computer has.
  */
 object BundledVlc {
     /** The folder with libvlc.dll; null when running without it (tests, a build from before). */
@@ -28,8 +29,8 @@ object BundledVlc {
     /**
      * VLC keeps a list of its plugins (plugins/plugins.dat), checked against each file's size and
      * time. Every copy on the way here (the build, the installer) gives the files new times, and
-     * with a stale list VLC opens all 360 plugins at every start, hundreds of MB. So once after
-     * each install or update, the list is made again for the files as they are here (VLC itself
+     * with a stale list VLC opens every plugin at every start. So once after each install or
+     * update, the list is made again for the files as they are here (VLC itself
      * does it, asked with --reset-plugins-cache), and a note of those files is left beside it.
      * Before the first sound: call after discovery, before the player's own VLC starts.
      */
