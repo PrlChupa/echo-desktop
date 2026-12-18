@@ -69,6 +69,11 @@ abstract class Strings {
     abstract val crossfadeHint: String
     abstract val crossfadeOff: String
     abstract fun crossfadeSeconds(n: Int): String
+    abstract val audioQuality: String
+    abstract val audioQualityHint: String
+    abstract val qualityAuto: String
+    abstract val qualityHigh: String
+    abstract val qualityEconomy: String
     abstract val about: String
     abstract fun version(v: String): String
     abstract val allVersions: String

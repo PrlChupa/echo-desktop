@@ -194,18 +194,27 @@ private fun start() {
         YouTube.warmUp()
         if (wave.hasSeeds()) kotlinx.coroutines.runBlocking { runCatching { wave.prepare() } }
     }, "warm-up").apply { isDaemon = true }.start()
+    val settings = Settings(File(dataDir(), "settings.properties"))
+    // Light audio on a slow connection, the best on a fast one (see StreamQuality).
+    val quality = SoundQuality.stream.apply { mode = settings.audioQuality }
+    SoundQuality.mode = quality.mode
     val cache = AudioCache(
         dir = File(dataDir(), "cache/audio"),
         http = http,
         urlFor = YouTube::audioUrl,
         invalidate = YouTube::invalidate,
         userAgent = OkHttpDownloader.USER_AGENT,
+        streamQuality = quality,
     )
     val server = AudioServer(cache)
     val player = Player.create(resolve = server::url)
+    // A track whose download can't keep up goes on from the light stream, where it was.
+    cache.onFellBehind = { id ->
+        ErrorLog.add("Slow connection: $id switches to light audio")
+        if (player != null) player.reopen(id) { cache.switchToLight(id) } else cache.switchToLight(id)
+    }
     // Song words from LRCLIB, remembered beside the audio.
     val lyrics = LyricsSource.create(File(dataDir(), "cache/lyrics"), http).also { LyricsSource.store = it }
-    val settings = Settings(File(dataDir(), "settings.properties"))
     Ink.mode = settings.theme
     Ink.systemLight = windowsAppsAreLight()
     Lang.current = settings.language
@@ -297,7 +306,7 @@ private fun start() {
                 ?.collectLatest { (now, ahead) ->
                     if (now == null || ahead.isEmpty()) return@collectLatest
                     withContext(Dispatchers.IO) {
-                        ahead.forEach { runCatching { YouTube.audioUrl(it.id) } }
+                        ahead.forEach { runCatching { YouTube.audioUrl(it.id, quality.current()) } }
                         delay(1000) // the playing track's own download starts as the player asks for it
                         while (cache.isDownloading(now.id)) delay(1000)
                         cache.prefetch(ahead.first().id)
@@ -318,6 +327,12 @@ private fun start() {
             snapshotFlow { TrackFade.seconds }.drop(1).collect {
                 settings.crossfade = it
                 player?.crossfadeMs = it * 1000L
+            }
+        }
+        LaunchedEffect(Unit) {
+            snapshotFlow { SoundQuality.mode }.drop(1).collect {
+                settings.audioQuality = it
+                quality.mode = it
             }
         }
         LaunchedEffect(Unit) { snapshotFlow { BackdropImage.path }.drop(1).collect { settings.backdrop = it } }

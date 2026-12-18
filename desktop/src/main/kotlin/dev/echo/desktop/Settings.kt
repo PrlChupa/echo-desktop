@@ -1,5 +1,6 @@
 package dev.echo.desktop
 
+import dev.echo.player.data.QualityMode
 import java.io.File
 import java.util.Properties
 
@@ -69,6 +70,14 @@ class Settings(private val file: File) {
         get() = props.getProperty("crossfade")?.toIntOrNull()?.takeIf { it in TrackFade.choices } ?: 0
         set(value) {
             props.setProperty("crossfade", value.toString())
+            save()
+        }
+
+    /** Audio quality: follow the connection (until picked), always the best, or always light. */
+    var audioQuality: QualityMode
+        get() = QualityMode.entries.find { it.name == props.getProperty("audioQuality") } ?: QualityMode.Auto
+        set(value) {
+            props.setProperty("audioQuality", value.name)
             save()
         }
 

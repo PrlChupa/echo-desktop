@@ -186,7 +186,7 @@ class SearchState(
                 // The top results are the likeliest to be played: their audio links get looked
                 // up now, so the one clicked starts without that wait.
                 scope.launch(Dispatchers.IO) {
-                    tracks.take(PREPARED_RESULTS).forEach { runCatching { YouTube.audioUrl(it.id) } }
+                    tracks.take(PREPARED_RESULTS).forEach { runCatching { YouTube.audioUrl(it.id, SoundQuality.stream.current()) } }
                 }
                 canLoadMore = result.hasMore
                 if (result.tracks.isEmpty()) error = S.nothingFound

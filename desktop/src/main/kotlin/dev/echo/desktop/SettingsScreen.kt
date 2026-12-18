@@ -1,5 +1,6 @@
 package dev.echo.desktop
 
+import dev.echo.player.data.QualityMode
 import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.AnimatedVisibility
@@ -255,6 +256,23 @@ fun SettingsScreen(bottomInset: Dp = 0.dp, player: Player? = null) {
                             onSelect = { TrackFade.seconds = it },
                             modifier = Modifier.width(320.dp),
                             tag = "crossfade",
+                        )
+                    }
+                    Hairline()
+                    SettingRow(S.audioQuality, S.audioQualityHint) {
+                        SegmentedControl(
+                            options = QualityMode.entries,
+                            selected = SoundQuality.mode,
+                            label = {
+                                when (it) {
+                                    QualityMode.Auto -> S.qualityAuto
+                                    QualityMode.High -> S.qualityHigh
+                                    QualityMode.Economy -> S.qualityEconomy
+                                }
+                            },
+                            onSelect = { SoundQuality.mode = it },
+                            modifier = Modifier.width(320.dp),
+                            tag = "audioQuality",
                         )
                     }
                 }

@@ -19,6 +19,19 @@ class SettingsTest {
         }
     }
 
+    /** Audio quality: Auto until picked, and what was picked after a restart. */
+    @Test
+    fun audioQualityIsRemembered() {
+        val file = File.createTempFile("settings", ".properties").apply { delete() }
+        try {
+            assertEquals(dev.echo.player.data.QualityMode.Auto, Settings(file).audioQuality)
+            Settings(file).audioQuality = dev.echo.player.data.QualityMode.Economy
+            assertEquals(dev.echo.player.data.QualityMode.Economy, Settings(file).audioQuality)
+        } finally {
+            file.delete()
+        }
+    }
+
     /** The theme and the language picked in settings are there after a restart. */
     @Test
     fun themeAndLanguageAreRemembered() {

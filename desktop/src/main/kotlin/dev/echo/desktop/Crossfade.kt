@@ -16,6 +16,14 @@ object TrackFade {
     var seconds by mutableStateOf(0)
 }
 
+/** The "audio quality" setting as the screen shows it, and the one choice of stream it steers. */
+object SoundQuality {
+    var mode by mutableStateOf(dev.echo.player.data.QualityMode.Auto)
+
+    /** Picks the quality of every stream the app fetches; Main keeps its mode in step with [mode]. */
+    val stream = dev.echo.player.data.StreamQuality()
+}
+
 /**
  * The arithmetic of a crossfade, apart from the players that do it (see [Player]).
  *

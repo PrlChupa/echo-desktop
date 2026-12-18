@@ -80,6 +80,28 @@ class YouTubeLiveTest {
         ).execute().use { assertEquals(206, it.code) }
     }
 
+    /** The light stream is a different, smaller file than the best one, and it plays. */
+    @Test
+    fun lightAudioLinkPlays() {
+        val id = YouTube.search("Кино Группа крови").tracks.first().id
+        val high = YouTube.audioUrl(id, AudioQuality.High)
+        val light = YouTube.audioUrl(id, AudioQuality.Light)
+        fun itag(url: String) = Regex("[?&]itag=(\\d+)").find(url)?.groupValues?.get(1)
+        fun size(url: String) = Regex("[?&]clen=(\\d+)").find(url)?.groupValues?.get(1)?.toLong()
+        println("high itag ${itag(high)} ${size(high)} B, light itag ${itag(light)} ${size(light)} B")
+        assertTrue(itag(high) != itag(light))
+        assertTrue(size(light)!! < size(high)!!)
+        // Each quality is remembered apart.
+        assertEquals(light, YouTube.audioUrl(id, AudioQuality.Light))
+        assertEquals(high, YouTube.audioUrl(id, AudioQuality.High))
+        client.newCall(
+            Request.Builder().url(light)
+                .header("User-Agent", OkHttpDownloader.USER_AGENT)
+                .header("Range", "bytes=0-65535")
+                .build()
+        ).execute().use { assertEquals(206, it.code) }
+    }
+
     @Test
     fun searchesResolvesAndDownloadsAudio() {
         val page = YouTube.search("Кино Группа крови")
