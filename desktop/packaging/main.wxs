@@ -6,7 +6,10 @@
   - every build is a product of its own (a new ProductCode), and one of the same version replaces
     the installed one. jpackage derives the ProductCode from the version, so two builds of 1.0.18
     looked like the same product with different contents: Windows refused the second with error
-    1638 ("another version is already installed"), and the installer only beeped.
+    1638 ("another version is already installed"), and the installer only beeped;
+  - its own dialogs, in Russian (packaging/echo-ru.wxl): the folder, the shortcuts, starting with
+    Windows, starting Echo at the end; an update keeps what the listener chose before (see
+    "Echo: choices" below) and skips the folder.
 -->
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi"
      xmlns:util="http://schemas.microsoft.com/wix/UtilExtension">
@@ -17,7 +20,8 @@
     <?define JpInstallScope="perUser"?>
   <?endif?>
 
-  <?define JpProductLanguage=1033 ?>
+  <!-- Echo: Russian (1049); the texts are in echo-ru.wxl, code page 1251. -->
+  <?define JpProductLanguage=1049 ?>
   <?define JpInstallerVersion=200 ?>
   <?define JpCompressedMsi=yes ?>
 
@@ -41,6 +45,7 @@
     Language="$(var.JpProductLanguage)"
     Version="$(var.JpAppVersion)"
     Manufacturer="$(var.JpAppVendor)"
+    Codepage="1251"
     UpgradeCode="$(var.JpProductUpgradeCode)">
 
     <Package
@@ -49,6 +54,7 @@
       InstallerVersion="$(var.JpInstallerVersion)"
       Compressed="$(var.JpCompressedMsi)"
       InstallScope="$(var.JpInstallScope)" Platform="x64"
+      Languages="$(var.JpProductLanguage)" SummaryCodepage="1251"
     />
 
     <Media Id="1" Cabinet="Data.cab" EmbedCab="yes" />
@@ -87,6 +93,8 @@
       <ComponentGroupRef Id="Shortcuts"/>
       <ComponentGroupRef Id="Files"/>
       <ComponentGroupRef Id="FileAssociations"/>
+      <ComponentRef Id="EchoRememberDir"/>
+      <ComponentRef Id="EchoAutostart"/>
     </Feature>
 
     <CustomAction Id="JpSetARPINSTALLLOCATION" Property="ARPINSTALLLOCATION" Value="[INSTALLDIR]" />
@@ -115,7 +123,163 @@
     <Property Id="WixQuietExec64CmdLine" Value="&quot;[System64Folder]WindowsPowerShell\v1.0\powershell.exe&quot; -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand @CLOSE_ECHO@"/>
     <CustomAction Id="EchoCloseRunning" BinaryKey="WixCA" DllEntry="WixQuietExec64" Execute="immediate" Return="ignore"/>
 
-    <UIRef Id="JpUI"/>
+    <!--
+      Echo: choices. A first install asks for them (EchoUI below). An update keeps what the
+      listener has now, read before the old version goes: its folder (remembered in the registry,
+      EchoRememberDir), each shortcut only if it is still there (one the listener deleted is not
+      made again), starting with Windows only if it was on. Versions before this one remembered
+      nothing: they were always in %LOCALAPPDATA%\Echo with both shortcuts, and that is found too.
+      These run in both sequences; ECHOCHOICESMADE keeps the second from undoing the dialogs.
+    -->
+    <?define EchoUpdating="(JP_UPGRADABLE_FOUND OR JP_DOWNGRADABLE_FOUND)"?>
+    <?define EchoKey="Software\$(var.JpAppVendor)\$(var.JpAppName)"?>
+
+    <Property Id="ECHOREMEMBEREDDIR" Secure="yes">
+      <RegistrySearch Id="EchoFindDir" Root="HKCU" Key="$(var.EchoKey)" Name="InstallDir" Type="raw"/>
+    </Property>
+    <Property Id="ECHOHADDESKTOP" Secure="yes">
+      <DirectorySearch Id="EchoFindDesktop" Path="[DesktopFolder]" Depth="0">
+        <FileSearch Id="EchoFindDesktopLnk" Name="$(var.JpAppName).lnk"/>
+      </DirectorySearch>
+    </Property>
+    <Property Id="ECHOHADMENU" Secure="yes">
+      <DirectorySearch Id="EchoFindMenu" Path="[ProgramMenuFolder]$(var.JpAppName)" Depth="0">
+        <FileSearch Id="EchoFindMenuLnk" Name="$(var.JpAppName).lnk"/>
+      </DirectorySearch>
+    </Property>
+    <Property Id="ECHOHADAUTOSTART" Secure="yes">
+      <RegistrySearch Id="EchoFindAutostart" Root="HKCU" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="$(var.JpAppName)" Type="raw"/>
+    </Property>
+    <Property Id="ECHO_AUTOSTART" Secure="yes"/>
+    <Property Id="ECHOCHOICESMADE" Secure="yes"/>
+    <Property Id="ECHO_RELAUNCH" Secure="yes"/>
+
+    <CustomAction Id="EchoUseRememberedDir" Property="INSTALLDIR" Value="[ECHOREMEMBEREDDIR]"/>
+    <!-- [ECHONOTHING] is never set: the property becomes empty, so the shortcut's condition is false. -->
+    <CustomAction Id="EchoKeepNoDesktop" Property="JP_INSTALL_DESKTOP_SHORTCUT" Value="[ECHONOTHING]"/>
+    <CustomAction Id="EchoKeepNoMenu" Property="JP_INSTALL_STARTMENU_SHORTCUT" Value="[ECHONOTHING]"/>
+    <CustomAction Id="EchoKeepAutostart" Property="ECHO_AUTOSTART" Value="1"/>
+    <CustomAction Id="EchoChoicesMade" Property="ECHOCHOICESMADE" Value="1"/>
+
+    <!-- The folder, for the next update; the Run value, for starting with Windows (on uninstall both go). -->
+    <DirectoryRef Id="INSTALLDIR">
+      <Component Id="EchoRememberDir" Guid="*">
+        <RegistryValue Root="HKCU" Key="$(var.EchoKey)" Name="InstallDir" Type="string" Value="[INSTALLDIR]" KeyPath="yes"/>
+      </Component>
+      <Component Id="EchoAutostart" Guid="*">
+        <Condition>ECHO_AUTOSTART</Condition>
+        <RegistryValue Root="HKCU" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="$(var.JpAppName)" Type="string" Value="&quot;[INSTALLDIR]$(var.JpAppName).exe&quot;" KeyPath="yes"/>
+      </Component>
+    </DirectoryRef>
+
+    <!-- Echo: starts the installed Echo: from the last dialog, or after an update with /passive. -->
+    <Property Id="WixShellExecTarget" Value="[INSTALLDIR]$(var.JpAppName).exe"/>
+    <CustomAction Id="EchoLaunch" BinaryKey="WixCA" DllEntry="WixShellExec" Impersonate="yes" Return="ignore"/>
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1"/>
+    <CustomAction Id="EchoLaunchText" Property="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="!(loc.EchoLaunchNow)"/>
+
+    <!-- jpackage's check that the chosen folder is empty (sets INSTALLDIR_VALID). -->
+    <CustomAction Id="EchoCheckInstallDir" BinaryKey="JpCaDll" DllEntry="CheckInstallDir"/>
+
+    <!--
+      Echo: the dialogs, WiX's WixUI_InstallDir with an options page and without the licence.
+      A first install: Welcome, Folder, Options, Ready, progress, Finish (with "start Echo").
+      An update run by hand: Welcome, Options (as they are now), Ready, progress, Finish.
+      Run again when installed: change/repair/remove, as WixUI has it.
+    -->
+    <Property Id="WIXUI_INSTALLDIR" Value="INSTALLDIR"/>
+    <UI Id="EchoUI">
+      <TextStyle Id="WixUI_Font_Normal" FaceName="Tahoma" Size="8"/>
+      <TextStyle Id="WixUI_Font_Bigger" FaceName="Tahoma" Size="12"/>
+      <TextStyle Id="WixUI_Font_Title" FaceName="Tahoma" Size="9" Bold="yes"/>
+      <Property Id="DefaultUIFont" Value="WixUI_Font_Normal"/>
+      <Property Id="WixUI_Mode" Value="InstallDir"/>
+
+      <DialogRef Id="BrowseDlg"/>
+      <DialogRef Id="DiskCostDlg"/>
+      <DialogRef Id="ErrorDlg"/>
+      <DialogRef Id="FatalError"/>
+      <DialogRef Id="FilesInUse"/>
+      <DialogRef Id="MsiRMFilesInUse"/>
+      <DialogRef Id="PrepareDlg"/>
+      <DialogRef Id="ProgressDlg"/>
+      <DialogRef Id="ResumeDlg"/>
+      <DialogRef Id="UserExit"/>
+
+      <Publish Dialog="BrowseDlg" Control="OK" Event="DoAction" Value="WixUIValidatePath" Order="3">1</Publish>
+      <Publish Dialog="BrowseDlg" Control="OK" Event="SpawnDialog" Value="InvalidDirDlg" Order="4"><![CDATA[NOT WIXUI_DONTVALIDATEPATH AND WIXUI_INSTALLDIR_VALID<>"1"]]></Publish>
+
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="EchoLaunch" Order="1">WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT AND NOT Installed</Publish>
+      <Publish Dialog="ExitDialog" Control="Finish" Event="EndDialog" Value="Return" Order="999">1</Publish>
+
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="InstallDirDlg">NOT Installed AND NOT $(var.EchoUpdating)</Publish>
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="EchoOptionsDlg">NOT Installed AND $(var.EchoUpdating)</Publish>
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg">Installed AND PATCH</Publish>
+
+      <Publish Dialog="InstallDirDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg">1</Publish>
+      <!--
+        Always a folder of its own: "D:\Programs" becomes "D:\Programs\Echo\". Removing Echo
+        removes its whole folder, so it must never be one with the listener's other files.
+      -->
+      <Publish Dialog="InstallDirDlg" Control="Next" Property="INSTALLDIR" Value="[INSTALLDIR]$(var.JpAppName)\" Order="1"><![CDATA[INSTALLDIR ~>> "\" AND NOT (INSTALLDIR ~>> "\$(var.JpAppName)\")]]></Publish>
+      <Publish Dialog="InstallDirDlg" Control="Next" Property="INSTALLDIR" Value="[INSTALLDIR]\$(var.JpAppName)\" Order="1"><![CDATA[INSTALLDIR AND NOT (INSTALLDIR ~>> "\") AND NOT (INSTALLDIR ~>> "\$(var.JpAppName)")]]></Publish>
+      <Publish Dialog="InstallDirDlg" Control="Next" Event="SetTargetPath" Value="[WIXUI_INSTALLDIR]" Order="2">1</Publish>
+      <Publish Dialog="InstallDirDlg" Control="Next" Event="DoAction" Value="WixUIValidatePath" Order="3">NOT WIXUI_DONTVALIDATEPATH</Publish>
+      <Publish Dialog="InstallDirDlg" Control="Next" Event="SpawnDialog" Value="InvalidDirDlg" Order="4"><![CDATA[NOT WIXUI_DONTVALIDATEPATH AND WIXUI_INSTALLDIR_VALID<>"1"]]></Publish>
+      <Publish Dialog="InstallDirDlg" Control="Next" Event="DoAction" Value="EchoCheckInstallDir" Order="5">WIXUI_DONTVALIDATEPATH OR WIXUI_INSTALLDIR_VALID="1"</Publish>
+      <Publish Dialog="InstallDirDlg" Control="Next" Event="NewDialog" Value="EchoDirNotEmptyDlg" Order="6">(WIXUI_DONTVALIDATEPATH OR WIXUI_INSTALLDIR_VALID="1") AND INSTALLDIR_VALID="0"</Publish>
+      <Publish Dialog="InstallDirDlg" Control="Next" Event="NewDialog" Value="EchoOptionsDlg" Order="7">(WIXUI_DONTVALIDATEPATH OR WIXUI_INSTALLDIR_VALID="1") AND INSTALLDIR_VALID="1"</Publish>
+      <Publish Dialog="InstallDirDlg" Control="ChangeFolder" Property="_BrowseProperty" Value="[WIXUI_INSTALLDIR]" Order="1">1</Publish>
+      <Publish Dialog="InstallDirDlg" Control="ChangeFolder" Event="SpawnDialog" Value="BrowseDlg" Order="2">1</Publish>
+
+      <Publish Dialog="EchoOptionsDlg" Control="Back" Event="NewDialog" Value="InstallDirDlg">NOT $(var.EchoUpdating)</Publish>
+      <Publish Dialog="EchoOptionsDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg">$(var.EchoUpdating)</Publish>
+      <Publish Dialog="EchoOptionsDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg">1</Publish>
+
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="EchoOptionsDlg" Order="1">NOT Installed</Publish>
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="MaintenanceTypeDlg" Order="2">Installed AND NOT PATCH</Publish>
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="2">Installed AND PATCH</Publish>
+
+      <Publish Dialog="MaintenanceWelcomeDlg" Control="Next" Event="NewDialog" Value="MaintenanceTypeDlg">1</Publish>
+      <Publish Dialog="MaintenanceTypeDlg" Control="RepairButton" Event="NewDialog" Value="VerifyReadyDlg">1</Publish>
+      <Publish Dialog="MaintenanceTypeDlg" Control="RemoveButton" Event="NewDialog" Value="VerifyReadyDlg">1</Publish>
+      <Publish Dialog="MaintenanceTypeDlg" Control="Back" Event="NewDialog" Value="MaintenanceWelcomeDlg">1</Publish>
+
+      <!-- The folder exists and isn't empty: install there anyway? -->
+      <Dialog Id="EchoDirNotEmptyDlg" Width="300" Height="95" Title="!(loc.EchoOptionsDlg_Title)">
+        <Control Id="Text" Type="Text" X="20" Y="15" Width="260" Height="40" TabSkip="no" Text="!(loc.EchoDirNotEmpty)"/>
+        <Control Id="Yes" Type="PushButton" X="95" Y="65" Width="56" Height="17" Text="!(loc.WixUIYes)">
+          <Publish Event="NewDialog" Value="EchoOptionsDlg">1</Publish>
+        </Control>
+        <Control Id="No" Type="PushButton" X="155" Y="65" Width="56" Height="17" Default="yes" Cancel="yes" Text="!(loc.WixUINo)">
+          <Publish Event="NewDialog" Value="InstallDirDlg">1</Publish>
+        </Control>
+      </Dialog>
+
+      <!-- Shortcuts, starting with Windows, and how to pin Echo (Windows lets only the listener pin). -->
+      <Dialog Id="EchoOptionsDlg" Width="370" Height="270" Title="!(loc.EchoOptionsDlg_Title)" NoMinimize="yes">
+        <Control Id="BannerBitmap" Type="Bitmap" X="0" Y="0" Width="370" Height="44" TabSkip="no" Text="!(loc.InstallDirDlgBannerBitmap)"/>
+        <Control Id="Title" Type="Text" X="15" Y="6" Width="200" Height="15" Transparent="yes" NoPrefix="yes" Text="!(loc.EchoOptionsDlgTitle)"/>
+        <Control Id="Description" Type="Text" X="25" Y="23" Width="280" Height="15" Transparent="yes" NoPrefix="yes" Text="!(loc.EchoOptionsDlgDescription)"/>
+        <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="370" Height="0"/>
+        <Control Id="Desktop" Type="CheckBox" X="20" Y="60" Width="330" Height="17" CheckBoxValue="1"
+                 Property="JP_INSTALL_DESKTOP_SHORTCUT" Text="!(loc.EchoDesktopShortcut)"/>
+        <Control Id="Menu" Type="CheckBox" X="20" Y="82" Width="330" Height="17" CheckBoxValue="1"
+                 Property="JP_INSTALL_STARTMENU_SHORTCUT" Text="!(loc.EchoMenuShortcut)"/>
+        <Control Id="Autostart" Type="CheckBox" X="20" Y="104" Width="330" Height="17" CheckBoxValue="1"
+                 Property="ECHO_AUTOSTART" Text="!(loc.EchoAutostart)"/>
+        <Control Id="PinHint" Type="Text" X="20" Y="140" Width="330" Height="60" NoPrefix="yes" Text="!(loc.EchoPinHint)"/>
+        <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0"/>
+        <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="!(loc.WixUIBack)"/>
+        <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="!(loc.WixUINext)"/>
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="!(loc.WixUICancel)">
+          <Publish Event="SpawnDialog" Value="CancelDlg">1</Publish>
+        </Control>
+      </Dialog>
+
+      <Property Id="ARPNOMODIFY" Value="1"/>
+    </UI>
+    <UIRef Id="WixUI_Common"/>
 
     <InstallExecuteSequence>
       <Custom Action="JpSetARPINSTALLLOCATION" After="CostFinalize">Not Installed</Custom>
@@ -139,12 +303,26 @@
       <Custom Action="JpDisallowDowngrade" After="JpFindRelatedProducts">JP_DOWNGRADABLE_FOUND</Custom>
       <?endif?>
       <Custom Action="EchoCloseRunning" Before="RemoveExistingProducts"/>
+      <!-- Echo: choices, also without the dialogs (an update from Echo itself runs with /passive). -->
+      <Custom Action="EchoUseRememberedDir" After="AppSearch">ECHOREMEMBEREDDIR AND NOT INSTALLDIR</Custom>
+      <Custom Action="EchoKeepNoDesktop" After="EchoUseRememberedDir">$(var.EchoUpdating) AND NOT ECHOCHOICESMADE AND NOT ECHOHADDESKTOP</Custom>
+      <Custom Action="EchoKeepNoMenu" After="EchoKeepNoDesktop">$(var.EchoUpdating) AND NOT ECHOCHOICESMADE AND NOT ECHOHADMENU</Custom>
+      <Custom Action="EchoKeepAutostart" After="EchoKeepNoMenu">$(var.EchoUpdating) AND NOT ECHOCHOICESMADE AND ECHOHADAUTOSTART</Custom>
+      <Custom Action="EchoChoicesMade" After="EchoKeepAutostart">NOT ECHOCHOICESMADE</Custom>
+      <!-- Echo: started again after an update Echo started itself (ECHO_RELAUNCH=1, see Updates.kt). -->
+      <Custom Action="EchoLaunch" After="InstallFinalize">ECHO_RELAUNCH = "1" AND UILevel &lt; 5 AND NOT (REMOVE ~= "ALL")</Custom>
       <RemoveExistingProducts Before="CostInitialize"/>
       <Custom Action="JpFindRelatedProducts" After="FindRelatedProducts"/>
     </InstallExecuteSequence>
 
     <InstallUISequence>
       <Custom Action="JpFindRelatedProducts" After="FindRelatedProducts"/>
+      <Custom Action="EchoUseRememberedDir" After="AppSearch">ECHOREMEMBEREDDIR AND NOT INSTALLDIR</Custom>
+      <Custom Action="EchoKeepNoDesktop" After="EchoUseRememberedDir">$(var.EchoUpdating) AND NOT ECHOCHOICESMADE AND NOT ECHOHADDESKTOP</Custom>
+      <Custom Action="EchoKeepNoMenu" After="EchoKeepNoDesktop">$(var.EchoUpdating) AND NOT ECHOCHOICESMADE AND NOT ECHOHADMENU</Custom>
+      <Custom Action="EchoKeepAutostart" After="EchoKeepNoMenu">$(var.EchoUpdating) AND NOT ECHOCHOICESMADE AND ECHOHADAUTOSTART</Custom>
+      <Custom Action="EchoChoicesMade" After="EchoKeepAutostart">NOT ECHOCHOICESMADE</Custom>
+      <Custom Action="EchoLaunchText" After="CostFinalize">NOT Installed</Custom>
     </InstallUISequence>
 
   </Product>

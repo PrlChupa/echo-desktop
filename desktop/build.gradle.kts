@@ -151,11 +151,13 @@ compose.desktop {
                 // The Echo mark, drawn by tools/IconGen.java (the same as the Android icon).
                 iconFile.set(project.file("icons/icon.ico"))
                 // Installs for the current user, no admin rights; Start menu and desktop shortcuts.
+                // The dialogs are Echo's own (packaging/main.wxs): the folder, each shortcut,
+                // starting with Windows. dirChooser only makes jpackage link WiX's dialog library.
                 perUserInstall = true
                 menu = true
                 menuGroup = "Echo"
                 shortcut = true
-                dirChooser = false
+                dirChooser = true
                 // Fixed, so a newer installer replaces the old version instead of adding a second one.
                 upgradeUuid = "5b0c8a3e-7f2d-4c61-9e8a-3d1f6b2a9c47"
             }
@@ -163,19 +165,27 @@ compose.desktop {
     }
 }
 
-// The installer closes a running Echo before replacing its files (see packaging/main.wxs).
+// The installer's own dialogs (in Russian, packaging/echo-ru.wxl) and the closing of a running
+// Echo before its files are replaced: see packaging/main.wxs.
 // jpackage takes the last --resource-dir it is given, and on Windows the plugin's own is empty.
 val installerResources = layout.buildDirectory.dir("installer-resources")
 val prepareInstallerResources by tasks.registering {
     val template = file("packaging/main.wxs")
     val script = file("packaging/close-echo.ps1")
-    inputs.files(template, script)
+    val texts = file("packaging/echo-ru.wxl")
+    val app = compose.desktop.application.nativeDistributions.packageName ?: "Echo"
+    val vendor = compose.desktop.application.nativeDistributions.vendor ?: "Echo"
+    inputs.files(template, script, texts)
+    inputs.property("app", app)
+    inputs.property("vendor", vendor)
     outputs.dir(installerResources)
     doLast {
+        val filled = script.readText().replace("@APP@", app).replace("@VENDOR@", vendor)
         // -EncodedCommand wants UTF-16LE in Base64; it spares the script every quoting rule of MSI.
-        val encoded = Base64.getEncoder().encodeToString(script.readText().toByteArray(Charsets.UTF_16LE))
-        val out = installerResources.get().asFile.apply { mkdirs() }
+        val encoded = Base64.getEncoder().encodeToString(filled.toByteArray(Charsets.UTF_16LE))
+        val out = installerResources.get().asFile.apply { deleteRecursively(); mkdirs() }
         File(out, "main.wxs").writeText(template.readText().replace("@CLOSE_ECHO@", encoded))
+        texts.copyTo(File(out, texts.name), overwrite = true)
     }
 }
 tasks.withType<org.jetbrains.compose.desktop.application.tasks.AbstractJPackageTask>()

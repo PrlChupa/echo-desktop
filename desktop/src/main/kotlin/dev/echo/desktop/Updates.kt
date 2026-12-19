@@ -329,29 +329,53 @@ object InstalledEcho {
     /** The pretend run: the installer is never started and Echo doesn't quit. */
     val dryRun: Boolean get() = pretendVersion != null
 
-    /** jpackage's launcher sets this; the per-user installer puts Echo in %LOCALAPPDATA%\Echo. */
+    /**
+     * jpackage's launcher sets [appPath]. The per-user installer puts Echo in
+     * %LOCALAPPDATA%\Echo, or in the folder the listener chose, which it remembers in the
+     * registry ([chosenDir], see packaging/main.wxs).
+     */
     fun installed(
         appPath: String? = System.getProperty("jpackage.app-path"),
         localAppData: String? = System.getenv("LOCALAPPDATA"),
+        chosenDir: String? = chosenInstallDir(),
     ): Boolean {
-        if (appPath.isNullOrBlank() || localAppData.isNullOrBlank()) return false
-        val home = File(localAppData, "Echo").absoluteFile.path.trimEnd('\\', '/') + File.separator
-        return File(appPath).absoluteFile.path.startsWith(home, ignoreCase = true)
+        if (appPath.isNullOrBlank()) return false
+        val app = File(appPath).absoluteFile.path
+        return listOfNotNull(localAppData?.takeIf { it.isNotBlank() }?.let { File(it, "Echo").path }, chosenDir?.takeIf { it.isNotBlank() })
+            .map { File(it).absoluteFile.path.trimEnd('\\', '/') + File.separator }
+            .any { app.startsWith(it, ignoreCase = true) }
     }
+
+    /** The folder the installer was told to use (HKCU\Software\Echo\Echo, InstallDir); null if none. */
+    private fun chosenInstallDir(): String? = runCatching {
+        if (!System.getProperty("os.name").orEmpty().startsWith("Windows")) return null
+        val key = "Software\\Echo\\Echo"
+        val hkcu = com.sun.jna.platform.win32.WinReg.HKEY_CURRENT_USER
+        if (!com.sun.jna.platform.win32.Advapi32Util.registryValueExists(hkcu, key, "InstallDir")) return null
+        com.sun.jna.platform.win32.Advapi32Util.registryGetStringValue(hkcu, key, "InstallDir")
+    }.getOrNull()
 
     /** The running version; null if the version resource is missing. */
     fun version(): AppVersionNumber? = AppVersionNumber.parse(pretendVersion ?: AppVersion.name)
 
     fun canInstall(): Boolean = version() != null && (installed() || pretendVersion != null)
 
+    /**
+     * How the installer is started for an update: jpackage's setup passes its arguments on to
+     * Windows Installer, so /passive shows only its progress (no questions: the folder, the
+     * shortcuts and starting with Windows stay as the listener has them, see packaging/main.wxs),
+     * and ECHO_RELAUNCH=1 starts the new Echo when it is done.
+     */
+    fun installerCommand(file: File): List<String> = listOf(file.absolutePath, "/passive", "ECHO_RELAUNCH=1")
+
     /** Starts the installer on its own (it outlives Echo), with nothing tied to Echo's console. */
     fun launchInstaller(file: File) {
         if (dryRun) {
-            println("Update dry run: would start ${file.absolutePath}")
+            println("Update dry run: would start ${installerCommand(file).joinToString(" ")}")
             ErrorLog.add("Update dry run: would start ${file.name}")
             return
         }
-        ProcessBuilder(file.absolutePath)
+        ProcessBuilder(installerCommand(file))
             .directory(file.parentFile)
             .redirectOutput(ProcessBuilder.Redirect.DISCARD)
             .redirectError(ProcessBuilder.Redirect.DISCARD)

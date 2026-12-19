@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The installer in Russian. WiX's own dialogs come in Russian with its WixUIExtension (ru-ru);
+  these are Echo's own dialogs (main.wxs). jpackage sees this file in the resource folder and
+  builds with the cultures "ru-ru;en-us". jpackage's few texts of its own (such as "a newer
+  version is installed") stay English: light refuses the same text id twice.
+  Code page 1251 (Cyrillic): the database is written in it, so no characters outside it here.
+-->
+<WixLocalization Culture="ru-ru" Codepage="1251" xmlns="http://schemas.microsoft.com/wix/2006/localization">
+  <String Id="EchoOptionsDlg_Title">Установка [ProductName]</String>
+  <String Id="EchoOptionsDlgTitle">{\WixUI_Font_Title}Ярлыки и запуск</String>
+  <String Id="EchoOptionsDlgDescription">Где будут ярлыки Echo и когда он будет запускаться.</String>
+  <String Id="EchoDesktopShortcut">Ярлык на рабочем столе</String>
+  <String Id="EchoMenuShortcut">Ярлык в меню «Пуск»</String>
+  <String Id="EchoAutostart">Запускать Echo вместе с Windows</String>
+  <String Id="EchoPinHint">Закрепить Echo на начальном экране или на панели задач можно после установки: откройте меню «Пуск», найдите Echo, щёлкните правой кнопкой мыши и выберите «Закрепить на начальном экране» или «Закрепить на панели задач». Windows разрешает это только вам, не программам.</String>
+  <String Id="EchoDirNotEmpty">Папка [INSTALLDIR] уже существует, и в ней есть файлы. Всё равно установить Echo в неё? При удалении Echo папка будет удалена целиком.</String>
+  <String Id="EchoLaunchNow">Запустить Echo</String>
+</WixLocalization>
