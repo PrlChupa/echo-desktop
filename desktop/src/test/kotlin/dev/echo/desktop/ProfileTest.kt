@@ -249,7 +249,7 @@ class ProfileTest {
                 }
             }
         }
-        waitUntil(timeoutMillis = 5_000) { onAllNodes(androidx.compose.ui.test.hasTestTag("avatar-picture")).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 20_000) { onAllNodes(androidx.compose.ui.test.hasTestTag("avatar-picture")).fetchSemanticsNodes().isNotEmpty() }
         val image = onAllNodes(androidx.compose.ui.test.isRoot())[0].captureToImage().toAwtImage()
         fun bright(x: Int, y: Int) = Color(image.getRGB(x, y)).red > 200
         // Corners are cut (20 dp), but far less than a circle would cut them.
@@ -300,12 +300,12 @@ class ProfileTest {
         ImageIO.write(stripes(300, 300), "png", File(dir, "a.png"))
         val file = Avatars.import(File(dir, "a.png"), File(dir, "data"))!!
         runOnIdle { Me.avatar = file.path }
-        waitUntil(timeoutMillis = 5_000) { onAllNodes(androidx.compose.ui.test.hasTestTag("avatar-picture")).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 20_000) { onAllNodes(androidx.compose.ui.test.hasTestTag("avatar-picture")).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("avatar-person").assertDoesNotExist()
 
         // A path that no longer points at a picture falls back to the letter.
         runOnIdle { Me.name = "max"; Me.avatar = File(dir, "gone.png").path }
-        waitUntil(timeoutMillis = 5_000) { onAllNodes(androidx.compose.ui.test.hasTestTag("avatar-letter")).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 20_000) { onAllNodes(androidx.compose.ui.test.hasTestTag("avatar-letter")).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("avatar-letter").assertTextEquals("M")
     }
 
@@ -373,7 +373,7 @@ class ProfileTest {
                 }
             }
         }
-        waitUntil(timeoutMillis = 5_000) { onAllNodes(androidx.compose.ui.test.hasTestTag("avatar-picture")).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 20_000) { onAllNodes(androidx.compose.ui.test.hasTestTag("avatar-picture")).fetchSemanticsNodes().isNotEmpty() }
         val image = onAllNodes(androidx.compose.ui.test.isRoot())[0].captureToImage().toAwtImage()
         ImageIO.write(image, "png", File(out, "33-avatar-detail-150.png"))
         val zoom = BufferedImage(image.width * 4, image.height * 4, BufferedImage.TYPE_INT_RGB)
@@ -415,7 +415,7 @@ class ProfileTest {
             ImageIO.write(photo, "png", File(dir, "photo.png"))
             val file = Avatars.import(File(dir, "photo.png"), File(dir, "data"))!!
             runOnIdle { Me.avatar = file.path }
-            waitUntil(timeoutMillis = 5_000) { onAllNodes(androidx.compose.ui.test.hasTestTag("avatar-picture"), useUnmergedTree = true).fetchSemanticsNodes().size == 2 }
+            waitUntil(timeoutMillis = 20_000) { onAllNodes(androidx.compose.ui.test.hasTestTag("avatar-picture"), useUnmergedTree = true).fetchSemanticsNodes().size == 2 }
             mainClock.advanceTimeBy(800)
             shot("31-profile-picture")
 

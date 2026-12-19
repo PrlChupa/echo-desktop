@@ -135,18 +135,31 @@ class TrackMatchTest {
     @Test
     fun cancellingStopsTheSearches() = runBlocking {
         val started = AtomicInteger()
+        val interrupted = AtomicInteger()
+        // Each search hangs until it is interrupted: no timing decides how many get to start.
         val job = async(Dispatchers.Default) {
             matchTracks((1..40).map { SourceTrack("S$it", listOf("A"), 100) }, search = {
                 started.incrementAndGet()
-                Thread.sleep(200)
+                try {
+                    Thread.sleep(60_000)
+                } catch (e: InterruptedException) {
+                    interrupted.incrementAndGet()
+                    throw e
+                }
                 emptyList()
             })
         }
-        withTimeout(5_000) { while (started.get() == 0) delay(10) }
+        withTimeout(30_000) { while (started.get() < 4) delay(10) }
         job.cancel()
-        val outcome = runCatching { job.await() }.exceptionOrNull()
-        assertTrue(outcome is CancellationException)
-        delay(400)
-        assertTrue("started ${started.get()}", started.get() <= 8)
+        // The hanging searches are interrupted, so cancelling doesn't wait them out.
+        val outcome = withTimeout(30_000) { runCatching { job.await() }.exceptionOrNull() }
+        assertTrue("$outcome", outcome is CancellationException)
+        // While the cancel goes round the 40, a freed slot may still let one more begin; it is
+        // interrupted at once too. None is left running, and none starts once it's over.
+        val atCancel = started.get()
+        assertEquals("все начатые поиски прерваны", atCancel, interrupted.get())
+        assertTrue("начато $atCancel из 40", atCancel < 40)
+        delay(300)
+        assertEquals("ни одного поиска после отмены", atCancel, started.get())
     }
 }

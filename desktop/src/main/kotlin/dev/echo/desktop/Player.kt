@@ -126,6 +126,9 @@ class Player private constructor(
         var job: Job? = null
     }
 
+    /** Players whose sound output opened and hasn't taken our level yet (see audioDeviceChanged). */
+    private val settling: MutableSet<MediaPlayer> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
     init {
         listen(player)
     }
@@ -139,12 +142,40 @@ class Player private constructor(
                     if (p != null && p.mp === mediaPlayer && p.go) mediaPlayer.submit { beginFade(p) }
                     return
                 }
-                // Some audio outputs start each new stream at their own level: put ours back.
-                mediaPlayer.audio().setVolume(_state.value.volume)
                 retriedId = null
                 failuresInRow = 0
                 startedId = _state.value.current?.id
                 _state.update { it.copy(playing = true, loading = false, error = null) }
+            }
+
+            // VLC opens a new sound output for every track, a moment after "playing", and it
+            // starts at the level Windows keeps for the app. A level set while there was no
+            // output (between tracks, after a stop) never reached VLC, and one set as the output
+            // opens can be lost too. So once it's there, ours goes on it until it reports ours;
+            // later changes (Windows' own volume mixer) are left alone.
+            override fun audioDeviceChanged(mediaPlayer: MediaPlayer, audioDevice: String?) {
+                settling += mediaPlayer
+                applyLevel(mediaPlayer)
+            }
+
+            override fun volumeChanged(mediaPlayer: MediaPlayer, volume: Float) {
+                when {
+                    volume < 0 -> settling += mediaPlayer // the output closed
+                    mediaPlayer !in settling -> Unit
+                    Math.round(volume * 100) == _state.value.volume -> settling -= mediaPlayer
+                    else -> applyLevel(mediaPlayer)
+                }
+            }
+
+            private fun applyLevel(mediaPlayer: MediaPlayer) {
+                runCatching {
+                    mediaPlayer.submit {
+                        native {
+                            mediaPlayer.audio().setVolume(_state.value.volume)
+                            if (muted) mediaPlayer.audio().setMute(true)
+                        }
+                    }
+                }
             }
 
             override fun paused(mediaPlayer: MediaPlayer) {

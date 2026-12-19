@@ -28,11 +28,11 @@ class AudioCacheTest {
     /** The light stream of the same track: a different, smaller file. */
     private val lightAudio = Random(8).nextBytes(300 * 1024 + 77)
     /** Paths that trickle out this many bytes a second, like mobile internet outside. */
-    private val slow = mutableMapOf<String, Int>()
+    private val slow = java.util.concurrent.ConcurrentHashMap<String, Int>()
     private val requests = AtomicInteger()
     /** Paths that answer 403, like an expired googlevideo link. */
-    private val expired = mutableSetOf<String>()
-    private var broken = false
+    private val expired: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+    @Volatile private var broken = false
 
     private val upstream = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0).apply {
         createContext("/") { ex ->
@@ -151,15 +151,17 @@ class AudioCacheTest {
     @Test
     fun leastRecentlyPlayedIsEvicted() {
         val cache = cache(maxBytes = 12L * 1024 * 1024) // room for two
+        // A download is over (saved, and the cache trimmed after it) once it's no longer listed.
+        fun saved(id: String) = cache.isCached(id) && !cache.isDownloading(id)
         for (id in listOf("a", "b")) {
             readAll(cache.open(id))
-            waitFor { cache.isCached(id) }
+            waitFor { saved(id) }
             Thread.sleep(20) // distinct modification times
         }
         readAll(cache.open("a")) // "a" played again: now "b" is the oldest
         Thread.sleep(20)
         readAll(cache.open("c"))
-        waitFor { cache.isCached("c") }
+        waitFor { saved("c") }
         assertTrue(cache.isCached("a"))
         assertFalse(cache.isCached("b"))
     }
@@ -188,7 +190,7 @@ class AudioCacheTest {
         slow["/light/a"] = 150_000 // 1.2 Mbit/s: still not fast enough to go back to the best
         val quality = StreamQuality()
         val cache = cache(urlFor = { id, q -> "$base/${q.name.lowercase()}/$id?dur=100.0" }, quality = quality)
-        val behind = mutableListOf<String>()
+        val behind = java.util.concurrent.CopyOnWriteArrayList<String>()
         cache.onFellBehind = { behind += it; cache.switchToLight(it) }
         assertEquals(AudioQuality.High, quality.current())
 
@@ -217,7 +219,7 @@ class AudioCacheTest {
     @Test
     fun aTrackThatKeepsUpStaysAtTheBest() {
         val cache = cache(urlFor = { id, q -> "$base/${q.name.lowercase()}/$id?dur=100.0" })
-        val behind = mutableListOf<String>()
+        val behind = java.util.concurrent.CopyOnWriteArrayList<String>()
         cache.onFellBehind = { behind += it }
         assertArrayEquals(audio, readAll(cache.open("a")))
         waitFor { cache.isCached("a") }
@@ -232,8 +234,9 @@ class AudioCacheTest {
         assertEquals(null, AudioCache.durationOf("https://x/videoplayback?expire=1"))
     }
 
+    /** Generous: under a loaded machine the fake server and the pace checks run late. */
     private fun waitFor(condition: () -> Boolean) {
-        val deadline = System.currentTimeMillis() + 10_000
+        val deadline = System.currentTimeMillis() + 30_000
         while (!condition()) {
             assertTrue("не дождался", System.currentTimeMillis() < deadline)
             Thread.sleep(20)

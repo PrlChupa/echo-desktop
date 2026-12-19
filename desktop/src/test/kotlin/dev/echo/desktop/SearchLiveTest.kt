@@ -30,7 +30,17 @@ class SearchLiveTest {
 
         onNode(hasSetTextAction()).performTextInput("lofi")
         onNode(hasSetTextAction()).performImeAction()
-        waitUntil(timeoutMillis = 30_000) { search.tracks.isNotEmpty() }
+        // Until the search is over: the results land a moment before "can load more" is set.
+        waitUntil(timeoutMillis = 30_000) { !search.loading && search.searched == "lofi" }
+        // Now and then YouTube answers with a first page that has no next one; the screen then
+        // rightly offers no more. That says nothing about scrolling: ask again, a couple of times.
+        repeat(2) {
+            if (search.tracks.isNotEmpty() && !search.canLoadMore) {
+                runOnIdle { search.search("lofi") }
+                waitUntil(timeoutMillis = 30_000) { !search.loading }
+            }
+        }
+        assertTrue("поиск: ${search.error}", search.tracks.isNotEmpty())
         assertTrue("у выдачи должна быть следующая страница", search.canLoadMore)
         val firstPage = search.tracks.size
 

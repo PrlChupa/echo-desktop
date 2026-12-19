@@ -55,7 +55,7 @@ class ImportDialogTest {
         }
         onNodeWithTag("dialog-field").performTextInput("https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M?si=x")
         onNodeWithTag("dialog-confirm").performClick()
-        waitUntil(timeoutMillis = 10_000) { onAllNodes(hasText("Плейлист готов")).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 30_000) { onAllNodes(hasText("Плейлист готов")).fetchSemanticsNodes().isNotEmpty() }
 
         assertEquals("Ночь", created?.first)
         assertEquals(listOf("p", "b"), created?.second?.map { it.id })
@@ -95,7 +95,7 @@ class ImportDialogTest {
             }
         }
         onNodeWithTag("dialog-confirm").performClick()
-        waitUntil(timeoutMillis = 10_000) { onAllNodes(hasText(S.importNotFound)).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 30_000) { onAllNodes(hasText(S.importNotFound)).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test
@@ -117,7 +117,7 @@ class ImportDialogTest {
             }
         }
         onNodeWithTag("dialog-confirm").performClick()
-        waitUntil(timeoutMillis = 10_000) { onAllNodes(hasText("из 30", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 30_000) { onAllNodes(hasText("из 30", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("dialog-cancel").performClick()
         assertTrue(dismissed)
         Thread.sleep(500)

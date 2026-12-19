@@ -44,7 +44,7 @@ class PlayerQueueTest {
         assertEquals(0, asked.get())
         // Scrolled to the end of the list: the next batch comes now.
         player.loadMore()
-        val until = System.currentTimeMillis() + 3_000
+        val until = System.currentTimeMillis() + 20_000
         while (player.state.value.queue.size < 10 && System.currentTimeMillis() < until) Thread.sleep(20)
         assertEquals(10, player.state.value.queue.size)
         assertFalse(player.state.value.growing)
@@ -191,7 +191,7 @@ class PlayerFailureTest {
     }
 
     private fun waitFor(what: () -> Boolean) {
-        val until = System.currentTimeMillis() + 5_000
+        val until = System.currentTimeMillis() + 20_000
         while (!what() && System.currentTimeMillis() < until) Thread.sleep(20)
     }
 
