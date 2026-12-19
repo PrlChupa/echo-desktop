@@ -850,7 +850,7 @@ class Player private constructor(
         const val FADE_TICK_MS = 40L
 
         /** Null when libVLC was not found on this computer. [muted] is for tests. */
-        fun create(muted: Boolean = false, resolve: (String) -> String = YouTube::audioUrl): Player? {
+        fun create(muted: Boolean = false, resolve: (String) -> String = { YouTube.audioUrl(it, whole = true) }): Player? {
             BundledVlc.prefer()
             if (!NativeDiscovery().discover()) return null
             BundledVlc.refreshPluginList { args -> MediaPlayerFactory(*args).let { f -> AutoCloseable { f.release() } } }

@@ -33,14 +33,22 @@ class AudioCacheTest {
     /** Paths that answer 403, like an expired googlevideo link. */
     private val expired: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     @Volatile private var broken = false
+    /** Paths that serve only up to this byte and answer 403 to any range ending past it, like some googlevideo links. */
+    private val limited = java.util.concurrent.ConcurrentHashMap<String, Int>()
+    /** Every range asked for: "path from-to". */
+    private val asked: MutableList<String> = java.util.Collections.synchronizedList(mutableListOf())
 
     private val upstream = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0).apply {
         createContext("/") { ex ->
             ex.use {
                 requests.incrementAndGet()
+                val range = Regex("bytes=(\\d+)-(\\d+)").find(ex.requestHeaders.getFirst("Range") ?: "")
+                asked += "${ex.requestURI.path} ${range?.groupValues?.get(1)}-${range?.groupValues?.get(2)}"
                 when {
                     broken -> ex.sendResponseHeaders(500, -1)
                     ex.requestURI.path in expired -> ex.sendResponseHeaders(403, -1)
+                    limited[ex.requestURI.path]?.let { range!!.groupValues[2].toInt() > it } == true ->
+                        ex.sendResponseHeaders(403, -1)
                     else -> {
                         val bytes = if (ex.requestURI.path.startsWith("/light")) lightAudio else audio
                         val (from, to) = Regex("bytes=(\\d+)-(\\d+)").find(ex.requestHeaders.getFirst("Range"))!!.destructured
@@ -146,6 +154,81 @@ class AudioCacheTest {
         val cache = cache(urlFor = { _, _ -> url }, invalidate = { invalidated += it; url = "$base/new" })
         assertArrayEquals(audio, readAll(cache.open("a")))
         assertEquals(listOf("a"), invalidated)
+    }
+
+    /** Links handed out one after another by [links], each fetch of a fresh one noted in [invalidated]. */
+    private fun cacheWithLinks(vararg links: String, invalidated: MutableList<String> = mutableListOf()): AudioCache {
+        var next = 0
+        return cache(
+            urlFor = { _, _ -> "$base${links[minOf(next, links.size - 1)]}" },
+            invalidate = { invalidated += it; next++ },
+        )
+    }
+
+    /**
+     * Some googlevideo links serve only about the first minute: past it every range is 403. The first
+     * piece fits under that, so the track starts from that link; then a fresh link takes over from the
+     * same byte, without fetching again what's already here.
+     */
+    @Test
+    fun aLinkThatStopsEarlyIsSwappedAndTheDownloadGoesOn() {
+        limited["/first"] = 700_000
+        val invalidated = mutableListOf<String>()
+        val cache = cacheWithLinks("/first", "/second", invalidated = invalidated)
+        assertArrayEquals(audio, readAll(cache.open("a")))
+        assertEquals(listOf("a"), invalidated)
+        val head = AudioCache.HEAD_BYTES
+        assertEquals("/first 0-${head - 1}", asked.first())
+        assertEquals("/first $head-${head + 1024 * 1024 - 1}", asked[1]) // 403
+        assertEquals("/second $head-${head + 1024 * 1024 - 1}", asked[2])
+        assertTrue(asked.none { it.startsWith("/second 0-") })
+    }
+
+    @Test
+    fun severalBadLinksInARowAreGotOver() {
+        listOf("/b1", "/b2", "/b3").forEach { limited[it] = 400_000 }
+        val invalidated = mutableListOf<String>()
+        val cache = cacheWithLinks("/b1", "/b2", "/b3", "/good", invalidated = invalidated)
+        assertArrayEquals(audio, readAll(cache.open("a")))
+        assertEquals(3, invalidated.size)
+    }
+
+    /** A link that keeps stopping short is given up after a few fresh ones: the player then says so. */
+    @Test
+    fun givesUpAfterTooManyBadLinks() {
+        limited["/bad"] = 400_000
+        val invalidated = mutableListOf<String>()
+        val cache = cacheWithLinks("/bad", invalidated = invalidated)
+        try {
+            readAll(cache.open("a"))
+            fail("должна быть ошибка")
+        } catch (_: IOException) {
+        }
+        waitFor { !cache.isDownloading("a") }
+        assertEquals(AudioCache.MAX_REFRESHES, invalidated.size)
+        // The first piece, then the link and each fresh one once more, and no more than that.
+        assertEquals(2 + AudioCache.MAX_REFRESHES, asked.size)
+    }
+
+    /** A fresh link to a file of another size (another format) is never spliced onto what's here. */
+    @Test
+    fun aFreshLinkToAnotherFileIsNotSpliced() {
+        limited["/first"] = 700_000
+        val invalidated = mutableListOf<String>()
+        val cache = cacheWithLinks("/first", "/light/other", "/second", invalidated = invalidated)
+        assertArrayEquals(audio, readAll(cache.open("a")))
+        assertEquals(2, invalidated.size)
+        // The link's own clen= says so before any request.
+        limited["/c1"] = 700_000
+        val sized = cacheWithLinks("/c1", "/c2?clen=123", "/c3")
+        assertArrayEquals(audio, readAll(sized.open("b")))
+        assertTrue(asked.none { it.startsWith("/c2") })
+    }
+
+    @Test
+    fun readsTheSizeFromTheLink() {
+        assertEquals(4_032_073L, AudioCache.sizeOf("https://x.googlevideo.com/videoplayback?itag=251&clen=4032073&dur=236.5"))
+        assertEquals(null, AudioCache.sizeOf("https://x/videoplayback?itag=251"))
     }
 
     @Test

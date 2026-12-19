@@ -329,7 +329,7 @@ private fun start() {
                 ?.collectLatest { (now, ahead) ->
                     if (now == null || ahead.isEmpty()) return@collectLatest
                     withContext(Dispatchers.IO) {
-                        ahead.forEach { runCatching { YouTube.audioUrl(it.id, quality.current()) } }
+                        ahead.forEach { runCatching { YouTube.audioUrl(it.id, quality.current(), whole = true) } }
                         delay(1000) // the playing track's own download starts as the player asks for it
                         while (cache.isDownloading(now.id)) delay(1000)
                         cache.prefetch(ahead.first().id)

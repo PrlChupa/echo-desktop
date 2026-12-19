@@ -184,18 +184,48 @@ object YouTube {
     /**
      * Direct URL of an audio-only stream of [id]: the best one, or a light one for a slow
      * connection (see [pickAudio]). Each quality is cached apart until shortly before it expires.
+     *
+     * About one link in four serves only the first minute of the audio ([stopsEarly]). With [whole]
+     * it looks again, a few times, for one that serves it all: for links looked up ahead of time, and
+     * for players that fetch the link themselves. Without it the first link is returned at once:
+     * the audio cache starts from it and swaps it for a fresh one when it stops.
      */
-    fun audioUrl(id: String, quality: AudioQuality = AudioQuality.High): String {
+    fun audioUrl(id: String, quality: AudioQuality = AudioQuality.High, whole: Boolean = false): String {
         val now = System.currentTimeMillis()
         val key = cacheKey(id, quality)
-        audioUrls[key]?.takeIf { it.expiresAt > now }?.let { return it.url }
+        audioUrls[key]?.takeIf { it.expiresAt > now && !(whole && stopsEarly(it.url)) }?.let { return it.url }
 
-        val url = runCatching { quickAudioUrl(id, quality) }.getOrNull() ?: fullAudioUrl(id, quality)
+        var url = lookUpAudioUrl(id, quality)
+        if (whole) {
+            var tries = 1
+            while (stopsEarly(url) && tries < WHOLE_TRIES) {
+                url = lookUpAudioUrl(id, quality)
+                tries++
+            }
+        }
         val expire = Regex("[?&]expire=(\\d+)").find(url)?.groupValues?.get(1)?.toLongOrNull()
         val expiresAt = (expire?.times(1000) ?: (now + FALLBACK_TTL_MS)) - EXPIRY_MARGIN_MS
         audioUrls[key] = CachedUrl(url, expiresAt)
         return url
     }
+
+    private fun lookUpAudioUrl(id: String, quality: AudioQuality): String =
+        runCatching { quickAudioUrl(id, quality) }.getOrNull() ?: fullAudioUrl(id, quality)
+
+    /** Lookups [audioUrl] makes with `whole` at most, looking for a link that serves the whole audio. */
+    internal const val WHOLE_TRIES = 4
+
+    /**
+     * True for a googlevideo link that answers 403 to any range ending past about the first minute
+     * of the audio. YouTube marks them with experiment 52227522 in `fexp` (seen on every such link
+     * in December 2026, on none of the others); the 403 itself is the real test.
+     */
+    fun stopsEarly(url: String): Boolean {
+        val fexp = Regex("[?&]fexp=([^&]*)").find(url)?.groupValues?.get(1) ?: return false
+        return java.net.URLDecoder.decode(fexp, Charsets.UTF_8).split(',').any { it == STOPS_EARLY_EXPERIMENT }
+    }
+
+    private const val STOPS_EARLY_EXPERIMENT = "52227522"
 
     private fun cacheKey(id: String, quality: AudioQuality) = "$id/${quality.name}"
 

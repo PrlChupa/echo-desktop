@@ -20,6 +20,8 @@ import java.util.concurrent.TimeUnit
  * A track that isn't cached yet is downloaded in [chunkBytes] ranges (googlevideo serves a whole file
  * slower than it plays) into a `.part` file; readers get its bytes as soon as they arrive.
  * [urlFor] gives the stream URL of a track id in a quality, [invalidate] drops one that stopped working.
+ * A link that answers 403 (expired, or one of those that serve only the first minute) is swapped for a
+ * fresh one and the download goes on from the same byte, up to [MAX_REFRESHES] times in a row.
  *
  * Every download tells [streamQuality] how fast it went, and new ones fetch the quality it picks. A track
  * that plays while its best-quality download falls behind it (see [FallingBehind]) is reported to
@@ -159,13 +161,29 @@ class AudioCache(
             try {
                 RandomAccessFile(part, "rw").use { out ->
                     var url = urlFor(id, quality)
-                    var refreshed = false
+                    // Fresh links fetched since the last chunk that arrived.
+                    var refreshes = 0
                     synchronized(lock) {
                         durationSec = durationOf(url)
                         requestedAt = System.nanoTime()
                     }
+                    // A new link, for when this one stopped working. Some links only serve the first
+                    // minute or so of the audio and answer 403 past it; a fresh one usually serves it all.
+                    fun refresh(why: String) {
+                        if (refreshes >= MAX_REFRESHES) throw IOException(why)
+                        refreshes++
+                        invalidate(id)
+                        url = urlFor(id, quality)
+                    }
                     while (length < 0 || downloaded < length) {
-                        val end = downloaded + chunkBytes - 1
+                        // Another link may point at another file (another format): never splice the two.
+                        if (length >= 0 && sizeOf(url)?.let { it != length } == true) {
+                            refresh("Другой размер файла")
+                            continue
+                        }
+                        // The first piece is small: it fits under that limit, so the track starts at once.
+                        val size = if (downloaded == 0L) minOf(chunkBytes, HEAD_BYTES) else chunkBytes
+                        val end = downloaded + size - 1
                         val request = Request.Builder().url(url).header("Range", "bytes=$downloaded-$end")
                         userAgent?.let { request.header("User-Agent", it) }
                         val asked = System.nanoTime()
@@ -175,17 +193,21 @@ class AudioCache(
                             call = newCall
                         }
                         newCall.execute().use { response ->
-                            if (response.code == 403 && !refreshed) {
-                                // The link expired: get a fresh one once.
-                                invalidate(id)
-                                url = urlFor(id, quality)
-                                refreshed = true
+                            if (response.code == 403) {
+                                // Expired, or a link that stops early: go on from here with a fresh one.
+                                refresh("HTTP 403")
                                 return@use
                             }
                             if (response.code != 206 && response.code != 200) throw IOException("HTTP ${response.code}")
                             val total = response.header("Content-Range")?.substringAfterLast('/')?.toLongOrNull()
                                 ?: response.body.contentLength().takeIf { response.code == 200 }
                                 ?: throw IOException("Нет размера файла")
+                            if (length >= 0 && total != length) {
+                                refresh("Другой размер файла")
+                                return@use
+                            }
+                            // A whole file (200) only makes sense from the start.
+                            if (response.code == 200 && downloaded > 0) throw IOException("Сервер не отдаёт части файла")
                             synchronized(lock) {
                                 length = total
                                 lock.notifyAll()
@@ -204,8 +226,11 @@ class AudioCache(
                                     lock.notifyAll()
                                 }
                             }
-                            // What the connection did, for the quality of the next tracks.
-                            streamQuality.measured(got, (System.nanoTime() - asked) / 1_000_000)
+                            if (got == 0L) throw IOException("Пустой ответ")
+                            refreshes = 0
+                            // What the connection did, for the quality of the next tracks. Not the small
+                            // first piece: on it the wait for the first byte outweighs the speed.
+                            if (size == chunkBytes) streamQuality.measured(got, (System.nanoTime() - asked) / 1_000_000)
                         }
                     }
                 }
@@ -311,6 +336,18 @@ class AudioCache(
         const val CHECK_MS = 500L
         /** The pace a track plays at when its link doesn't say: ~160 kbit/s, the best stream. */
         const val DEFAULT_BYTES_PER_SECOND = 20_000.0
+
+        /**
+         * The first piece of a download. Some googlevideo links answer 403 to any range that ends past
+         * about the first minute of the audio (~380 KB of the light stream); this always fits.
+         */
+        const val HEAD_BYTES = 256L * 1024
+        /** Fresh links tried in a row, with no audio in between, before a download gives up. */
+        const val MAX_REFRESHES = 8
+
+        /** The `clen=` (file size) of a googlevideo link; null if it doesn't say. */
+        internal fun sizeOf(url: String): Long? =
+            Regex("[?&]clen=(\\d+)").find(url)?.groupValues?.get(1)?.toLongOrNull()
 
         /** The `dur=` of a googlevideo link, in seconds. */
         internal fun durationOf(url: String): Double? =
