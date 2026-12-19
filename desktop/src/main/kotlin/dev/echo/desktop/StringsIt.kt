@@ -41,6 +41,8 @@ object ItStrings : Strings() {
     override val waveHint = "Altro come ciò che ascolti fino in fondo. Quello che salti subito non tornerà"
     override val waveNeedsHistory = "Aggiungi qualche preferito o ascolta qualcosa — l’onda si adatterà"
     override val waveFailed = "Impossibile creare l’onda. Controlla la connessione"
+    override val waveFromTrack = "Onda da questo brano"
+    override fun trackWave(title: String) = "Onda: $title"
     override val listen = "Ascolta"
     override val picking = "Scelgo"
     override val pause = "Pausa"

@@ -41,6 +41,8 @@ object KoStrings : Strings() {
     override val waveHint = "끝까지 들은 곡과 비슷한 곡을 들려줘요. 바로 넘긴 곡은 다시 나오지 않아요"
     override val waveNeedsHistory = "즐겨찾기를 몇 곡 추가하거나 아무거나 들어 보세요 — 웨이브가 맞춰 갈게요"
     override val waveFailed = "웨이브를 만들지 못했어요. 연결을 확인하세요"
+    override val waveFromTrack = "이 곡으로 웨이브"
+    override fun trackWave(title: String) = "웨이브: $title"
     override val listen = "듣기"
     override val picking = "고르는 중"
     override val pause = "일시정지"

@@ -41,6 +41,8 @@ object EsStrings : Strings() {
     override val waveHint = "Más de lo que escuchas hasta el final. Lo que saltas enseguida no volverá"
     override val waveNeedsHistory = "Añade un par de favoritos o escucha algo — la ola se ajustará"
     override val waveFailed = "No se pudo armar la ola. Revisa tu conexión"
+    override val waveFromTrack = "Ola a partir de esta"
+    override fun trackWave(title: String) = "Ola: $title"
     override val listen = "Escuchar"
     override val picking = "Eligiendo"
     override val pause = "Pausa"

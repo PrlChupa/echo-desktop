@@ -41,6 +41,8 @@ object TrStrings : Strings() {
     override val waveHint = "Sonuna kadar dinlediklerine benzerler. Hemen geçtiklerin bir daha gelmez"
     override val waveNeedsHistory = "Birkaç favori ekle ya da bir şey dinle — dalga sana uyum sağlar"
     override val waveFailed = "Dalga oluşturulamadı. Bağlantını kontrol et"
+    override val waveFromTrack = "Bu şarkıdan dalga"
+    override fun trackWave(title: String) = "Dalga: $title"
     override val listen = "Dinle"
     override val picking = "Seçiliyor"
     override val pause = "Duraklat"

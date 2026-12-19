@@ -1,5 +1,6 @@
 package dev.echo.desktop
 
+import dev.echo.player.data.Track
 import androidx.compose.foundation.rememberScrollbarAdapter
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,7 +35,17 @@ private const val LOAD_AHEAD_ROWS = 4
 
 /** What plays now and next, in a glass panel on the right: click jumps, the menu removes, "Очистить" empties it. */
 @Composable
-fun QueuePanel(state: PlayerState, player: Player, bottomInset: androidx.compose.ui.unit.Dp, onClose: () -> Unit, onClear: () -> Unit) {
+fun QueuePanel(
+    state: PlayerState,
+    player: Player,
+    bottomInset: androidx.compose.ui.unit.Dp,
+    onClose: () -> Unit,
+    onClear: () -> Unit,
+    /** The track an endless queue grows from ("Волна по треку"); null for "Моя волна". */
+    waveFrom: Track? = null,
+    /** "Волна по треку" in a row's menu; left out when null. */
+    onWave: ((Track) -> Unit)? = null,
+) {
     val list = rememberLazyListState()
     // Open on the playing track rather than the top of a long queue.
     LaunchedEffect(Unit) { if (state.index > 1) list.scrollToItem(state.index - 1) }
@@ -62,7 +73,11 @@ fun QueuePanel(state: PlayerState, player: Player, bottomInset: androidx.compose
             Column(Modifier.weight(1f)) {
                 Text(S.queue, style = MaterialTheme.typography.titleLarge, color = Ink.Text)
                 Text(
-                    if (state.endless) S.myWaveOnTheGo else tracksLabel(state.queue.size),
+                    when {
+                        state.endless && waveFrom != null -> S.trackWave(waveFrom.title)
+                        state.endless -> S.myWaveOnTheGo
+                        else -> tracksLabel(state.queue.size)
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = Ink.Faint,
                 )
@@ -98,6 +113,12 @@ fun QueuePanel(state: PlayerState, player: Player, bottomInset: androidx.compose
                             dimmed = i < state.index,
                             onClick = { player.skipTo(i) },
                         ) { close ->
+                            if (onWave != null) {
+                                MenuItem(S.waveFromTrack) {
+                                    close()
+                                    onWave(track)
+                                }
+                            }
                             MenuItem(S.removeFromQueue, Ink.Error) {
                                 close()
                                 player.remove(i)

@@ -86,6 +86,8 @@ fun PlayerBar(
     onOpenQueue: () -> Unit,
     onOpenPlayer: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The track an endless queue grows from ("Волна по треку"); null for "Моя волна". */
+    waveFrom: Track? = null,
 ) {
     val track = state.current ?: return
     Row(
@@ -114,8 +116,9 @@ fun PlayerBar(
                     track,
                     subtitle = when {
                         state.error != null -> state.error
+                        state.loading && state.endless && waveFrom != null -> S.trackWave(waveFrom.title)
                         state.loading -> if (state.endless) S.myWaveLoading else S.loading
-                        state.endless -> S.myWaveWith(track.artist)
+                        state.endless -> endlessSubtitle(waveFrom, track.artist)
                         else -> track.artist
                     },
                     big = false,
@@ -217,6 +220,10 @@ fun PlayPauseGlyph(state: PlayerState, size: Dp, tint: Color) {
         }
     }
 }
+
+/** Under the title while an endless queue plays: "Моя волна · artist", or the wave's own track. */
+fun endlessSubtitle(waveFrom: Track?, artist: String): String =
+    if (waveFrom != null) "${S.trackWave(waveFrom.title)} · $artist" else S.myWaveWith(artist)
 
 /** Title and subtitle that roll to the next track instead of blinking. */
 @Composable

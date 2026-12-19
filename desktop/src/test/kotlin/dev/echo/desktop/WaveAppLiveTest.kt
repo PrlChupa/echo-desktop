@@ -2,6 +2,10 @@ package dev.echo.desktop
 
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
@@ -44,6 +48,43 @@ class WaveAppLiveTest {
             assertTrue(state.endless)
             assertTrue("в волне ${state.queue.size} треков", state.queue.size >= 5)
             onNodeWithText("Пауза").assertIsDisplayed()
+        } finally {
+            player.release()
+        }
+    }
+
+    @Test
+    fun aTracksWaveStartsFromASearchResult() = runComposeUiTest {
+        YouTube.init(OkHttpDownloader(http), Locale.forLanguageTag("ru-RU"))
+        val player = Player.create(muted = true)!!
+        val library = Library(File.createTempFile("library", ".json").apply { delete() })
+        val wave = Wave(library)
+        try {
+            setContent { App(library, player, wave) }
+
+            onNodeWithTag("nav-search").performClick()
+            onNodeWithTag("search-field").performTextInput("Кино Группа крови")
+            onNodeWithTag("search-field").performImeAction()
+            waitUntil(timeoutMillis = 30_000) { onAllNodesWithContentDescription("Ещё").fetchSemanticsNodes().isNotEmpty() }
+            onAllNodesWithContentDescription("Ещё")[0].performClick()
+            onNodeWithText("Волна по треку").performClick()
+
+            val seed = wave.from.value ?: throw AssertionError("волна по треку не началась")
+            waitUntil(timeoutMillis = 40_000) { player.state.value.queue.size >= 10 }
+            val state = player.state.value
+            println("Волна по «${seed.title}»: ${state.queue.joinToString { it.artist + " — " + it.title }}")
+            assertTrue(state.endless)
+            assertTrue(state.queue.first().id == seed.id)
+            assertTrue(state.queue.map { it.id }.distinct().size == state.queue.size)
+
+            // A couple of skips: it plays on, and the wave stays the same track's.
+            waitUntil(timeoutMillis = 40_000) { player.state.value.playing }
+            player.next()
+            waitUntil(timeoutMillis = 40_000) { player.state.value.index == 1 && player.state.value.playing }
+            player.next()
+            waitUntil(timeoutMillis = 40_000) { player.state.value.index == 2 && player.state.value.playing }
+            assertTrue(wave.from.value?.id == seed.id)
+            onNodeWithText("Волна: ${seed.title}", substring = true).assertIsDisplayed()
         } finally {
             player.release()
         }

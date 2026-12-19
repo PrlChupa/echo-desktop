@@ -85,6 +85,10 @@ abstract class Strings {
     abstract val waveHint: String
     abstract val waveNeedsHistory: String
     abstract val waveFailed: String
+    /** Track menu: an endless mix of music like that track. */
+    abstract val waveFromTrack: String
+    /** A track's wave, where "Моя волна" would be shown. */
+    abstract fun trackWave(title: String): String
     abstract val listen: String
     abstract val picking: String
     abstract val pause: String

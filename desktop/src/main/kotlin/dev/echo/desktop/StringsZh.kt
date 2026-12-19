@@ -41,6 +41,8 @@ object ZhStrings : Strings() {
     override val waveHint = "多放你会听完的那类歌。马上跳过的歌不会再出现"
     override val waveNeedsHistory = "收藏几首歌或随便听点什么——电台会慢慢适应你"
     override val waveFailed = "无法生成电台。请检查网络连接"
+    override val waveFromTrack = "从这首歌开始电台"
+    override fun trackWave(title: String) = "电台：$title"
     override val listen = "收听"
     override val picking = "正在挑选"
     override val pause = "暂停"

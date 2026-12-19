@@ -42,6 +42,8 @@ object EnStrings : Strings() {
     override val waveHint = "More like what you listen to the end. What you skip right away won’t come back"
     override val waveNeedsHistory = "Add a couple of favorites or listen to something — the wave will tune in"
     override val waveFailed = "Couldn’t put the wave together. Check your connection"
+    override val waveFromTrack = "Start a wave from this"
+    override fun trackWave(title: String) = "Wave: $title"
     override val listen = "Listen"
     override val picking = "Picking"
     override val pause = "Pause"

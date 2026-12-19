@@ -1,5 +1,6 @@
 package dev.echo.desktop
 
+import dev.echo.player.data.Track
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.Animatable
@@ -92,6 +93,7 @@ fun FullPlayer(
     onToggleFavorite: () -> Unit,
     onAddToPlaylist: () -> Unit,
     onOpenQueue: () -> Unit,
+    waveFrom: Track? = null,
 ) {
     val track = state.current
     if (track == null) {
@@ -176,7 +178,7 @@ fun FullPlayer(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         NowPlayingText(
                             track,
-                            subtitle = state.error ?: if (state.endless) S.myWaveWith(track.artist) else track.artist,
+                            subtitle = state.error ?: if (state.endless) endlessSubtitle(waveFrom, track.artist) else track.artist,
                             big = true,
                             modifier = Modifier.weight(1f),
                         )

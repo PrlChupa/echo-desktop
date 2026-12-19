@@ -141,6 +141,7 @@ fun App(
             withContext(Dispatchers.IO) { player.levels(id) }
         }
         val waveActive by wave.active.collectAsState()
+        val waveFrom by wave.from.collectAsState()
         var waveLoading by remember { mutableStateOf(false) }
         var waveMessage by remember { mutableStateOf<String?>(null) }
 
@@ -207,6 +208,26 @@ fun App(
             }
         }
 
+        /** "Волна по треку": [track] now, then an endless run of music like it. */
+        fun startTrackWave(track: Track) {
+            waveMessage = null
+            wave.start(from = track)
+            var first = true
+            player.play(track, listOf(track), source = {
+                val fetched = runCatching { wave.nextBatch() }
+                // The track plays already; if nothing like it comes, say why, as "Моя волна" would.
+                if (first) {
+                    first = false
+                    if (fetched.getOrNull().isNullOrEmpty()) {
+                        toast = if (fetched.exceptionOrNull() is ReCaptchaException) S.youtubeLimited else S.waveFailed
+                    }
+                }
+                fetched.getOrThrow()
+            })
+            // Ask for what comes next right away, while the track itself is still being found.
+            player.loadMore()
+        }
+
         fun addTo(playlist: Playlist, tracks: List<Track>) {
             val added = library.addToPlaylist(playlist.id, tracks)
             toast = if (added == 0) S.alreadyIn(playlist.name) else S.addedTo(playlist.name)
@@ -223,6 +244,10 @@ fun App(
                 close()
                 player.addToQueue(track)
                 toast = S.addedToQueue
+            }
+            MenuItem(S.waveFromTrack, tag = "menu-track-wave") {
+                close()
+                startTrackWave(track)
             }
             MenuItem(if (track.id in favoriteIds) S.removeFavorite else S.addFavorite) {
                 close()
@@ -282,7 +307,8 @@ fun App(
                             Screen.Wave -> WaveScreen(
                                 status = when {
                                     waveLoading -> WaveStatus.Loading
-                                    !waveActive || !state.endless -> WaveStatus.Idle
+                                    // A track's wave isn't "Моя волна": the card offers to start that.
+                                    !waveActive || !state.endless || waveFrom != null -> WaveStatus.Idle
                                     state.playing || state.loading -> WaveStatus.Playing
                                     else -> WaveStatus.Paused
                                 },
@@ -358,6 +384,7 @@ fun App(
                         onOpenQueue = { queueOpen = !queueOpen },
                         onOpenPlayer = { sheet.open() },
                         modifier = Modifier.align(Alignment.BottomCenter),
+                        waveFrom = waveFrom.takeIf { waveActive },
                     )
                 }
 
@@ -377,6 +404,8 @@ fun App(
                             wave.stop()
                             player.clear()
                         },
+                        waveFrom = waveFrom.takeIf { waveActive },
+                        onWave = ::startTrackWave,
                     )
                 }
 
@@ -396,6 +425,7 @@ fun App(
                             sheet.close()
                             queueOpen = true
                         },
+                        waveFrom = waveFrom.takeIf { waveActive },
                     )
                 }
 

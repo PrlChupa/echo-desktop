@@ -41,6 +41,8 @@ object JaStrings : Strings() {
     override val waveHint = "最後まで聴いた曲に似た曲を。すぐにスキップした曲はもう流れません"
     override val waveNeedsHistory = "お気に入りをいくつか追加するか、何か聴いてみてください。ウェーブが合わせていきます"
     override val waveFailed = "ウェーブを作れませんでした。接続を確認してください"
+    override val waveFromTrack = "この曲からウェーブ"
+    override fun trackWave(title: String) = "ウェーブ：$title"
     override val listen = "聴く"
     override val picking = "選曲中"
     override val pause = "一時停止"
