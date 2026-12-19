@@ -281,7 +281,7 @@ private fun resolveIslandAnchor(saved: Pair<Int, Int>?): Point {
 }
 
 /** What window is in front, on Windows: enough to tell whether a game or a film is fullscreen. */
-private object ForegroundWindow {
+internal object ForegroundWindow {
     private const val WS_CAPTION = 0x00C00000
 
     /** The desktop and the taskbar: in front, but not an app. */
@@ -317,18 +317,22 @@ private object ForegroundWindow {
         return edges.any { (x, y) ->
             val hit = Pointing.lib.WindowFromPoint(WinDef.POINT.ByValue(x, y)) ?: return@any false
             val root = Pointing.lib.GetAncestor(hit, GA_ROOT) ?: hit
-            className(user32, root) in taskbars
+            // Echo's player on the taskbar is only there while the taskbar is.
+            className(user32, root) in taskbars || isOurs(user32, root)
         }
+    }
+
+    private fun isOurs(user32: User32, hwnd: WinDef.HWND): Boolean {
+        val pid = IntByReference()
+        user32.GetWindowThreadProcessId(hwnd, pid)
+        return pid.value.toLong() == ProcessHandle.current().pid()
     }
 
     fun otherAppIsFullscreen(): Boolean = runCatching {
         val user32 = User32.INSTANCE
         val hwnd = user32.GetForegroundWindow() ?: return false
         if (className(user32, hwnd) in shell) return false
-        // One of Echo's own windows.
-        val pid = IntByReference()
-        user32.GetWindowThreadProcessId(hwnd, pid)
-        if (pid.value.toLong() == ProcessHandle.current().pid()) return false
+        if (isOurs(user32, hwnd)) return false // one of Echo's own windows
         val rect = WinDef.RECT()
         if (!user32.GetWindowRect(hwnd, rect)) return false
         val monitor = user32.MonitorFromWindow(hwnd, WinUser.MONITOR_DEFAULTTONEAREST) ?: return false

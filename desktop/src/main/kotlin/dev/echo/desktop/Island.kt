@@ -64,9 +64,21 @@ import dev.echo.player.data.Track
  * starts, and opens under the mouse with the controls.
  */
 object Island {
-    /** Shown at all (a setting). */
-    var on by mutableStateOf(true)
+    /** Which small player shows: the island, the one on the taskbar or none (a setting). */
+    var mode by mutableStateOf(MiniPlayer.Island)
+
+    /** Where on the taskbar the taskbar player sits (a setting). */
+    var taskbarSide by mutableStateOf(TaskbarSide.Left)
+
+    /** The island is the small player picked. */
+    val on: Boolean get() = mode == MiniPlayer.Island
 }
+
+/** The small player outside Echo's window: the island, one on the Windows taskbar (TaskbarPlayer.kt) or none. */
+enum class MiniPlayer { Island, Taskbar, Off }
+
+/** Which empty part of the taskbar the taskbar player takes. */
+enum class TaskbarSide { Left, Right }
 
 /** The island's three sizes, smallest first. */
 enum class IslandShape(val width: Dp, val height: Dp, val corner: Dp) {

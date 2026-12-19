@@ -217,17 +217,36 @@ fun SettingsScreen(bottomInset: Dp = 0.dp, player: Player? = null) {
                         )
                     }
                     Hairline()
-                    SettingRow(S.island, S.islandHint) {
+                    SettingRow(S.miniPlayer, S.miniPlayerHint) {
                         SegmentedControl(
-                            options = listOf(false, true),
-                            selected = Island.on,
-                            label = { if (it) S.islandOn else S.islandOff },
-                            onSelect = { Island.on = it },
-                            modifier = Modifier.width(240.dp),
+                            options = MiniPlayer.entries,
+                            selected = Island.mode,
+                            label = {
+                                when (it) {
+                                    MiniPlayer.Island -> S.island
+                                    MiniPlayer.Taskbar -> S.miniPlayerTaskbar
+                                    MiniPlayer.Off -> S.islandOff
+                                }
+                            },
+                            onSelect = { Island.mode = it },
+                            modifier = Modifier.width(400.dp),
                             tag = "island",
                         )
                     }
                     Hairline()
+                    if (Island.mode == MiniPlayer.Taskbar) {
+                        SettingRow(S.taskbarSide, S.taskbarSideHint) {
+                            SegmentedControl(
+                                options = TaskbarSide.entries,
+                                selected = Island.taskbarSide,
+                                label = { if (it == TaskbarSide.Left) S.taskbarLeft else S.taskbarRight },
+                                onSelect = { Island.taskbarSide = it },
+                                modifier = Modifier.width(240.dp),
+                                tag = "taskbar-side",
+                            )
+                        }
+                        Hairline()
+                    }
                     if (DISCORD_APP_ID.isNotBlank()) {
                         SettingRow(S.discord, S.discordHint) {
                             SegmentedControl(

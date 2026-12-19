@@ -64,20 +64,54 @@ class SettingsTest {
         }
     }
 
-    /** The island is on until turned off; where it was dragged to is kept, and can be forgotten. */
+    /** The island until another small player is picked; where it was dragged to is kept, and can be forgotten. */
     @Test
     fun islandIsRemembered() {
         val file = File.createTempFile("settings", ".properties").apply { delete() }
         try {
-            assertEquals(true, Settings(file).island)
+            assertEquals(MiniPlayer.Island, Settings(file).miniPlayer)
             assertEquals(null, Settings(file).islandAt)
-            Settings(file).island = false
+            Settings(file).miniPlayer = MiniPlayer.Off
             Settings(file).islandAt = 640 to 12
-            assertEquals(false, Settings(file).island)
+            assertEquals(MiniPlayer.Off, Settings(file).miniPlayer)
             assertEquals(640 to 12, Settings(file).islandAt)
             Settings(file).islandAt = null
             assertEquals(null, Settings(file).islandAt)
-            assertEquals(false, Settings(file).island)
+            assertEquals(MiniPlayer.Off, Settings(file).miniPlayer)
+        } finally {
+            file.delete()
+        }
+    }
+
+    /** The old island on/off becomes the island or none; once picked, the new choice wins. */
+    @Test
+    fun oldIslandSwitchCarriesOver() {
+        val file = File.createTempFile("settings", ".properties").apply { delete() }
+        try {
+            file.writeText("island=false\n")
+            assertEquals(MiniPlayer.Off, Settings(file).miniPlayer)
+            file.writeText("island=true\n")
+            assertEquals(MiniPlayer.Island, Settings(file).miniPlayer)
+            Settings(file).miniPlayer = MiniPlayer.Taskbar
+            assertEquals(MiniPlayer.Taskbar, Settings(file).miniPlayer)
+            assertEquals(false, file.readText().contains("island="))
+            file.writeText("miniPlayer=Sometimes\nisland=false\n")
+            assertEquals(MiniPlayer.Off, Settings(file).miniPlayer)
+        } finally {
+            file.delete()
+        }
+    }
+
+    /** The taskbar player sits on the left until moved. */
+    @Test
+    fun taskbarSideIsRemembered() {
+        val file = File.createTempFile("settings", ".properties").apply { delete() }
+        try {
+            assertEquals(TaskbarSide.Left, Settings(file).taskbarSide)
+            Settings(file).taskbarSide = TaskbarSide.Right
+            assertEquals(TaskbarSide.Right, Settings(file).taskbarSide)
+            file.writeText("taskbarSide=Middle\n")
+            assertEquals(TaskbarSide.Left, Settings(file).taskbarSide)
         } finally {
             file.delete()
         }

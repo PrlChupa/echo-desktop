@@ -1,0 +1,176 @@
+package dev.echo.desktop
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toAwtImage
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.unit.dp
+import dev.echo.player.data.Track
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+import java.awt.Rectangle
+import java.io.File
+import javax.imageio.ImageIO
+
+@OptIn(ExperimentalTestApi::class)
+class TaskbarPlayerTest {
+    // A 1536 × 864 screen (1920 × 1080 at 125 %) with Windows 11's 48-high taskbar at the bottom.
+    private val monitor = Rectangle(0, 0, 1536, 864)
+    private val taskbar = Rectangle(0, 816, 1536, 48)
+    private val tray = Rectangle(1168, 816, 368, 48)
+    private val centeredIcons = Rectangle(701, 816, 133, 48)
+
+    private fun geometry(
+        icons: Rectangle? = centeredIcons,
+        centered: Boolean = true,
+        widgets: Boolean = false,
+        bar: Rectangle = taskbar,
+        trayRect: Rectangle? = tray,
+    ) = TaskbarGeometry(monitor, bar, trayRect, icons, centered, widgets)
+
+    @Test
+    fun centeredButtonsLeftTakesTheEmptyEdge() {
+        assertEquals(Rectangle(12, 816, 300, 48), taskbarPlayerBounds(geometry(), TaskbarSide.Left))
+    }
+
+    @Test
+    fun widgetsButtonIsLeftClear() {
+        assertEquals(Rectangle(12 + TaskbarFit.WIDGETS, 816, 300, 48), taskbarPlayerBounds(geometry(widgets = true), TaskbarSide.Left))
+    }
+
+    @Test
+    fun rightSitsJustBeforeTheTray() {
+        val right = taskbarPlayerBounds(geometry(), TaskbarSide.Right)!!
+        assertEquals(Rectangle(1168 - 12 - 300, 816, 300, 48), right)
+        assert(right.x >= centeredIcons.x + centeredIcons.width) { "never over the app buttons" }
+    }
+
+    @Test
+    fun narrowRoomShrinksThenHides() {
+        // Lots of open apps: the buttons reach far out on both sides.
+        val wide = Rectangle(642, 816, 252, 48) // leaves 250 before the tray
+        assertEquals(250, taskbarPlayerBounds(geometry(icons = wide), TaskbarSide.Right)!!.width)
+        val wider = Rectangle(400, 816, 736, 48)
+        assertNull(taskbarPlayerBounds(geometry(icons = wider), TaskbarSide.Right))
+        assertEquals(Rectangle(12, 816, 300, 48), taskbarPlayerBounds(geometry(icons = wider), TaskbarSide.Left))
+        val widest = Rectangle(150, 816, 1236, 48)
+        assertNull(taskbarPlayerBounds(geometry(icons = widest), TaskbarSide.Left))
+    }
+
+    @Test
+    fun leftAlignedButtonsPushBothSidesAfterThem() {
+        val icons = Rectangle(0, 816, 400, 48)
+        val g = geometry(icons = icons, centered = false)
+        // One button more than the list says is kept clear.
+        assertEquals(Rectangle(412 + TaskbarFit.BUTTON, 816, 300, 48), taskbarPlayerBounds(g, TaskbarSide.Left))
+        assertEquals(Rectangle(856, 816, 300, 48), taskbarPlayerBounds(g, TaskbarSide.Right))
+        val withWidgets = geometry(icons = icons, centered = false, widgets = true)
+        assertEquals(Rectangle(412 + TaskbarFit.BUTTON + TaskbarFit.WIDGETS, 816, 300, 48), taskbarPlayerBounds(withWidgets, TaskbarSide.Left))
+        assertEquals(Rectangle(856 - TaskbarFit.WIDGETS, 816, 300, 48), taskbarPlayerBounds(withWidgets, TaskbarSide.Right))
+    }
+
+    /** Seen on Windows 11: the old button list ends a button short of the real last one. */
+    @Test
+    fun centeredButtonsAreMirroredAroundTheMiddle() {
+        val lagging = Rectangle(679, 816, 812 - 679, 48) // Start 679..724, list 724..812; really up to 857
+        val right = taskbarPlayerBounds(geometry(icons = lagging), TaskbarSide.Right)!!
+        assertEquals(Rectangle(857 + 12, 816, 1156 - 869, 48), right)
+    }
+
+    @Test
+    fun unknownPartsAreGuessedSafely() {
+        // No button windows found: the middle half counts as taken.
+        assertEquals(Rectangle(12, 816, 300, 48), taskbarPlayerBounds(geometry(icons = null), TaskbarSide.Left))
+        assertEquals(Rectangle(1536 - 12 - 300, 816, 300, 48), taskbarPlayerBounds(geometry(icons = null, trayRect = null), TaskbarSide.Right))
+        // Left-aligned: the first third.
+        assertEquals(Rectangle(512 + 12, 816, 300, 48), taskbarPlayerBounds(geometry(icons = null, centered = false), TaskbarSide.Left))
+    }
+
+    @Test
+    fun hiddenForSideOrTuckedAwayTaskbars() {
+        assertNull(taskbarPlayerBounds(geometry(bar = Rectangle(0, 0, 48, 864)), TaskbarSide.Left))
+        assertNull(taskbarPlayerBounds(geometry(bar = Rectangle(1488, 0, 48, 864)), TaskbarSide.Left))
+        // Auto-hide: slid down, a couple of pixels left on screen.
+        assertNull(taskbarPlayerBounds(geometry(bar = Rectangle(0, 862, 1536, 48)), TaskbarSide.Left))
+        // Mid-screen: not where a taskbar rests.
+        assertNull(taskbarPlayerBounds(geometry(bar = Rectangle(0, 400, 1536, 48)), TaskbarSide.Left))
+    }
+
+    @Test
+    fun topTaskbarWorksToo() {
+        val top = Rectangle(0, 0, 1536, 48)
+        val g = geometry(bar = top, icons = Rectangle(701, 0, 133, 48), trayRect = Rectangle(1168, 0, 368, 48))
+        assertEquals(Rectangle(12, 0, 300, 48), taskbarPlayerBounds(g, TaskbarSide.Left))
+    }
+
+    private val track = Track("1", "Midnight City", "M83", 243, null)
+    private val playing = PlayerState(queue = listOf(track), index = 0, playing = true)
+
+    @Test
+    fun showsTheTrackAndButtonsDoTheirJob() = runDesktopComposeUiTest(320, 48) {
+        var previous = 0
+        var toggle = 0
+        var next = 0
+        var open = 0
+        setContent {
+            EchoTheme {
+                TaskbarPlayer(playing, light = false, { previous++ }, { toggle++ }, { next++ }, { open++ })
+            }
+        }
+        onNodeWithText("Midnight City").assertExists()
+        onNodeWithText("M83").assertExists()
+        onNodeWithContentDescription(S.previous).performClick()
+        onNodeWithContentDescription(S.pause).performClick()
+        onNodeWithContentDescription(S.next).performClick()
+        onNodeWithTag("taskbar-open").performClick()
+        assertEquals(listOf(1, 1, 1, 1), listOf(previous, toggle, next, open))
+    }
+
+    @Test
+    fun pausedShowsPlayAndNoTrackShowsNothing() = runDesktopComposeUiTest(320, 48) {
+        var state by androidx.compose.runtime.mutableStateOf(playing.copy(playing = false))
+        setContent { EchoTheme { TaskbarPlayer(state, light = true, {}, {}, {}, {}) } }
+        onNodeWithContentDescription(S.play).assertExists()
+        runOnIdle { state = PlayerState() }
+        onNodeWithText("Midnight City").assertDoesNotExist()
+        onNodeWithContentDescription(S.play).assertDoesNotExist()
+    }
+
+    /** The player on a dark and a light taskbar-like strip, saved next to the other screenshots. */
+    @Test
+    fun screenshot() {
+        val out = File("build/screenshots").apply { mkdirs() }
+        for ((light, back) in listOf(false to Color(0xFF202020), true to Color(0xFFEDEDED))) {
+            runDesktopComposeUiTest(360, 64) {
+                setContent {
+                    EchoTheme {
+                        Box(Modifier.fillMaxSize().background(back).padding(8.dp), contentAlignment = Alignment.CenterStart) {
+                            Box(Modifier.size(300.dp, 48.dp)) {
+                                TaskbarPlayer(playing, light, {}, {}, {}, {})
+                            }
+                        }
+                    }
+                }
+                mainClock.advanceTimeBy(600)
+                val image = onAllNodes(isRoot())[0].captureToImage().toAwtImage()
+                ImageIO.write(image, "png", File(out, "23-taskbar-${if (light) "light" else "dark"}.png"))
+            }
+        }
+    }
+}
