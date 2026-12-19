@@ -165,7 +165,7 @@ compose.desktop {
     }
 }
 
-// The installer's own dialogs (in Russian, packaging/echo-ru.wxl) and the closing of a running
+// The installer's own dialogs (in Russian, packaging/echo-ru.wxl, dark, pictures in packaging/art) and the closing of a running
 // Echo before its files are replaced: see packaging/main.wxs.
 // jpackage takes the last --resource-dir it is given, and on Windows the plugin's own is empty.
 val installerResources = layout.buildDirectory.dir("installer-resources")
@@ -173,9 +173,12 @@ val prepareInstallerResources by tasks.registering {
     val template = file("packaging/main.wxs")
     val script = file("packaging/close-echo.ps1")
     val texts = file("packaging/echo-ru.wxl")
+    // The dialogs' pictures, drawn by packaging/InstallerArt.java.
+    val art = file("packaging/art")
     val app = compose.desktop.application.nativeDistributions.packageName ?: "Echo"
     val vendor = compose.desktop.application.nativeDistributions.vendor ?: "Echo"
     inputs.files(template, script, texts)
+    inputs.dir(art)
     inputs.property("app", app)
     inputs.property("vendor", vendor)
     outputs.dir(installerResources)
@@ -184,7 +187,11 @@ val prepareInstallerResources by tasks.registering {
         // -EncodedCommand wants UTF-16LE in Base64; it spares the script every quoting rule of MSI.
         val encoded = Base64.getEncoder().encodeToString(filled.toByteArray(Charsets.UTF_16LE))
         val out = installerResources.get().asFile.apply { deleteRecursively(); mkdirs() }
-        File(out, "main.wxs").writeText(template.readText().replace("@CLOSE_ECHO@", encoded))
+        art.copyRecursively(File(out, "art"), overwrite = true)
+        val artPath = File(out, "art").absolutePath + File.separator
+        File(out, "main.wxs").writeText(
+            template.readText().replace("@CLOSE_ECHO@", encoded).replace("@ART@", artPath)
+        )
         texts.copyTo(File(out, texts.name), overwrite = true)
     }
 }

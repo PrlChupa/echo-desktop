@@ -1,19 +1,80 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  The installer in Russian. WiX's own dialogs come in Russian with its WixUIExtension (ru-ru);
-  these are Echo's own dialogs (main.wxs). jpackage sees this file in the resource folder and
-  builds with the cultures "ru-ru;en-us". jpackage's few texts of its own (such as "a newer
-  version is installed") stay English: light refuses the same text id twice.
+  The installer in Russian. All the dialogs a listener sees are Echo's own (main.wxs) and their
+  texts are here; the few WiX dialogs left (files in use, no disk space) come in Russian with its
+  WixUIExtension (ru-ru). jpackage sees this file in the resource folder and builds with the
+  cultures "ru-ru;en-us". jpackage's few texts of its own (such as "a newer version is installed")
+  stay English: light refuses the same text id twice.
+  The dialogs are dark: a text starts with its style ({\EchoTitle} and the others in main.wxs),
+  which makes it white or grey; without one it would be black on black.
   Code page 1251 (Cyrillic): the database is written in it, so no characters outside it here.
 -->
 <WixLocalization Culture="ru-ru" Codepage="1251" xmlns="http://schemas.microsoft.com/wix/2006/localization">
-  <String Id="EchoOptionsDlg_Title">Установка [ProductName]</String>
-  <String Id="EchoOptionsDlgTitle">{\WixUI_Font_Title}Ярлыки и запуск</String>
-  <String Id="EchoOptionsDlgDescription">Где будут ярлыки Echo и когда он будет запускаться.</String>
-  <String Id="EchoDesktopShortcut">Ярлык на рабочем столе</String>
-  <String Id="EchoMenuShortcut">Ярлык в меню «Пуск»</String>
-  <String Id="EchoAutostart">Запускать Echo вместе с Windows</String>
-  <String Id="EchoPinHint">Закрепить Echo на начальном экране или на панели задач можно после установки: откройте меню «Пуск», найдите Echo, щёлкните правой кнопкой мыши и выберите «Закрепить на начальном экране» или «Закрепить на панели задач». Windows разрешает это только вам, не программам.</String>
-  <String Id="EchoDirNotEmpty">Папка [INSTALLDIR] уже существует, и в ней есть файлы. Всё равно установить Echo в неё? При удалении Echo папка будет удалена целиком.</String>
+  <String Id="EchoDlg_Title">Установка [ProductName]</String>
+
+  <String Id="EchoWelcomeTitle">{\EchoHero}Установка [ProductName]</String>
+  <String Id="EchoWelcomeText">{\EchoText}Музыкальный плеер для Windows. Дальше можно выбрать папку, ярлыки и запуск вместе с Windows.</String>
+  <String Id="EchoWelcomeUpdateText">{\EchoText}Новая версия встанет поверх нынешней: библиотека, вход в аккаунт и настройки останутся. Если [ProductName] запущена, установщик закроет её сам.</String>
+  <String Id="EchoVersion">{\EchoDim}Версия [ProductVersion]</String>
+  <String Id="EchoPrepareText">{\EchoDim}Подготовка…</String>
+
+  <String Id="EchoDirTitle">{\EchoTitle}Куда установить</String>
+  <String Id="EchoDirDescription">{\EchoDim}У [ProductName] будет своя отдельная папка.</String>
+  <String Id="EchoDirLabel">{\EchoText}Установить [ProductName] в:</String>
+  <String Id="EchoChangeFolder">&amp;Изменить…</String>
+  <String Id="EchoDirHint">{\EchoDim}Если выбрать другое место, в нём будет создана папка [ProductName]. При удалении она удаляется целиком, поэтому чужие файлы в неё не попадут.</String>
+  <String Id="EchoDirNotEmpty">{\EchoText}Папка [INSTALLDIR] уже существует, и в ней есть файлы. Всё равно установить Echo в неё? При удалении Echo папка будет удалена целиком.</String>
+
+  <String Id="EchoBrowseTitle">{\EchoTitle}Выбор папки</String>
+  <String Id="EchoBrowseDescription">{\EchoDim}Найдите место, куда установить [ProductName].</String>
+  <String Id="EchoBrowseLookIn">{\EchoText}&amp;Искать в:</String>
+  <String Id="EchoBrowseFolderName">{\EchoText}&amp;Имя папки:</String>
+
+  <String Id="EchoOptionsDlgTitle">{\EchoTitle}Ярлыки и запуск</String>
+  <String Id="EchoOptionsDlgDescription">{\EchoDim}Где будут ярлыки Echo и когда её запускать.</String>
+  <String Id="EchoDesktopShortcut">{\EchoText}Ярлык на рабочем столе</String>
+  <String Id="EchoMenuShortcut">{\EchoText}Ярлык в меню «Пуск»</String>
+  <String Id="EchoAutostart">{\EchoText}Запускать Echo вместе с Windows</String>
+  <String Id="EchoPinHint">{\EchoDim}Закрепить Echo на начальном экране или на панели задач можно после установки: откройте меню «Пуск», найдите Echo, щёлкните правой кнопкой мыши и выберите «Закрепить на начальном экране» или «Закрепить на панели задач». Windows разрешает это только вам, не программам.</String>
+
+  <String Id="EchoReadyInstallTitle">{\EchoTitle}Всё готово к установке</String>
+  <String Id="EchoReadyUpgradeTitle">{\EchoTitle}Всё готово к обновлению</String>
+  <String Id="EchoReadyRepairTitle">{\EchoTitle}Всё готово к восстановлению</String>
+  <String Id="EchoReadyRemoveTitle">{\EchoTitle}Всё готово к удалению</String>
+  <String Id="EchoReadyDescription">{\EchoDim}[ProductName] [ProductVersion]</String>
+  <String Id="EchoReadyInstallText">{\EchoText}Нажмите «Установить», чтобы начать. Чтобы что-то поменять, вернитесь назад.</String>
+  <String Id="EchoReadyFolderLabel">{\EchoDim}Папка</String>
+  <String Id="EchoReadyFolder">{\EchoText}[INSTALLDIR]</String>
+  <String Id="EchoReadyRepairText">{\EchoText}Нажмите «Восстановить»: недостающие или повреждённые файлы, ярлыки и записи в реестре [ProductName] будут возвращены.</String>
+  <String Id="EchoReadyRemoveText">{\EchoText}Нажмите «Удалить», чтобы удалить [ProductName] с компьютера вместе с её папкой.</String>
+
+  <String Id="EchoProgressInstallTitle">{\EchoTitle}Установка [ProductName]</String>
+  <String Id="EchoProgressUpgradeTitle">{\EchoTitle}Обновление [ProductName]</String>
+  <String Id="EchoProgressRepairTitle">{\EchoTitle}Восстановление [ProductName]</String>
+  <String Id="EchoProgressRemoveTitle">{\EchoTitle}Удаление [ProductName]</String>
+  <String Id="EchoProgressDescription">{\EchoDim}Это займёт немного времени.</String>
+
+  <String Id="EchoExitTitle">{\EchoHero}[ProductName] установлена</String>
+  <String Id="EchoExitText">{\EchoText}Всё готово. Приятного прослушивания.</String>
+  <String Id="EchoExitRepairTitle">{\EchoHero}Готово</String>
+  <String Id="EchoExitRemoveTitle">{\EchoHero}[ProductName] удалена</String>
+  <String Id="EchoExitRemoveText">{\EchoText}Её можно установить снова в любой момент.</String>
   <String Id="EchoLaunchNow">Запустить Echo</String>
+  <String Id="EchoLaunchLabel">{\EchoText}Запустить Echo</String>
+
+  <String Id="EchoUserExitTitle">{\EchoHero}Установка прервана</String>
+  <String Id="EchoUserExitText">{\EchoText}На компьютере ничего не изменилось. Чтобы установить [ProductName] позже, запустите установщик ещё раз.</String>
+  <String Id="EchoFatalTitle">{\EchoHero}Не получилось</String>
+  <String Id="EchoFatalText">{\EchoText}Во время установки произошла ошибка, и все изменения отменены. Попробуйте запустить установщик ещё раз.</String>
+
+  <String Id="EchoMaintenanceTitle">{\EchoHero}[ProductName] уже установлена</String>
+  <String Id="EchoMaintenanceText">{\EchoText}Эта версия уже на компьютере. Её можно восстановить, если что-то сломалось, или удалить.</String>
+  <String Id="EchoMaintenanceTypeTitle">{\EchoTitle}Восстановить или удалить</String>
+  <String Id="EchoMaintenanceTypeDescription">{\EchoDim}Выберите, что сделать с [ProductName].</String>
+  <String Id="EchoRepairButton">&amp;Восстановить</String>
+  <String Id="EchoRepairText">{\EchoText}Вернуть недостающие или повреждённые файлы, ярлыки и записи в реестре.</String>
+  <String Id="EchoRemoveButton">&amp;Удалить</String>
+  <String Id="EchoRemoveText">{\EchoText}Удалить [ProductName] с компьютера вместе с её папкой.</String>
+
+  <String Id="EchoCancelText">{\EchoText}Прервать установку [ProductName]?</String>
 </WixLocalization>
