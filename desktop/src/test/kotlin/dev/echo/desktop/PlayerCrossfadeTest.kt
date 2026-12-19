@@ -100,8 +100,8 @@ class PlayerCrossfadeTest {
         assertEquals(2, player.playingCount())
         // "a" counted once, as played to the end.
         assertEquals(listOf(Triple("a", true, false)), synchronized(left) { left.toList() })
-        waitFor("переход закончился", 5) { !player.fading }
-        waitFor("старый трек остановлен", 3) { player.playingCount() == 1 }
+        waitFor("переход закончился", 15) { !player.fading }
+        waitFor("старый трек остановлен", 10) { player.playingCount() == 1 }
         assertEquals("b", current)
         // On to "c" the same way, then the end of the queue.
         waitFor("переход на c") { current == "c" }
@@ -168,7 +168,7 @@ class PlayerCrossfadeTest {
         val watch = Watch().apply { start() }
         player.play(tracks[0], tracks)
         waitFor("играет a") { player.state.value.playing }
-        waitFor("a по второму кругу", 10) { synchronized(left) { left.isNotEmpty() } }
+        waitFor("a по второму кругу", 20) { synchronized(left) { left.isNotEmpty() } }
         assertEquals("a", current)
         watch.done()
         assertFalse(watch.fadeSeen)

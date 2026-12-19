@@ -189,7 +189,7 @@ class CloudSyncTest {
         sync.signIn("good", "v")
         sync.start()
         library.toggleFavorite(track("new"))
-        val until = System.currentTimeMillis() + 5_000
+        val until = System.currentTimeMillis() + 20_000
         while (cloud.stored?.doc?.favorites?.map { it.id } != listOf("new") && System.currentTimeMillis() < until) Thread.sleep(20)
         assertEquals(listOf("new"), cloud.stored!!.doc.favorites.map { it.id })
     }

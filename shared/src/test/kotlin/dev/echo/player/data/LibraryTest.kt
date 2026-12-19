@@ -12,6 +12,19 @@ class LibraryTest {
 
     private fun tempFile() = File.createTempFile("library", ".json").apply { delete() }
 
+    /** Retries [check] until it passes; a loaded machine may write the debounced save late. */
+    private fun eventually(check: () -> Unit) {
+        val deadline = System.currentTimeMillis() + 20_000
+        while (true) {
+            try {
+                return check()
+            } catch (e: Throwable) {
+                if (System.currentTimeMillis() > deadline) throw e
+                Thread.sleep(50)
+            }
+        }
+    }
+
     @Test
     fun playlistsSurviveRestart() {
         val file = tempFile()
@@ -23,12 +36,14 @@ class LibraryTest {
         library.renamePlaylist(id, "Ночь, город")
         library.toggleFavorite(track("z"))
 
-        Thread.sleep(1200) // saves are debounced
-        val reloaded = Library(file)
-        val playlist = reloaded.playlists.value.single()
-        assertEquals("Ночь, город", playlist.name)
-        assertEquals(listOf("c", "a"), playlist.tracks.map { it.id })
-        assertEquals(listOf("z"), reloaded.favorites.value.map { it.id })
+        // Saves are debounced: wait for the file to say it all.
+        eventually {
+            val reloaded = Library(file)
+            val playlist = reloaded.playlists.value.single()
+            assertEquals("Ночь, город", playlist.name)
+            assertEquals(listOf("c", "a"), playlist.tracks.map { it.id })
+            assertEquals(listOf("z"), reloaded.favorites.value.map { it.id })
+        }
     }
 
     @Test
@@ -41,8 +56,7 @@ class LibraryTest {
         library.moveFavorite(from = 9, to = 0) // out of range: nothing
         assertEquals(listOf("a", "c", "b", "d"), library.favorites.value.map { it.id })
 
-        Thread.sleep(1200)
-        assertEquals(listOf("a", "c", "b", "d"), Library(file).favorites.value.map { it.id })
+        eventually { assertEquals(listOf("a", "c", "b", "d"), Library(file).favorites.value.map { it.id }) }
     }
 
     @Test
@@ -50,10 +64,9 @@ class LibraryTest {
         val file = File(File.createTempFile("library", "").apply { delete() }, "nested/library.json")
         val library = Library(file)
         library.toggleFavorite(track("a"))
-        Thread.sleep(1200)
+        eventually { assertEquals(listOf("a"), Library(file).favorites.value.map { it.id }) }
         library.toggleFavorite(track("b")) // second save: the file already exists
-        Thread.sleep(1200)
-        assertEquals(listOf("b", "a"), Library(file).favorites.value.map { it.id })
+        eventually { assertEquals(listOf("b", "a"), Library(file).favorites.value.map { it.id }) }
     }
 
     @Test

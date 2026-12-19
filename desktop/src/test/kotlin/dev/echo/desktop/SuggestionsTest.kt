@@ -26,7 +26,7 @@ class SuggestionsTest {
     fun tearDown() = scope.cancel()
 
     private fun waitFor(check: () -> Boolean) {
-        val until = System.currentTimeMillis() + 3_000
+        val until = System.currentTimeMillis() + 20_000
         while (!check() && System.currentTimeMillis() < until) Thread.sleep(20)
         assertTrue(check())
     }

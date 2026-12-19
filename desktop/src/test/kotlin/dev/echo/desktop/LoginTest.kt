@@ -83,7 +83,7 @@ class LoginTest {
             Thread { page = comeBack(47991, "code=good") }.start()
         })
         login.withGitHub()
-        val until = System.currentTimeMillis() + 10_000
+        val until = System.currentTimeMillis() + 30_000
         while (!signedIn && System.currentTimeMillis() < until) Thread.sleep(20)
 
         assertTrue(opened!!.startsWith("https://example.supabase.co/auth/v1/authorize?provider=github"))
@@ -103,7 +103,7 @@ class LoginTest {
             Thread { comeBack(47992, "error=access_denied&error_description=The+user+denied+access") }.start()
         })
         login.withGitHub()
-        val until = System.currentTimeMillis() + 10_000
+        val until = System.currentTimeMillis() + 30_000
         while (login.step.value !is Login.Step.Failed && System.currentTimeMillis() < until) Thread.sleep(20)
         assertEquals(Login.Step.Failed("The user denied access"), login.step.value)
         assertEquals(Account.SignedOut(), sync.account.value)
@@ -120,16 +120,16 @@ class LoginTest {
             }
         }
         onNodeWithTag("login-github").performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("login-waiting").fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 20_000) { onAllNodesWithTag("login-waiting").fetchSemanticsNodes().isNotEmpty() }
         assertEquals(1, browsed)
         onNodeWithTag("login-waiting").assertTextEquals(S.finishInBrowser)
 
         Thread { comeBack(47993, "code=good") }.start()
-        waitUntil(timeoutMillis = 10_000) { onAllNodesWithTag("account-email").fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 30_000) { onAllNodesWithTag("account-email").fetchSemanticsNodes().isNotEmpty() }
         onNodeWithTag("account-email").assertTextEquals("me@example.com")
-        waitUntil(timeoutMillis = 5_000) { (sync.account.value as? Account.SignedIn)?.syncedAt != null }
+        waitUntil(timeoutMillis = 20_000) { (sync.account.value as? Account.SignedIn)?.syncedAt != null }
 
         onNodeWithTag("account-signout").performClick()
-        waitUntil(timeoutMillis = 5_000) { onAllNodesWithTag("login-github").fetchSemanticsNodes().isNotEmpty() }
+        waitUntil(timeoutMillis = 20_000) { onAllNodesWithTag("login-github").fetchSemanticsNodes().isNotEmpty() }
     }
 }

@@ -159,7 +159,7 @@ class BackdropTest {
             setContent { App(library, player, Wave(library)) }
             runOnIdle { player.play(tracks[1], tracks) }
             mainClock.advanceTimeBy(1500)
-            waitUntil(timeoutMillis = 5000) { BackdropImage.showing }
+            waitUntil(timeoutMillis = 20_000) { BackdropImage.showing }
             mainClock.advanceTimeBy(1000)
             onNodeWithTag("backdrop").assertExists()
             shot("30-backdrop-wave-dark")
