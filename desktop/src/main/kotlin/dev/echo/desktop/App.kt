@@ -440,6 +440,7 @@ fun App(
                     )
                 }
 
+                UpdateNotice(Modifier.align(Alignment.TopCenter))
                 Toast(toast, Modifier.align(Alignment.TopCenter))
             }
         }
@@ -543,7 +544,11 @@ private fun Sidebar(
         RailIcon(S.navWave, AppIcons.Wave, place == Screen.Wave, "nav-wave") { onSelect(Screen.Wave) }
         RailIcon(S.navSearch, AppIcons.Search, place == Screen.Search, "nav-search") { onSelect(Screen.Search) }
         RailItem(S.settings, place == Screen.Settings, "nav-settings", onClick = { onSelect(Screen.Settings) }) { hovered ->
-            IconWell(place == Screen.Settings, hovered) { tint -> FadersIcon(tint, active = hovered || place == Screen.Settings) }
+            Box {
+                IconWell(place == Screen.Settings, hovered) { tint -> FadersIcon(tint, active = hovered || place == Screen.Settings) }
+                // A new version is out (see UpdatesUi.kt).
+                if (updateDot()) UpdateBadge(Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 6.dp))
+            }
         }
         Box(Modifier.padding(vertical = 10.dp).width(28.dp).height(1.dp).background(Ink.Hairline))
         val shelf = androidx.compose.foundation.rememberScrollState()

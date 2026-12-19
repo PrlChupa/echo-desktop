@@ -177,6 +177,26 @@ class Settings(private val file: File) {
             save()
         }
 
+    /** Echo looks for a new version on GitHub by itself (see Updates.kt); on until turned off. */
+    var autoUpdates: Boolean
+        get() = props.getProperty("autoUpdates")?.toBooleanStrictOrNull() ?: true
+        set(value) {
+            props.setProperty("autoUpdates", value.toString())
+            save()
+        }
+
+    /** "Later" on the update notice: which version, and until when it stays quiet. */
+    var updateSnooze: UpdateSnooze
+        get() = UpdateSnooze(
+            props.getProperty("updateLaterVersion")?.takeIf { it.isNotBlank() },
+            props.getProperty("updateLaterUntil")?.toLongOrNull() ?: 0L,
+        )
+        set(value) {
+            if (value.version == null) props.remove("updateLaterVersion") else props.setProperty("updateLaterVersion", value.version)
+            props.setProperty("updateLaterUntil", value.until.toString())
+            save()
+        }
+
     private fun save() {
         runCatching {
             file.parentFile?.mkdirs()

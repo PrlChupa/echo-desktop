@@ -284,7 +284,10 @@ fun SettingsScreen(bottomInset: Dp = 0.dp, player: Player? = null) {
                 Group(S.help) { ReportProblem(player) }
 
                 Spacer(Modifier.height(28.dp))
-                Group(S.about) { About() }
+                Group(S.about) {
+                    About()
+                    UpdateRows()
+                }
             }
         }
         PageScrollbar(rememberScrollbarAdapter(scroll), bottomInset)
