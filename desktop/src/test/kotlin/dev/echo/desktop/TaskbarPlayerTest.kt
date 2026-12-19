@@ -68,10 +68,13 @@ class TaskbarPlayerTest {
         val wide = Rectangle(642, 816, 252, 48) // leaves 250 before the tray
         assertEquals(250, taskbarPlayerBounds(geometry(icons = wide), TaskbarSide.Right)!!.width)
         val wider = Rectangle(400, 816, 736, 48)
-        assertNull(taskbarPlayerBounds(geometry(icons = wider), TaskbarSide.Right))
+        // No room by the clock (the tray is wide), but some on the left: it moves there.
+        val crowded = geometry(icons = wider, trayRect = Rectangle(1150, 816, 386, 48))
+        assertEquals(Rectangle(12, 816, 300, 48), taskbarPlayerBounds(crowded, TaskbarSide.Right))
         assertEquals(Rectangle(12, 816, 300, 48), taskbarPlayerBounds(geometry(icons = wider), TaskbarSide.Left))
         val widest = Rectangle(150, 816, 1236, 48)
         assertNull(taskbarPlayerBounds(geometry(icons = widest), TaskbarSide.Left))
+        assertNull(taskbarPlayerBounds(geometry(icons = widest), TaskbarSide.Right))
     }
 
     @Test

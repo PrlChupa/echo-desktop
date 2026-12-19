@@ -85,7 +85,12 @@ object TaskbarFit {
  * nothing before them, so both go after them: "left" right after the last button, "right"
  * against the clock.
  */
-fun taskbarPlayerBounds(g: TaskbarGeometry, side: TaskbarSide): Rectangle? {
+fun taskbarPlayerBounds(g: TaskbarGeometry, side: TaskbarSide): Rectangle? =
+    // The chosen side first; when it's too crowded (many buttons, a full tray), the other one,
+    // rather than the player quietly vanishing.
+    boundsOn(g, side) ?: boundsOn(g, if (side == TaskbarSide.Left) TaskbarSide.Right else TaskbarSide.Left)
+
+private fun boundsOn(g: TaskbarGeometry, side: TaskbarSide): Rectangle? {
     val bar = g.taskbar
     if (bar.width <= bar.height || bar.height <= 0) return null // at a side of the screen
     if (!g.monitor.contains(bar)) return null // sliding away or tucked under the edge
