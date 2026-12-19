@@ -11,7 +11,7 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 
 /** What a key does to playback. */
-enum class KeyAction { Toggle, Next, Previous, Louder, Quieter, Back }
+enum class KeyAction { Toggle, Next, Previous, Louder, Quieter, Back, Like }
 
 /**
  * The player's keys:

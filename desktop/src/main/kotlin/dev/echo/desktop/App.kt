@@ -77,6 +77,8 @@ import java.io.File
  */
 class Shortcuts {
     var handle: (KeyEvent) -> Boolean = { false }
+    /** Does an action from any source (the window's keys, global hotkeys); true if it was taken. */
+    var perform: (KeyAction) -> Boolean = { false }
 }
 
 /** The next track's levels are read this long after a track starts, so its start comes first. */
@@ -145,28 +147,37 @@ fun App(
         var waveMessage by remember { mutableStateOf<String?>(null) }
 
         DisposableEffect(shortcuts) {
-            shortcuts?.handle = handle@{ event ->
-                if (event.type != KeyEventType.KeyDown) return@handle false
-                fun volume(step: Int) {
-                    player.setVolume(player.state.value.volume + step)
-                    scrub.showVolume(player.state.value.volume)
-                }
-                when (keyAction(event.key, event.isCtrlPressed, TextInput.active)) {
+            fun volume(step: Int) {
+                player.setVolume(player.state.value.volume + step)
+                scrub.showVolume(player.state.value.volume)
+            }
+            // The one place an action is done, whichever key asked for it.
+            val perform: (KeyAction) -> Boolean = { action ->
+                when (action) {
                     // Taken even with nothing playing, so a focused button never gets the space.
                     KeyAction.Toggle -> { if (player.state.value.current != null) player.toggle(); true }
                     KeyAction.Next -> { player.next(); true }
                     KeyAction.Previous -> { player.previous(); true }
                     KeyAction.Louder -> { volume(5); true }
                     KeyAction.Quieter -> { volume(-5); true }
+                    KeyAction.Like -> { player.state.value.current?.let(library::toggleFavorite); true }
                     KeyAction.Back -> when {
                         sheet.isOpen -> { sheet.close(); true }
                         queueOpen -> { queueOpen = false; true }
                         else -> false
                     }
-                    null -> false
                 }
             }
-            onDispose { shortcuts?.handle = { false } }
+            shortcuts?.perform = perform
+            shortcuts?.handle = handle@{ event ->
+                // A new global hotkey is being picked in settings: every key is for it.
+                if (event.type != KeyEventType.KeyDown || GlobalKeys.capturing) return@handle false
+                keyAction(event.key, event.isCtrlPressed, TextInput.active)?.let(perform) ?: false
+            }
+            onDispose {
+                shortcuts?.handle = { false }
+                shortcuts?.perform = { false }
+            }
         }
 
         // Every finished or skipped track teaches the library (and the wave, while it plays).
