@@ -21,6 +21,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
 import dev.echo.player.data.Track
+import androidx.compose.ui.test.getBoundsInRoot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -150,6 +151,62 @@ class TaskbarPlayerTest {
         runOnIdle { state = PlayerState() }
         onNodeWithText("Midnight City").assertDoesNotExist()
         onNodeWithContentDescription(S.play).assertDoesNotExist()
+    }
+
+    /** Where each button is, for a given track and side. */
+    private fun buttonsFor(title: String, artist: String, alignEnd: Boolean, width: Int = 300): List<androidx.compose.ui.unit.DpRect> {
+        var bounds = emptyList<androidx.compose.ui.unit.DpRect>()
+        runDesktopComposeUiTest(width, 48) {
+            val state = PlayerState(queue = listOf(Track("x", title, artist, 200, null)), index = 0, playing = true)
+            setContent { EchoTheme { TaskbarPlayer(state, light = false, {}, {}, {}, {}, alignEnd = alignEnd) } }
+            bounds = listOf(S.previous, S.pause, S.next).map { onNodeWithContentDescription(it).getBoundsInRoot() } +
+                onNodeWithTag("taskbar-open").getBoundsInRoot()
+        }
+        return bounds
+    }
+
+    @Test
+    fun buttonsStayPutWhateverTheName() {
+        for (alignEnd in listOf(false, true)) {
+            for (width in listOf(TaskbarFit.WIDTH, 250, TaskbarFit.MIN_WIDTH)) {
+                val short = buttonsFor("Go", "", alignEnd, width)
+                val long = buttonsFor("A Very Long Title That Never Seems To End (Extended Club Mix)", "Somebody Featuring Somebody Else", alignEnd, width)
+                assertEquals("side end=$alignEnd, width $width", short, long)
+                // Everything fits inside the window.
+                assert(long.all { it.left >= 0.dp && it.right <= width.dp }) { "out of the window: $long" }
+            }
+        }
+    }
+
+    @Test
+    fun nameBlockFillsTheRoomBesideTheButtons() {
+        val b = buttonsFor("Go", "", alignEnd = false)
+        assertEquals(TaskbarLayout.NAME_BLOCK, b[3].right - b[3].left)
+        assertEquals(TaskbarFit.WIDTH.dp - TaskbarLayout.PADDING, b[2].right)
+    }
+
+    @Test
+    fun theMarkIsThereAndMovesOnlyWhilePlaying() = runDesktopComposeUiTest(320, 48) {
+        setContent { EchoTheme { TaskbarPlayer(playing, light = false, {}, {}, {}, {}) } }
+        onNodeWithTag("taskbar-mark", useUnmergedTree = true).assertExists()
+        assert(taskbarMarkMoves(playing, active = true, lite = false))
+        assert(taskbarMarkMoves(playing.copy(playing = false, loading = true), active = true, lite = false)) { "loading glows" }
+        assert(!taskbarMarkMoves(playing.copy(playing = false), active = true, lite = false)) { "paused: still" }
+        assert(!taskbarMarkMoves(playing, active = false, lite = false)) { "hidden: no frames" }
+        assert(!taskbarMarkMoves(playing, active = true, lite = true)) { "light graphics: still" }
+        assert(!taskbarMarkMoves(PlayerState(), active = true, lite = false))
+    }
+
+    @Test
+    fun pausedMarkIsStill() = runDesktopComposeUiTest(320, 48) {
+        setContent { EchoTheme { TaskbarPlayer(playing.copy(playing = false), light = false, {}, {}, {}, {}) } }
+        mainClock.autoAdvance = false
+        mainClock.advanceTimeBy(1000)
+        val a = onNodeWithTag("taskbar-mark", useUnmergedTree = true).captureToImage().toAwtImage()
+        mainClock.advanceTimeBy(1700)
+        val b = onNodeWithTag("taskbar-mark", useUnmergedTree = true).captureToImage().toAwtImage()
+        val same = (0 until a.width).all { x -> (0 until a.height).all { y -> a.getRGB(x, y) == b.getRGB(x, y) } }
+        assert(same) { "the paused mark changed" }
     }
 
     /** The player on a dark and a light taskbar-like strip, saved next to the other screenshots. */
