@@ -36,15 +36,18 @@ import java.awt.Rectangle
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import kotlinx.coroutines.delay
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import kotlin.math.PI
+import kotlin.math.exp
+import kotlin.math.pow
 import kotlin.math.sin
 
 /**
@@ -142,13 +145,13 @@ private class TaskbarInk(light: Boolean) {
 }
 
 /**
- * The player on the taskbar: the Echo mark, which plays along with the music, and the name (a
+ * The player on the taskbar: a living waveform, which plays along with the music, and the name (a
  * click on either opens Echo), then previous, play/pause and next. Every part has a set width,
  * so the buttons stay put from track to track; a name too long for its room ends in "…" and,
  * under the mouse, slowly runs by. It has no background of its own, the taskbar shows through,
  * so it looks like a part of it. [alignEnd]: against the clock, should there be room to spare.
  *
- * The mark moves with the track's [levels] at [position] (a guess of its own until they are
+ * The waveform moves with the track's [levels] at [position] (a guess of its own until they are
  * read), and only while playing, shown ([active]) and with full graphics. Draws nothing
  * without a track.
  */
@@ -196,6 +199,7 @@ fun TaskbarPlayer(
             ) {
                 EchoMark(
                     color = ink.text,
+                    light = light,
                     moving = taskbarMarkMoves(state, active, Graphics.lite),
                     playing = state.playing && !state.loading && !Graphics.lite,
                     loading = state.loading && !Graphics.lite,
@@ -239,8 +243,9 @@ internal object TaskbarLayout {
     val GAP = 4.dp
     val BUTTON = 32.dp
     val NAME_BLOCK = (TaskbarFit.WIDTH - 4 * 2 - 32 * 3 - 4).dp
-    val MARK = 18.dp
-    val MARK_GAP = 10.dp
+    val MARK = 30.dp
+    val MARK_HEIGHT = 24.dp
+    val MARK_GAP = 8.dp
 }
 
 /** Whether the mark asks for frames: playing or loading, on screen, with full graphics. */
@@ -248,14 +253,16 @@ internal fun taskbarMarkMoves(state: PlayerState, active: Boolean, lite: Boolean
     active && !lite && state.current != null && (state.playing || state.loading)
 
 /**
- * Echo's "•)))" as an equalizer: the dot, then three rounded bars that grow and fade outwards
- * like the logo's waves. At rest they keep that shape; playing, bass, mids and treble move them;
- * loading, a soft glow runs out from the dot. Frames (~20 a second) are asked for only while
- * [moving], and only the drawing reads them, so the rest of the player isn't recomposed.
+ * A living waveform: thin strokes around a centre line, tall in the middle and flat at both
+ * ends, in the taskbar's ink with a soft glow. Playing, the track's levels move it (bass in the
+ * middle, treble towards the ends), smoothed so it flows; at rest it is a calm low line; loading,
+ * a soft light runs along it. Frames (~20 a second) are asked for only while [moving], and only
+ * the drawing reads them, so the rest of the player isn't recomposed.
  */
 @Composable
 private fun EchoMark(
     color: Color,
+    light: Boolean,
     moving: Boolean,
     playing: Boolean,
     loading: Boolean,
@@ -276,52 +283,93 @@ private fun EchoMark(
     val glow = animateFloatAsState(if (loading) 1f else 0f, tween(MARK_SETTLE_MS), label = "markGlow")
     val dataIn = animateFloatAsState(if (levels != null) 1f else 0f, tween(400), label = "markLevels")
     val clock = remember(trackId) { TrackClock() }
-    val shown = remember(trackId) { FloatArray(3) }
+    val wave = remember(trackId) { LivingWave() }
     val isPlaying by rememberUpdatedState(playing)
     val current by rememberUpdatedState(levels)
     val where by rememberUpdatedState(position)
-    Canvas(Modifier.size(TaskbarLayout.MARK, 20.dp).testTag("taskbar-mark")) {
-        val nanos = now.longValue
-        val m = music.value
-        val g = glow.value
-        val unit = size.width / 18f // drawn on an 18-wide grid
-        val cy = size.height / 2
-        val t = nanos / 1_000_000_000.0
-        val ms = if (m > 0f) clock.at(where(), isPlaying, nanos) else 0L
-        val bars = current
-        for (i in 0 until 3) {
-            val rest = MarkRest[i] * unit
-            val tallest = MarkMax[i] * unit
-            val lowest = 4f * unit
-            if (m > 0f) {
-                val guess = 0.45f + 0.3f * sin(t * MarkSpeed[i] + i * 1.7).toFloat() + 0.2f * sin(t * MarkSpeed[i] * 1.618 + i).toFloat()
-                val real = bars?.let { level(it, ms, i) } ?: guess
-                val d = dataIn.value
-                shown[i] = (guess + (real - guess) * d).coerceIn(0f, 1f)
+    // On a light taskbar the glow is a faint shadow, never a smudge.
+    val haze = if (light) WaveGlowLight else WaveGlowDark
+    Spacer(
+        Modifier.size(TaskbarLayout.MARK, TaskbarLayout.MARK_HEIGHT).testTag("taskbar-mark").drawWithCache {
+            // Made once per size: the strokes' path (refilled each frame) and the three pens.
+            val n = LivingWave.STROKES
+            val pitch = size.width / n
+            val stroke = pitch * 0.55f
+            val cy = size.height / 2
+            val tallest = size.height - stroke * 2.5f // room for the glow at the top and bottom
+            val path = Path()
+            val pens = Array(3) { Stroke(stroke + pitch * WaveGlowWidth[it], cap = StrokeCap.Round) }
+            onDrawBehind {
+                val nanos = now.longValue
+                val m = music.value
+                val g = glow.value
+                if (m > 0f) wave.step(nanos, current, clock.at(where(), isPlaying, nanos), dataIn.value)
+                val run = ((nanos / 1_000_000_000.0 * 0.7) % 1.6 - 0.3).toFloat() // where the loading light is
+                path.reset()
+                for (i in 0 until n) {
+                    val x = (i + 0.5f) / n
+                    val shimmer = if (g > 0f) exp(-((x - run) / 0.16f).let { it * it }) else 0f
+                    val v = LivingWave.REST + (wave.level[i] - LivingWave.REST) * m
+                    val h = tallest * (LivingWave.taper[i] * v + 0.22f * g * shimmer)
+                    val cx = (i + 0.5f) * pitch
+                    path.moveTo(cx, cy - h / 2)
+                    path.lineTo(cx, cy + h / 2)
+                }
+                // Glow first (two wide faint passes), then the crisp strokes on top; dimmer while loading.
+                val ink = 1f - 0.35f * g
+                drawPath(path, color.copy(alpha = ink * haze[0]), style = pens[0])
+                drawPath(path, color.copy(alpha = ink * haze[1]), style = pens[1])
+                drawPath(path, color.copy(alpha = ink), style = pens[2])
             }
-            val playingH = lowest + (tallest - lowest) * shown[i]
-            val h = rest + (playingH - rest) * m
-            val pulse = if (g > 0f) (0.5f + 0.5f * sin(t * 4.0 - i * 0.9).toFloat()) else 1f
-            val alpha = MarkAlpha[i] * (1f - g + g * (0.35f + 0.65f * pulse))
-            val x = (6.5f + i * 4.5f) * unit
-            val w = 2f * unit
-            drawRoundRect(
-                color.copy(alpha = alpha),
-                topLeft = Offset(x - w / 2, cy - h / 2),
-                size = Size(w, h),
-                cornerRadius = CornerRadius(w / 2),
-            )
-        }
-        drawCircle(color, radius = 2.2f * unit, center = Offset(2.2f * unit, cy))
-    }
+        },
+    )
 }
 
-/** The loudest of the bands a bar stands for: the bass, the mids, the treble. */
-private fun level(levels: Levels, ms: Long, bar: Int): Float {
-    val (from, to) = MarkBands[bar]
-    var top = 0f
-    for (b in from..to) top = maxOf(top, levels.at(ms, b))
-    return top
+/**
+ * The waveform's motion, kept apart from the drawing: one smoothed level per stroke, 0..1,
+ * pulled towards the music (or, before the levels are read, towards a gentle guess) a bit each
+ * frame so it flows rather than jitters.
+ */
+internal class LivingWave {
+    val level = FloatArray(STROKES) { REST }
+    private var last = 0L
+
+    /** Moves on to [nanos]: the track at [ms], with [levels] faded in by [dataIn] (0..1). */
+    fun step(nanos: Long, levels: Levels?, ms: Long, dataIn: Float) {
+        // The first frame only starts the clock: a new track grows out of the calm line.
+        val dt = if (last == 0L) 0.0 else (nanos - last) / 1e9
+        last = nanos
+        if (dt <= 0.0) return
+        val pull = (1.0 - exp(-dt.coerceAtMost(0.25) / SMOOTH_SECONDS)).toFloat()
+        val t = nanos / 1e9
+        for (i in 0 until STROKES) {
+            val x = (i + 0.5f) / STROKES
+            val guess = (0.5f + 0.28f * sin(t * 2.3 + x * 7).toFloat() + 0.18f * sin(t * 3.7 - x * 11 + 1).toFloat())
+            val real = levels?.let { bandsAt(it, ms, i) } ?: guess
+            // Never quite flat while playing: a quiet passage is a low ripple, not a dotted line.
+            val target = FLOOR + (1f - FLOOR) * (guess + (real - guess) * dataIn).coerceIn(0f, 1f)
+            level[i] += (target - level[i]) * pull
+        }
+    }
+
+    /** Bass in the middle, treble towards the ends; the halves a band apart, so it isn't a mirror. */
+    private fun bandsAt(levels: Levels, ms: Long, i: Int): Float {
+        val x = (i + 0.5f) / STROKES
+        val fromMiddle = kotlin.math.abs(2 * x - 1)
+        val band = ((fromMiddle * (Levels.BANDS - 3)).toInt() + if (x > 0.5f) 1 else 0).coerceIn(0, Levels.BANDS - 2)
+        return maxOf(levels.at(ms, band), levels.at(ms, band + 1))
+    }
+
+    companion object {
+        const val STROKES = 13
+        /** How calm the line is at rest. */
+        const val REST = 0.3f
+        private const val FLOOR = 0.12f
+        private const val SMOOTH_SECONDS = 0.09
+
+        /** How tall each stroke may be: full in the middle, nearly nothing at the ends. */
+        val taper = FloatArray(STROKES) { sin(PI * (it + 0.5) / STROKES).pow(2).toFloat() }
+    }
 }
 
 /** Where the track is now, between the player's reports (a few a second). */
@@ -338,12 +386,10 @@ private class TrackClock {
     }
 }
 
-// Heights on an 18-wide grid: at rest like the logo's waves, and the most they reach playing.
-private val MarkRest = floatArrayOf(6f, 10f, 14f)
-private val MarkMax = floatArrayOf(12f, 16f, 20f)
-private val MarkAlpha = floatArrayOf(1f, 0.72f, 0.46f)
-private val MarkSpeed = doubleArrayOf(7.1, 9.3, 11.7)
-private val MarkBands = arrayOf(0 to 4, 6 to 11, 13 to Levels.BANDS - 1)
+// Glow passes: how much wider than a stroke (in stroke pitches) and how strong; the last is the stroke.
+private val WaveGlowWidth = floatArrayOf(1.6f, 0.7f, 0f)
+private val WaveGlowDark = floatArrayOf(0.10f, 0.22f)
+private val WaveGlowLight = floatArrayOf(0.04f, 0.09f)
 private const val MARK_FRAME_GAP_MS = 40L // plus the wait for the next refresh: ~20 a second
 private const val MARK_SETTLE_MS = 350
 
