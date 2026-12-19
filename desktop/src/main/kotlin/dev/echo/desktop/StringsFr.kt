@@ -41,6 +41,8 @@ object FrStrings : Strings() {
     override val waveHint = "Plus de ce que tu écoutes jusqu’au bout. Ce que tu passes tout de suite ne reviendra pas"
     override val waveNeedsHistory = "Ajoute quelques favoris ou écoute quelque chose — la vague s’adaptera"
     override val waveFailed = "Impossible de composer la vague. Vérifie ta connexion"
+    override val waveFromTrack = "Vague à partir de ce titre"
+    override fun trackWave(title: String) = "Vague : $title"
     override val listen = "Écouter"
     override val picking = "Sélection…"
     override val pause = "Pause"

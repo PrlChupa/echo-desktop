@@ -42,6 +42,8 @@ object RuStrings : Strings() {
     override val waveHint = "Похожее на то, что ты дослушиваешь. Пропущенное сразу больше не попадётся"
     override val waveNeedsHistory = "Добавь пару треков в избранное или послушай что-нибудь — волна подстроится"
     override val waveFailed = "Не получилось собрать волну. Проверь интернет"
+    override val waveFromTrack = "Волна по треку"
+    override fun trackWave(title: String) = "Волна: $title"
     override val listen = "Слушать"
     override val picking = "Подбираю"
     override val pause = "Пауза"

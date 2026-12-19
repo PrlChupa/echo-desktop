@@ -41,6 +41,8 @@ object DeStrings : Strings() {
     override val waveHint = "Mehr von dem, was du zu Ende hörst. Was du sofort überspringst, kommt nicht wieder"
     override val waveNeedsHistory = "Füge ein paar Favoriten hinzu oder hör etwas — die Welle stellt sich darauf ein"
     override val waveFailed = "Die Welle ließ sich nicht zusammenstellen. Prüfe deine Verbindung"
+    override val waveFromTrack = "Welle ab diesem Titel"
+    override fun trackWave(title: String) = "Welle: $title"
     override val listen = "Anhören"
     override val picking = "Wird gewählt"
     override val pause = "Pause"

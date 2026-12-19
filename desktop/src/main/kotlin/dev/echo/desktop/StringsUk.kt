@@ -41,6 +41,8 @@ object UkStrings : Strings() {
     override val waveHint = "Схоже на те, що ти дослуховуєш. Пропущене одразу більше не потрапить"
     override val waveNeedsHistory = "Додай кілька треків в обране або послухай щось — хвиля підлаштується"
     override val waveFailed = "Не вдалося зібрати хвилю. Перевір інтернет"
+    override val waveFromTrack = "Хвиля за треком"
+    override fun trackWave(title: String) = "Хвиля: $title"
     override val listen = "Слухати"
     override val picking = "Підбираю"
     override val pause = "Пауза"

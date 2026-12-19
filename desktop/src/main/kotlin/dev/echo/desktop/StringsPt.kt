@@ -41,6 +41,8 @@ object PtStrings : Strings() {
     override val waveHint = "Mais do que você ouve até o fim. O que você pula logo não volta"
     override val waveNeedsHistory = "Adicione alguns favoritos ou ouça algo — a onda vai se ajustar"
     override val waveFailed = "Não foi possível montar a onda. Verifique a conexão"
+    override val waveFromTrack = "Onda a partir desta"
+    override fun trackWave(title: String) = "Onda: $title"
     override val listen = "Ouvir"
     override val picking = "Escolhendo"
     override val pause = "Pausar"

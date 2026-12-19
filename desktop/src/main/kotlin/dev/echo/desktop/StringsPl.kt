@@ -41,6 +41,8 @@ object PlStrings : Strings() {
     override val waveHint = "Więcej tego, czego słuchasz do końca. To, co pomijasz od razu, już nie wróci"
     override val waveNeedsHistory = "Dodaj kilka ulubionych albo posłuchaj czegoś — fala się dopasuje"
     override val waveFailed = "Nie udało się ułożyć fali. Sprawdź połączenie"
+    override val waveFromTrack = "Fala od tego utworu"
+    override fun trackWave(title: String) = "Fala: $title"
     override val listen = "Słuchaj"
     override val picking = "Dobieram"
     override val pause = "Pauza"
