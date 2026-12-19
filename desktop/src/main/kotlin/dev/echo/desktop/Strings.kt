@@ -99,6 +99,24 @@ abstract class Strings {
     abstract val about: String
     abstract fun version(v: String): String
     abstract val allVersions: String
+    abstract val updatesTitle: String
+    abstract fun updateAvailable(v: String): String
+    abstract val updateNow: String
+    abstract val whatsNew: String
+    abstract val updateLater: String
+    abstract val checkUpdates: String
+    abstract val updateChecking: String
+    abstract val updateLatest: String
+    abstract val updateCheckFailed: String
+    abstract fun updateDownloading(percent: Int): String
+    abstract val updateStarting: String
+    abstract val updateDownloadFailed: String
+    abstract val updateNoChecksum: String
+    abstract val updateBadFile: String
+    abstract val updateLaunchFailed: String
+    abstract val updateManual: String
+    abstract val autoUpdates: String
+    abstract val autoUpdatesHint: String
 
     abstract val navWave: String
     abstract val navSearch: String

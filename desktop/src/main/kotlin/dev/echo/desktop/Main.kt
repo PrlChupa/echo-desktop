@@ -223,6 +223,17 @@ private fun start() {
     DiscordStatus.on = settings.discord
     TrackFade.seconds = settings.crossfade
     GlobalKeys.on = settings.globalHotkeys
+    // New versions from GitHub (see Updates.kt); old downloaded installers are removed.
+    Updates.auto = settings.autoUpdates
+    Updates.snooze = settings.updateSnooze
+    Updates.updater = Updater(
+        http = http,
+        current = InstalledEcho.version(),
+        dir = File(dataDir(), "cache/updates"),
+        canInstall = InstalledEcho.canInstall(),
+        launch = InstalledEcho::launchInstaller,
+    ).also { it.cleanUp() }
+    Updates.quit = { quitRequests.value++ }
     GlobalKeys.bindings = settings.hotkeys
     player?.crossfadeMs = TrackFade.seconds * 1000L
     BackdropImage.path = settings.backdrop
@@ -346,6 +357,10 @@ private fun start() {
                 quality.mode = it
             }
         }
+        LaunchedEffect(Unit) { snapshotFlow { Updates.auto }.drop(1).collect { settings.autoUpdates = it } }
+        LaunchedEffect(Unit) { snapshotFlow { Updates.snooze }.drop(1).collect { settings.updateSnooze = it } }
+        // Asks GitHub for a new version in the background, soon after start and every few hours.
+        LaunchedEffect(Unit) { Updates.runChecks() }
         LaunchedEffect(Unit) { snapshotFlow { BackdropImage.path }.drop(1).collect { settings.backdrop = it } }
         LaunchedEffect(Unit) { snapshotFlow { Me.name }.drop(1).collect { settings.profileName = it } }
         LaunchedEffect(Unit) { snapshotFlow { Me.avatar }.drop(1).collect { settings.avatar = it } }
