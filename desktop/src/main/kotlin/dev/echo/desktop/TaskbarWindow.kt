@@ -60,6 +60,10 @@ private fun TaskbarDockWindow(player: Player, state: PlayerState, side: TaskbarS
     val shown = remember(state.current, state.playing, state.loading) {
         PlayerState(queue = listOfNotNull(state.current), index = 0, playing = state.playing, loading = state.loading)
     }
+    // The mark moves with the track's levels once the main window has read them; this only looks.
+    val read by player.levelsRead.collectAsState()
+    val trackId = state.current?.id
+    val levels = remember(trackId, read) { trackId?.let(player::cachedLevels) }
     val open by rememberUpdatedState(onOpen)
     val dialog = rememberDialogState(position = WindowPosition(0.dp, 0.dp), size = DpSize(TaskbarFit.WIDTH.dp, 48.dp))
     LaunchedEffect(bounds) {
@@ -99,6 +103,9 @@ private fun TaskbarDockWindow(player: Player, state: PlayerState, side: TaskbarS
                 onNext = player::next,
                 onOpen = { open() },
                 alignEnd = side == TaskbarSide.Right,
+                levels = levels,
+                position = { player.state.value.positionMs },
+                active = bounds != null,
             )
         }
     }

@@ -786,6 +786,14 @@ class Player private constructor(
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Levels>) = size > 6
     }
 
+    private val levelsCount = MutableStateFlow(0)
+
+    /** Ticks each time a track's levels are read, for those who only look them up ([cachedLevels]). */
+    val levelsRead: StateFlow<Int> = levelsCount
+
+    /** The levels of a track if they are read already; never reads them itself. */
+    fun cachedLevels(trackId: String): Levels? = synchronized(levelCache) { levelCache[trackId] }
+
     /**
      * The equalizer levels of a track (see [Levels]); null if it couldn't be read. Blocks while
      * a second, silent libVLC player turns the track into a WAV file, which goes faster than
@@ -815,6 +823,7 @@ class Player private constructor(
             }
             val levels = Levels.of(Levels.readWav(wav)).takeIf { it.frames > 0 } ?: return null
             synchronized(levelCache) { levelCache[trackId] = levels }
+            levelsCount.update { it + 1 }
             return levels
         } catch (e: Exception) {
             return null
