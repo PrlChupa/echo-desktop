@@ -81,6 +81,29 @@ class Settings(private val file: File) {
             save()
         }
 
+    /** Global hotkeys working outside Echo's window (see Hotkeys.kt); on until turned off. */
+    var globalHotkeys: Boolean
+        get() = props.getProperty("globalHotkeys")?.toBooleanStrictOrNull() ?: true
+        set(value) {
+            props.setProperty("globalHotkeys", value.toString())
+            save()
+        }
+
+    /** Each hotkey's combination: the default until changed, null once cleared. */
+    var hotkeys: Map<HotkeyAction, KeyCombo?>
+        get() = HotkeyAction.entries.associateWith { action ->
+            val saved = props.getProperty("hotkey.${action.name}")
+            when {
+                saved == null -> action.default
+                saved.isBlank() -> null
+                else -> KeyCombo.parse(saved) ?: action.default
+            }
+        }
+        set(value) {
+            HotkeyAction.entries.forEach { props.setProperty("hotkey.${it.name}", value[it]?.toString().orEmpty()) }
+            save()
+        }
+
     /** Where the island was dragged to: the middle of its top edge, on screen; null: top centre. */
     var islandAt: Pair<Int, Int>?
         get() {

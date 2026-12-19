@@ -278,6 +278,9 @@ fun SettingsScreen(bottomInset: Dp = 0.dp, player: Player? = null) {
                 }
 
                 Spacer(Modifier.height(28.dp))
+                HotkeySettings()
+
+                Spacer(Modifier.height(28.dp))
                 Group(S.help) { ReportProblem(player) }
 
                 Spacer(Modifier.height(28.dp))
@@ -290,7 +293,7 @@ fun SettingsScreen(bottomInset: Dp = 0.dp, player: Player? = null) {
 
 /** A titled card of rows, like a grouped list on Apple platforms. */
 @Composable
-private fun Group(title: String, content: @Composable () -> Unit) {
+internal fun Group(title: String, content: @Composable () -> Unit) {
     Text(
         title,
         style = MaterialTheme.typography.titleSmall,

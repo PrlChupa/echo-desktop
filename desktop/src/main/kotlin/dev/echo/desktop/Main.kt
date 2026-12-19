@@ -222,6 +222,8 @@ private fun start() {
     Island.on = settings.island
     DiscordStatus.on = settings.discord
     TrackFade.seconds = settings.crossfade
+    GlobalKeys.on = settings.globalHotkeys
+    GlobalKeys.bindings = settings.hotkeys
     player?.crossfadeMs = TrackFade.seconds * 1000L
     BackdropImage.path = settings.backdrop
     Me.name = settings.profileName
@@ -285,6 +287,15 @@ private fun start() {
         }
 
         LaunchedEffect(shows) { if (shows > 0) show() }
+        // Hotkeys that work from any app, with Echo minimized or in the tray (see Hotkeys.kt).
+        GlobalHotkeysEffect(settings) { action ->
+            when {
+                action != HotkeyAction.ShowHide -> action.keyAction?.let { shortcuts.perform(it) }
+                visible && mainActive && !windowState.isMinimized -> visible = false
+                // Through the same path as a second launch, so the window also comes to the front.
+                else -> showRequests.value++
+            }
+        }
         LaunchedEffect(quits) { if (quits > 0) quit() }
         // A track that failed goes into the problem report's log too.
         LaunchedEffect(player) {

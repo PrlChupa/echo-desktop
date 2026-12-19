@@ -74,6 +74,28 @@ abstract class Strings {
     abstract val qualityAuto: String
     abstract val qualityHigh: String
     abstract val qualityEconomy: String
+    abstract val hotkeys: String
+    abstract val hotkeysOutside: String
+    abstract val hotkeysOutsideHint: String
+    abstract val hotkeyPlayPause: String
+    abstract val hotkeyNext: String
+    abstract val hotkeyPrevious: String
+    abstract val hotkeyLouder: String
+    abstract val hotkeyQuieter: String
+    abstract val hotkeyLike: String
+    abstract val hotkeyShowHide: String
+    abstract val hotkeyBusy: String
+    abstract val hotkeyPress: String
+    abstract val hotkeyPressHint: String
+    abstract val hotkeyNone: String
+    abstract val hotkeyNeedsModifier: String
+    abstract fun hotkeyTaken(action: String): String
+    abstract val hotkeysReset: String
+    abstract val windowKeys: String
+    abstract val windowKeysHint: String
+    abstract val windowKeyTracks: String
+    abstract val windowKeyVolume: String
+    abstract val windowKeyBack: String
     abstract val about: String
     abstract fun version(v: String): String
     abstract val allVersions: String
