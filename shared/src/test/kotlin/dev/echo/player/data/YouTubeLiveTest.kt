@@ -135,4 +135,42 @@ class YouTubeLiveTest {
         println("downloaded ${bytes / 1024} KiB in %.1f s (%.0f KiB/s)".format(seconds, bytes / 1024 / seconds))
         assertTrue(bytes == 1_048_576)
     }
+
+    @Test
+    fun tellsLinksThatStopEarly() {
+        val base = "https://rr3---sn-x.googlevideo.com/videoplayback?expire=1&itag=251"
+        assertTrue(YouTube.stopsEarly("$base&fexp=51565116%2C52227522&c=VISIONOS"))
+        assertTrue(YouTube.stopsEarly("$base&fexp=52227522"))
+        assertTrue(!YouTube.stopsEarly("$base&fexp=51565115%2C52227521&c=VISIONOS"))
+        assertTrue(!YouTube.stopsEarly("$base&fexp=522275221"))
+        assertTrue(!YouTube.stopsEarly(base))
+    }
+
+    /**
+     * About one link in four answers 403 past the first minute of the audio, and its `fexp` says so.
+     * Each link is asked for its last bytes: that works exactly when it isn't marked.
+     */
+    @Test
+    fun theMarkTellsWhichLinksServeTheWholeAudio() {
+        val ids = YouTube.search("Земфира").tracks.take(3).map { it.id }
+        var marked = 0
+        var all = 0
+        for (id in ids) for (quality in AudioQuality.entries) repeat(3) {
+            val url = YouTube.quickAudioUrl(id, quality) ?: return@repeat
+            val size = Regex("[?&]clen=(\\d+)").find(url)!!.groupValues[1].toLong()
+            val end = client.newCall(
+                Request.Builder().url(url)
+                    .header("User-Agent", OkHttpDownloader.USER_AGENT)
+                    .header("Range", "bytes=${size - 1000}-${size - 1}")
+                    .build()
+            ).execute().use { it.code }
+            all++
+            if (YouTube.stopsEarly(url)) marked++
+            assertEquals("$id $quality: метка ${YouTube.stopsEarly(url)}, конец файла $end", YouTube.stopsEarly(url), end == 403)
+        }
+        println("$marked of $all links serve only the start")
+        // Looked up for the whole track, the link serves it all.
+        val whole = YouTube.audioUrl(ids.first(), whole = true)
+        assertTrue(!YouTube.stopsEarly(whole))
+    }
 }
