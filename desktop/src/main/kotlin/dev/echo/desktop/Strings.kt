@@ -57,9 +57,15 @@ abstract class Strings {
     abstract val graphicsFull: String
     abstract val graphicsLite: String
     abstract val island: String
-    abstract val islandHint: String
     abstract val islandOff: String
     abstract val islandOn: String
+    abstract val miniPlayer: String
+    abstract val miniPlayerHint: String
+    abstract val miniPlayerTaskbar: String
+    abstract val taskbarSide: String
+    abstract val taskbarSideHint: String
+    abstract val taskbarLeft: String
+    abstract val taskbarRight: String
     abstract val discord: String
     abstract val discordHint: String
     /** The button under the status, seen by the listener's friends in Discord: 32 characters at most. */

@@ -219,7 +219,8 @@ private fun start() {
     Ink.systemLight = windowsAppsAreLight()
     Lang.current = settings.language
     Graphics.lite = settings.liteGraphics
-    Island.on = settings.island
+    Island.mode = settings.miniPlayer
+    Island.taskbarSide = settings.taskbarSide
     DiscordStatus.on = settings.discord
     TrackFade.seconds = settings.crossfade
     GlobalKeys.on = settings.globalHotkeys
@@ -343,7 +344,8 @@ private fun start() {
         LaunchedEffect(Unit) { snapshotFlow { Ink.mode }.drop(1).collect { settings.theme = it } }
         LaunchedEffect(Unit) { snapshotFlow { Lang.current }.drop(1).collect { settings.language = it } }
         LaunchedEffect(Unit) { snapshotFlow { Graphics.lite }.drop(1).collect { settings.liteGraphics = it } }
-        LaunchedEffect(Unit) { snapshotFlow { Island.on }.drop(1).collect { settings.island = it } }
+        LaunchedEffect(Unit) { snapshotFlow { Island.mode }.drop(1).collect { settings.miniPlayer = it } }
+        LaunchedEffect(Unit) { snapshotFlow { Island.taskbarSide }.drop(1).collect { settings.taskbarSide = it } }
         LaunchedEffect(Unit) { snapshotFlow { DiscordStatus.on }.drop(1).collect { settings.discord = it } }
         LaunchedEffect(Unit) {
             snapshotFlow { TrackFade.seconds }.drop(1).collect {
@@ -400,6 +402,14 @@ private fun start() {
                     settings.islandAt = x to y
                 },
                 // Through the same path as a second launch, so the window also comes to the front.
+                onOpen = { showRequests.value++ },
+            )
+            // Or the player on the taskbar: part of the taskbar, so there even with Echo in front.
+            TaskbarWindow(
+                player = player,
+                state = state.value,
+                show = Island.mode == MiniPlayer.Taskbar,
+                side = Island.taskbarSide,
                 onOpen = { showRequests.value++ },
             )
         }

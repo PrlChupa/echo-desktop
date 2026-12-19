@@ -49,11 +49,27 @@ class Settings(private val file: File) {
             save()
         }
 
-    /** The island, the small player at the top of the screen (see Island.kt); on until turned off. */
-    var island: Boolean
-        get() = props.getProperty("island")?.toBooleanStrictOrNull() ?: true
+    /**
+     * The small player outside the window (see Island.kt): the island until picked. Before there
+     * was a choice it was the island on or off, which still counts.
+     */
+    var miniPlayer: MiniPlayer
+        get() = MiniPlayer.entries.find { it.name == props.getProperty("miniPlayer") }
+            ?: when (props.getProperty("island")?.toBooleanStrictOrNull()) {
+                false -> MiniPlayer.Off
+                else -> MiniPlayer.Island
+            }
         set(value) {
-            props.setProperty("island", value.toString())
+            props.setProperty("miniPlayer", value.name)
+            props.remove("island")
+            save()
+        }
+
+    /** Where on the taskbar the taskbar player sits; the left until picked. */
+    var taskbarSide: TaskbarSide
+        get() = TaskbarSide.entries.find { it.name == props.getProperty("taskbarSide") } ?: TaskbarSide.Left
+        set(value) {
+            props.setProperty("taskbarSide", value.name)
             save()
         }
 
