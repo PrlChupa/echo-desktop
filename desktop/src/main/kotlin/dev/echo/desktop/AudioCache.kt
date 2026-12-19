@@ -72,16 +72,19 @@ class AudioCache(
      */
     fun switchToLight(id: String): Boolean {
         if (file(id).exists()) return false
-        var switched = false
-        downloads.computeIfPresent(id) { _, d ->
-            if (d.quality == AudioQuality.High && d.cancel()) {
-                switched = true
-                start(id, AudioQuality.Light)
-            } else {
-                d
-            }
+        val old = downloads[id] ?: return false
+        if (old.quality != AudioQuality.High) return false
+        // The light one takes the old one's place before the old one is cancelled: a reader
+        // woken by the cancel and opening again must find the new download, not the old one.
+        val light = Download(id, AudioQuality.Light)
+        if (!downloads.replace(id, old, light)) return false
+        if (!old.cancel()) {
+            // It finished in the meantime: keep it, the light one never started.
+            downloads.replace(id, light, old)
+            return false
         }
-        return switched
+        pool.execute(light)
+        return true
     }
 
     /** The quality [id] is downloading in; null if it isn't. For tests. */
