@@ -382,12 +382,31 @@ class UpdatesTest {
     @Test
     fun onlyTheInstalledCopyCountsAsInstalled() {
         val local = "C:\\Users\\a\\AppData\\Local"
-        assertTrue(InstalledEcho.installed("C:\\Users\\a\\AppData\\Local\\Echo\\Echo.exe", local))
-        assertTrue(InstalledEcho.installed("c:\\users\\a\\appdata\\local\\echo\\Echo.exe", local))
-        assertFalse(InstalledEcho.installed("C:\\src\\Echo-Desktop\\desktop\\build\\compose\\binaries\\main\\app\\Echo\\Echo.exe", local))
-        assertFalse(InstalledEcho.installed("C:\\Users\\a\\AppData\\Local\\EchoOther\\Echo.exe", local))
-        assertFalse(InstalledEcho.installed(null, local))
-        assertFalse(InstalledEcho.installed("C:\\Users\\a\\AppData\\Local\\Echo\\Echo.exe", null))
+        assertTrue(InstalledEcho.installed("C:\\Users\\a\\AppData\\Local\\Echo\\Echo.exe", local, null))
+        assertTrue(InstalledEcho.installed("c:\\users\\a\\appdata\\local\\echo\\Echo.exe", local, null))
+        assertFalse(InstalledEcho.installed("C:\\src\\Echo-Desktop\\desktop\\build\\compose\\binaries\\main\\app\\Echo\\Echo.exe", local, null))
+        assertFalse(InstalledEcho.installed("C:\\Users\\a\\AppData\\Local\\EchoOther\\Echo.exe", local, null))
+        assertFalse(InstalledEcho.installed(null, local, null))
+        assertFalse(InstalledEcho.installed("C:\\Users\\a\\AppData\\Local\\Echo\\Echo.exe", null, null))
+    }
+
+    @Test
+    fun theFolderChosenInTheInstallerCountsToo() {
+        val local = "C:\\Users\\a\\AppData\\Local"
+        val chosen = "D:\\Programs\\Echo\\"
+        assertTrue(InstalledEcho.installed("D:\\Programs\\Echo\\Echo.exe", local, chosen))
+        assertTrue(InstalledEcho.installed("d:\\programs\\echo\\Echo.exe", local, "D:\\Programs\\Echo"))
+        // The usual folder still counts (an older install), another one doesn't.
+        assertTrue(InstalledEcho.installed("C:\\Users\\a\\AppData\\Local\\Echo\\Echo.exe", local, chosen))
+        assertFalse(InstalledEcho.installed("D:\\Programs\\EchoOld\\Echo.exe", local, chosen))
+        assertFalse(InstalledEcho.installed("D:\\Programs\\Echo\\Echo.exe", local, null))
+        assertFalse(InstalledEcho.installed("D:\\Programs\\Echo\\Echo.exe", local, ""))
+    }
+
+    @Test
+    fun anUpdateRunsWithoutQuestionsAndStartsEchoAgain() {
+        val file = File("C:\\Users\\a\\AppData\\Roaming\\Echo\\cache\\updates\\Echo-1.0.41.exe")
+        assertEquals(listOf(file.absolutePath, "/passive", "ECHO_RELAUNCH=1"), InstalledEcho.installerCommand(file))
     }
 
     @Test
