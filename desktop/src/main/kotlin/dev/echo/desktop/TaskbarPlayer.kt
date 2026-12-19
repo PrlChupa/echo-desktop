@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -25,7 +26,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -33,7 +33,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.sp
-import coil3.compose.AsyncImage
 import java.awt.Rectangle
 
 /**
@@ -123,13 +122,13 @@ private class TaskbarInk(light: Boolean) {
     val text = if (light) Color.Black else Color.White
     val muted = text.copy(alpha = 0.6f)
     val hover = text.copy(alpha = if (light) 0.06f else 0.08f)
-    val coverBack = text.copy(alpha = 0.12f)
 }
 
 /**
- * The player on the taskbar: the cover and the name (a click opens Echo), then previous,
- * play/pause and next. It has no background of its own, the taskbar shows through, so it looks
- * like a part of it. Draws nothing without a track.
+ * The player on the taskbar: the name (a click opens Echo), then previous, play/pause and next
+ * right beside it. It has no background of its own, the taskbar shows through, so it looks like
+ * a part of it. The group hugs the side it's docked to: [alignEnd] against the clock.
+ * Draws nothing without a track.
  */
 @Composable
 fun TaskbarPlayer(
@@ -140,51 +139,47 @@ fun TaskbarPlayer(
     onNext: () -> Unit,
     onOpen: () -> Unit,
     modifier: Modifier = Modifier,
+    alignEnd: Boolean = false,
 ) {
     val ink = remember(light) { TaskbarInk(light) }
     // Almost clear, not clear: a see-through pixel would let the click through to the taskbar.
     BoxWithConstraints(modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.01f)).testTag("taskbar-player")) {
         val track = state.current ?: return@BoxWithConstraints
-        val cover = min(32.dp, maxHeight - 12.dp)
         val button = min(32.dp, maxHeight - 8.dp)
-        Row(Modifier.fillMaxSize().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        // The name takes what it needs, up to what's left beside the three buttons.
+        val nameRoom = (maxWidth - button * 3 - 24.dp).coerceAtLeast(0.dp)
+        Row(
+            Modifier.fillMaxSize().padding(horizontal = 4.dp),
+            horizontalArrangement = if (alignEnd) Arrangement.End else Arrangement.Start,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             val source = remember { MutableInteractionSource() }
             val back by animateColorAsState(if (source.hovered()) ink.hover else Color.Transparent, Motion.quick(), label = "taskbarHover")
-            Row(
+            Column(
                 Modifier
-                    .weight(1f)
+                    .widthIn(max = nameRoom)
                     .fillMaxHeight()
                     .padding(vertical = 4.dp)
                     .clip(RoundedCornerShape(6.dp))
                     .background(back)
                     .tappable(pressed = 0.98f, source = source, onClick = onOpen)
-                    .padding(horizontal = 6.dp)
+                    .padding(horizontal = 8.dp)
                     .testTag("taskbar-open"),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.Center,
             ) {
-                AsyncImage(
-                    model = track.thumbnail,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    colorFilter = Grayscale,
-                    modifier = Modifier.size(cover).clip(RoundedCornerShape(6.dp)).background(ink.coverBack),
+                Text(
+                    track.title,
+                    color = ink.text,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-                    Text(
-                        track.title,
-                        color = ink.text,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    if (track.artist.isNotBlank()) {
-                        Text(track.artist, color = ink.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
+                if (track.artist.isNotBlank()) {
+                    Text(track.artist, color = ink.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
-            Spacer(Modifier.width(2.dp))
+            Spacer(Modifier.width(4.dp))
             TaskbarButton(AppIcons.Previous, S.previous, button, ink, onPrevious)
             TaskbarButton(null, null, button, ink, onToggle) { PlayPauseGlyph(state, 18.dp, tint = ink.text) }
             TaskbarButton(AppIcons.Next, S.next, button, ink, onNext)

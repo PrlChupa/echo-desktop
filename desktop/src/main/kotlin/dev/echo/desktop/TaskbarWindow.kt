@@ -98,6 +98,7 @@ private fun TaskbarDockWindow(player: Player, state: PlayerState, side: TaskbarS
                 onToggle = player::toggle,
                 onNext = player::next,
                 onOpen = { open() },
+                alignEnd = side == TaskbarSide.Right,
             )
         }
     }
