@@ -201,6 +201,67 @@ class TaskbarPlayerTest {
     }
 
     @Test
+    fun theWaveFitsItsSlotAndLeavesTheNameReadable() = runDesktopComposeUiTest(300, 48) {
+        setContent { EchoTheme { TaskbarPlayer(playing, light = false, {}, {}, {}, {}) } }
+        val mark = onNodeWithTag("taskbar-mark", useUnmergedTree = true).getBoundsInRoot()
+        assertEquals(TaskbarLayout.MARK, mark.right - mark.left)
+        assertEquals(TaskbarLayout.MARK_HEIGHT, mark.bottom - mark.top)
+        val name = onNodeWithTag("taskbar-name", useUnmergedTree = true).getBoundsInRoot()
+        assert(name.left >= mark.right) { "the wave runs into the name" }
+        assert(name.right - name.left >= 130.dp) { "too little room for the name: ${name.right - name.left}" }
+    }
+
+    /** Levels where every band is full for the first second and silent after. */
+    private fun loudThenQuiet(): Levels {
+        val frames = Levels.FPS * 3
+        val data = ByteArray(frames * Levels.BANDS) { if (it / Levels.BANDS < Levels.FPS) -1 else 0 }
+        return Levels(frames, data)
+    }
+
+    @Test
+    fun theWaveFollowsTheMusicSmoothly() {
+        val wave = LivingWave()
+        val mid = LivingWave.STROKES / 2
+        val levels = loudThenQuiet()
+        val frame = 50_000_000L // 20 a second
+        var nanos = 1_000_000_000L
+        wave.step(nanos, levels, 0, 1f)
+        val first = wave.level[mid]
+        // Loud: it rises, but over a few frames, not in one jump.
+        nanos += frame
+        wave.step(nanos, levels, 300, 1f)
+        assert(wave.level[mid] < 0.95f) { "jumped: ${wave.level[mid]}" }
+        repeat(8) { nanos += frame; wave.step(nanos, levels, 350L + it * 50, 1f) }
+        assert(wave.level[mid] > 0.9f) { "didn't rise: ${wave.level[mid]} (from $first)" }
+        // Quiet: it falls back.
+        repeat(10) { nanos += frame; wave.step(nanos, levels, 1500L + it * 50, 1f) }
+        assert(wave.level[mid] < 0.2f) { "didn't fall: ${wave.level[mid]}" }
+    }
+
+    @Test
+    fun theWaveMovesOnItsOwnBeforeTheLevelsAreRead() {
+        val wave = LivingWave()
+        var nanos = 1_000_000_000L
+        val seen = mutableSetOf<Int>()
+        repeat(40) {
+            nanos += 50_000_000L
+            wave.step(nanos, null, 0, 0f)
+            seen += (wave.level[LivingWave.STROKES / 2] * 20).toInt()
+        }
+        assert(seen.size >= 4) { "the guess barely moves: $seen" }
+    }
+
+    @Test
+    fun theWaveIsTallInTheMiddleAndFlatAtTheEnds() {
+        val t = LivingWave.taper
+        val mid = LivingWave.STROKES / 2
+        assertEquals(1f, t[mid], 0.01f)
+        assert(t.first() < 0.05f && t.last() < 0.05f) { "ends not flat: ${t.first()}, ${t.last()}" }
+        for (i in 0 until mid) assert(t[i] < t[i + 1]) { "not rising towards the middle at $i" }
+        assertEquals(t.first(), t.last(), 1e-6f)
+    }
+
+    @Test
     fun pausedMarkIsStill() = runDesktopComposeUiTest(320, 48) {
         setContent { EchoTheme { TaskbarPlayer(playing.copy(playing = false), light = false, {}, {}, {}, {}) } }
         mainClock.autoAdvance = false
