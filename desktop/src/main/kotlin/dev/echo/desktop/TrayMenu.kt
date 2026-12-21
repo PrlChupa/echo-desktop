@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -88,14 +89,18 @@ fun EchoTray(
     var menuAt by remember { mutableStateOf<Point?>(null) }
     val open by rememberUpdatedState(onOpen)
 
-    DisposableEffect(icon) {
-        val tray = SystemTray.getSystemTray()
+    // One icon for the whole run. Made again, Windows would drop it from the tray and add it
+    // back a moment later; so a new painter or tooltip only updates it in place.
+    val tray = remember { SystemTray.getSystemTray() }
+    fun image(painter: Painter): java.awt.Image {
         // Compose's own image is already multi-resolution: it redraws the vector at whatever
         // pixel size Windows asks for. Wrapping it in another multi-resolution image made
         // Windows draw a black box instead.
         val px = tray.trayIconSize
-        val image = icon.toAwtImage(Density(1f), LayoutDirection.Ltr, Size(px.width.toFloat(), px.height.toFloat()))
-        val trayIcon = TrayIcon(image, tooltip).apply {
+        return painter.toAwtImage(Density(1f), LayoutDirection.Ltr, Size(px.width.toFloat(), px.height.toFloat()))
+    }
+    val trayIcon = remember {
+        TrayIcon(image(icon), tooltip).apply {
             isImageAutoSize = true
             addMouseListener(object : MouseAdapter() {
                 override fun mouseReleased(e: MouseEvent) {
@@ -108,6 +113,8 @@ fun EchoTray(
                 }
             })
         }
+    }
+    DisposableEffect(trayIcon) {
         tray.add(trayIcon)
         handle.icon = trayIcon
         onDispose {
@@ -115,7 +122,11 @@ fun EchoTray(
             tray.remove(trayIcon)
         }
     }
-    LaunchedEffect(tooltip) { handle.icon?.toolTip = tooltip }
+    val shownIcon = remember { java.util.concurrent.atomic.AtomicReference(icon) }
+    SideEffect {
+        if (shownIcon.getAndSet(icon) !== icon) trayIcon.image = image(icon)
+        if (trayIcon.toolTip != tooltip) trayIcon.toolTip = tooltip
+    }
 
     menuAt?.let { at ->
         TrayMenuWindow(at, state, player, onDismiss = { menuAt = null }, onOpen = { menuAt = null; onOpen() }, onQuit = onQuit)

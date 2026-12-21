@@ -52,6 +52,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
@@ -96,6 +97,14 @@ class SearchState(
     var highlighted by mutableStateOf(-1)
         private set
     val suggesting: Boolean get() = query.isNotBlank() && query.trim() != searched
+    /** Suggestions for the latest text are on their way. */
+    var waiting by mutableStateOf(false)
+        private set
+    /**
+     * Whether the lines under the field are suggestions. With none yet, what was there (recent
+     * searches, results) stays until the first ones come, instead of the page going blank between.
+     */
+    val showingSuggestions: Boolean get() = suggesting && (suggestions.isNotEmpty() || !waiting)
     var tracks by mutableStateOf(emptyList<Track>())
         private set
     var loading by mutableStateOf(false)
@@ -122,12 +131,18 @@ class SearchState(
         val q = text.trim()
         if (q.isEmpty()) {
             suggestions = emptyList()
+            waiting = false
             return
         }
         // Past searches answer instantly; YouTube's list replaces the rest when it arrives.
+        // Until then its old lines stay, so the list under the field doesn't shrink and grow
+        // back with every letter (that read as the whole page shaking while typing).
         val mine = history.filter { it.startsWith(q, ignoreCase = true) && !it.equals(q, ignoreCase = true) }.take(MAX_MINE)
-        suggestions = mine.map { Suggestion(it, mine = true) } +
-            suggestions.filter { !it.mine && it.text.startsWith(q, ignoreCase = true) && it.text !in mine }
+        val lowerMine = mine.map { it.lowercase() }.toSet()
+        suggestions = (mine.map { Suggestion(it, mine = true) } +
+            suggestions.filter { !it.mine && it.text.lowercase() !in lowerMine && !it.text.equals(q, ignoreCase = true) })
+            .take(MAX_SUGGESTIONS)
+        waiting = true
         suggestJob = scope.launch {
             // Fast typists don't need a request for every letter; a short pause is enough.
             kotlinx.coroutines.delay(SUGGEST_PAUSE_MS)
@@ -136,13 +151,17 @@ class SearchState(
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                return@launch // No network: keep whatever is shown.
+                // No network: keep what still fits the text.
+                suggestions = suggestions.filter { it.mine || it.text.startsWith(q, ignoreCase = true) }
+                if (highlighted >= suggestions.size) highlighted = -1
+                waiting = false
+                return@launch
             }
-            val lower = mine.map { it.lowercase() }.toSet()
             suggestions = (mine.map { Suggestion(it, mine = true) } +
-                theirs.filter { it.lowercase() !in lower && !it.equals(q, ignoreCase = true) }.map { Suggestion(it, mine = false) })
+                theirs.filter { it.lowercase() !in lowerMine && !it.equals(q, ignoreCase = true) }.map { Suggestion(it, mine = false) })
                 .take(MAX_SUGGESTIONS)
             if (highlighted >= suggestions.size) highlighted = -1
+            waiting = false
         }
     }
 
@@ -170,6 +189,7 @@ class SearchState(
         query = q
         searched = q
         suggestions = emptyList()
+        waiting = false
         highlighted = -1
         remember(q)
         job?.cancel()
@@ -228,6 +248,7 @@ class SearchState(
         query = ""
         searched = null
         suggestions = emptyList()
+        waiting = false
         highlighted = -1
         tracks = emptyList()
         error = null
@@ -317,7 +338,7 @@ fun SearchScreen(
                     }
                 }
             }
-            if (state.suggesting) {
+            if (state.showingSuggestions) {
                 items(state.suggestions, key = { "s:${it.mine}:${it.text}" }) { s ->
                     SuggestionRow(s, state.query.trim(), state.suggestions.indexOf(s) == state.highlighted) { state.search(s.text) }
                 }
@@ -363,6 +384,7 @@ private fun SearchField(state: SearchState) {
     val shape = RoundedCornerShape(12.dp)
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    val lineHeight = with(LocalDensity.current) { MaterialTheme.typography.bodyLarge.lineHeight.toDp() }
     // The field keeps its own cursor; when the text is replaced from outside (a suggestion
     // picked, the field cleared), the cursor goes to the end of the new text.
     var field by remember { mutableStateOf(TextFieldValue(state.query, TextRange(state.query.length))) }
@@ -397,6 +419,9 @@ private fun SearchField(state: SearchState) {
                 keyboardActions = KeyboardActions(onSearch = { state.submit() }),
                 modifier = Modifier
                     .fillMaxWidth()
+                    // An empty field measures a little taller than one with text: held to one
+                    // line, the caret doesn't hop on the first letter.
+                    .height(lineHeight)
                     .focusRequester(focus)
                     .onPreviewKeyEvent { e ->
                         if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false

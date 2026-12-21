@@ -40,9 +40,10 @@ class SuggestionsTest {
         assertTrue(s.suggesting)
 
         s.type("bli")
-        // What no longer fits disappears at once, before YouTube answers.
+        // Until YouTube answers, the lines shown stay: the list doesn't shrink and grow back with every letter.
+        assertEquals(listOf("blinding lights", "billie eilish", "Blinding Lights the weeknd"), s.suggestions.map { it.text })
+        waitFor { asked.lastOrNull() == "bli" && !s.waiting }
         assertEquals(listOf("blinding lights", "Blinding Lights the weeknd"), s.suggestions.map { it.text })
-        waitFor { asked.lastOrNull() == "bli" }
     }
 
     @Test
