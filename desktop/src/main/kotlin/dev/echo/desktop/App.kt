@@ -1,5 +1,4 @@
 package dev.echo.desktop
-
 import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -68,36 +67,21 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-
-/**
- * The window's keys, seen before anything focused gets them (see [keyAction]): so a space
- * typed into search stays text, and a space never presses the button clicked last.
- */
 class Shortcuts {
     var handle: (KeyEvent) -> Boolean = { false }
-    /** Does an action from any source (the window's keys, global hotkeys); true if it was taken. */
     var perform: (KeyAction) -> Boolean = { false }
 }
 
-/** The next track's levels are read this long after a track starts, so its start comes first. */
 private const val LEVELS_AHEAD_DELAY_MS = 8_000L
-
 sealed interface Screen {
     data object Wave : Screen
     data object Search : Screen
     data object Favorites : Screen
     data object Settings : Screen
     data class PlaylistScreen(val id: String) : Screen
-    /** Your profile: avatar, name (see Profile.kt). */
     data object Profile : Screen
-    /** One of "Your mixes", by its place in the row (see Mixes.kt). */
     data class Mix(val index: Int) : Screen
 }
-
-/**
- * The whole window: the sidebar, the page, and over them the glass player bar,
- * the queue panel and the full-screen player.
- */
 @Composable
 fun App(
     library: Library,
@@ -125,7 +109,6 @@ fun App(
         val recent = remember(stats) { recentTracks(stats) }
         val favoriteIds = remember(favorites) { favorites.map { it.id }.toHashSet() }
         val playingId = state.current?.id
-        // The equalizer's levels of the track playing now; the next one is read ahead of time.
         var levels by remember { mutableStateOf<Pair<String, Levels>?>(null) }
         val nextId = state.queue.getOrNull(state.index + 1)?.id
         LaunchedEffect(playingId) {
@@ -141,16 +124,13 @@ fun App(
         val waveFrom by wave.from.collectAsState()
         var waveLoading by remember { mutableStateOf(false) }
         var waveMessage by remember { mutableStateOf<String?>(null) }
-
         DisposableEffect(shortcuts) {
             fun volume(step: Int) {
                 player.setVolume(player.state.value.volume + step)
                 scrub.showVolume(player.state.value.volume)
             }
-            // The one place an action is done, whichever key asked for it.
             val perform: (KeyAction) -> Boolean = { action ->
                 when (action) {
-                    // Taken even with nothing playing, so a focused button never gets the space.
                     KeyAction.Toggle -> { if (player.state.value.current != null) player.toggle(); true }
                     KeyAction.Next -> { player.next(); true }
                     KeyAction.Previous -> { player.previous(); true }
@@ -166,7 +146,6 @@ fun App(
             }
             shortcuts?.perform = perform
             shortcuts?.handle = handle@{ event ->
-                // A new global hotkey is being picked in settings: every key is for it.
                 if (event.type != KeyEventType.KeyDown || GlobalKeys.capturing) return@handle false
                 keyAction(event.key, event.isCtrlPressed, TextInput.active)?.let(perform) ?: false
             }
@@ -175,8 +154,6 @@ fun App(
                 shortcuts?.perform = { false }
             }
         }
-
-        // Every finished or skipped track teaches the library (and the wave, while it plays).
         DisposableEffect(player) {
             player.onLeave = { track, completed, skipped ->
                 library.recordListen(track, completed, skipped)
@@ -184,8 +161,6 @@ fun App(
             }
             onDispose { player.onLeave = null }
         }
-
-        /** Plays an ordinary list; that ends the wave. */
         val play: (Track, List<Track>) -> Unit = { track, queue ->
             wave.stop()
             player.play(track, queue)
@@ -206,22 +181,18 @@ fun App(
                 waveLoading = false
                 if (batch.isEmpty()) {
                     wave.stop()
-                    // Don't send someone to check a connection that works when YouTube is the one saying no.
                     waveMessage = if (fetched.exceptionOrNull() is ReCaptchaException) S.youtubeLimited else S.waveFailed
                 } else {
                     player.play(batch.first(), batch, source = { wave.nextBatch() })
                 }
             }
         }
-
-        /** "Волна по треку": [track] now, then an endless run of music like it. */
         fun startTrackWave(track: Track) {
             waveMessage = null
             wave.start(from = track)
             var first = true
             player.play(track, listOf(track), source = {
                 val fetched = runCatching { wave.nextBatch() }
-                // The track plays already; if nothing like it comes, say why, as "Моя волна" would.
                 if (first) {
                     first = false
                     if (fetched.getOrNull().isNullOrEmpty()) {
@@ -230,7 +201,6 @@ fun App(
                 }
                 fetched.getOrThrow()
             })
-            // Ask for what comes next right away, while the track itself is still being found.
             player.loadMore()
         }
 
@@ -275,8 +245,6 @@ fun App(
             MenuItem(S.rename) { close(); dialog = Dialog.Rename(playlist) }
             MenuItem(S.deletePlaylist, Ink.Error) { close(); dialog = Dialog.Delete(playlist) }
         }
-
-        // "Back" from favorites, a playlist or a mix: to the page you came from.
         var backTo by remember { mutableStateOf<Screen>(Screen.Wave) }
         LaunchedEffect(screen) {
             if (screen != Screen.Favorites && screen !is Screen.PlaylistScreen && screen !is Screen.Mix) backTo = screen
@@ -289,7 +257,6 @@ fun App(
 
         CompositionLocalProvider(LocalScrub provides scrub) {
             Box(Modifier.fillMaxSize().background(Ink.Background)) {
-                // Your own picture behind the app, if you chose one (see Backdrop.kt).
                 Backdrop()
                 Row(Modifier.fillMaxSize().scrubFocus()) {
                     Sidebar(
@@ -358,7 +325,6 @@ fun App(
                             is Screen.PlaylistScreen -> {
                                 val playlist = playlists.find { it.id == s.id }
                                 if (playlist == null) {
-                                    // Deleted while open.
                                     LaunchedEffect(Unit) { screen = backTo }
                                 } else {
                                     CollectionScreen(
@@ -393,8 +359,6 @@ fun App(
                         waveFrom = waveFrom.takeIf { waveActive },
                     )
                 }
-
-                // The queue slides in from the edge it lives at and leaves the same way.
                 AnimatedVisibility(
                     queueOpen,
                     modifier = Modifier.align(Alignment.TopEnd),
@@ -414,11 +378,7 @@ fun App(
                         onWave = ::startTrackWave,
                     )
                 }
-
-                // The large time while scrubbing from the bar, over the blurred page (the full
-                // player shows its own over the cover).
                 if (!sheet.visible) ScrubReadout(Modifier.fillMaxSize().padding(bottom = bottomInset))
-
                 if (sheet.visible && state.current != null) {
                     FullPlayer(
                         state = state,
@@ -446,7 +406,6 @@ fun App(
             }
         }
 
-        // Dialogs float over the page as clear glass.
         when (val d = dialog) {
             null -> Unit
             is Dialog.NewPlaylist -> NameDialog(
@@ -454,7 +413,6 @@ fun App(
                 initial = "",
                 confirm = S.create,
                 onConfirm = { name ->
-                    // A Spotify or Yandex link pasted as the name: they meant to import it.
                     if (d.tracks.isEmpty() && ImportLink.parse(name) != null) {
                         dialog = Dialog.Import(name)
                     } else {
@@ -507,11 +465,6 @@ fun App(
         }
     }
 }
-
-/**
- * A narrow rail, the way chat apps keep their servers: the three places as icons, then your favorites and playlists as small covers, one click away.
- * Names show beside the pointer. The selection is a short bar on the edge and a surface step.
- */
 @Composable
 private fun Sidebar(
     screen: Screen,
@@ -539,7 +492,6 @@ private fun Sidebar(
         RailItem(S.settings, place == Screen.Settings, "nav-settings", onClick = { onSelect(Screen.Settings) }) { hovered ->
             Box {
                 IconWell(place == Screen.Settings, hovered) { tint -> FadersIcon(tint, active = hovered || place == Screen.Settings) }
-                // A new version is out (see UpdatesUi.kt).
                 if (updateDot()) UpdateBadge(Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 6.dp))
             }
         }
@@ -562,14 +514,11 @@ private fun Sidebar(
             }
             RailIcon(S.newPlaylist, AppIcons.Add, false, "rail-new", onClick = onNewPlaylist)
         }
-        // You, at the foot of the rail: the avatar opens the profile.
         RailItem(S.profile, screen == Screen.Profile, "nav-profile", onClick = { onSelect(Screen.Profile) }) { hovered ->
             ProfileAvatar(RailButton, hovered)
         }
     }
 }
-
-/** Favorites as their own mark, not a playlist: a heart on a soft tile that lifts under the pointer. */
 @Composable
 private fun FavoritesTile(lit: Boolean) {
     val top by animateColorAsState(if (lit) Ink.Text.copy(alpha = 0.22f) else Ink.Text.copy(alpha = 0.14f), Motion.quick(), label = "favTop")
@@ -584,8 +533,6 @@ private fun FavoritesTile(lit: Boolean) {
 
 private val RailWidth = 72.dp
 private val RailButton = 44.dp
-
-/** One of the places, drawn as an icon in a soft square. */
 @Composable
 private fun RailIcon(name: String, icon: ImageVector, selected: Boolean, tag: String, onClick: () -> Unit) =
     RailItem(name, selected, tag, onClick) { hovered ->
@@ -609,11 +556,6 @@ private fun IconWell(selected: Boolean, hovered: Boolean, icon: @Composable (Col
         contentAlignment = Alignment.Center,
     ) { icon(tint) }
 }
-
-/**
- * A rail slot: the edge bar (a dot under the pointer, a tall bar when selected), the content
- * in the middle, and the name in a small glass label beside it while the pointer rests there.
- */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun RailItem(
@@ -679,8 +621,6 @@ private fun RailLabel(name: String) {
         Text(name, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = Ink.Text, maxLines = 1)
     }
 }
-
-/** A capsule that drops in from the top edge and rises back out. */
 @Composable
 private fun Toast(text: String?, modifier: Modifier) {
     var last by remember { mutableStateOf("") }
