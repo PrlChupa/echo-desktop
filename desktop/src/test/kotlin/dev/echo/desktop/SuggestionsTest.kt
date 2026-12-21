@@ -78,6 +78,23 @@ class SuggestionsTest {
     }
 
     @Test
+    fun editingASearchDoesNotFlipBetweenResultsAndSuggestions() {
+        val s = state()
+        s.search("blinding") // what is on screen now (results, or the error saying why not)
+        assertFalse(s.suggesting)
+        s.type("blindin")
+        // Until YouTube's suggestions come, the results stay rather than one line of history.
+        assertTrue(s.suggesting)
+        waitFor { !s.waiting }
+        assertTrue(s.showingSuggestions)
+        // Typed back to the searched text: still suggestions, the page doesn't jump to the results.
+        s.type("blinding")
+        assertTrue(s.suggesting)
+        s.type("")
+        assertFalse(s.suggesting)
+    }
+
+    @Test
     fun noNetworkKeepsTyping() {
         val s = SearchState(scope, file) { throw java.io.IOException("offline") }
         s.type("blinding")

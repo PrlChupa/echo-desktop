@@ -96,7 +96,12 @@ class SearchState(
     /** The suggestion picked with the arrow keys, or -1 for the typed text itself. */
     var highlighted by mutableStateOf(-1)
         private set
-    val suggesting: Boolean get() = query.isNotBlank() && query.trim() != searched
+    /**
+     * The text was changed since the last search. Typed back to what was searched, it stays
+     * suggestions (Enter brings the results back): the page doesn't flip between the two.
+     */
+    private var editing by mutableStateOf(false)
+    val suggesting: Boolean get() = query.isNotBlank() && (editing || query.trim() != searched)
     /** Suggestions for the latest text are on their way. */
     var waiting by mutableStateOf(false)
         private set
@@ -104,7 +109,7 @@ class SearchState(
      * Whether the lines under the field are suggestions. With none yet, what was there (recent
      * searches, results) stays until the first ones come, instead of the page going blank between.
      */
-    val showingSuggestions: Boolean get() = suggesting && (suggestions.isNotEmpty() || !waiting)
+    val showingSuggestions: Boolean get() = suggesting && (suggestions.any { !it.mine } || !waiting)
     var tracks by mutableStateOf(emptyList<Track>())
         private set
     var loading by mutableStateOf(false)
@@ -126,6 +131,7 @@ class SearchState(
     fun type(text: String) {
         if (text == query) return
         query = text
+        if (searched != null) editing = true
         highlighted = -1
         suggestJob?.cancel()
         val q = text.trim()
@@ -179,6 +185,12 @@ class SearchState(
     /** Enter: the highlighted suggestion, or what was typed. */
     fun submit() {
         val pick = suggestions.getOrNull(highlighted)?.text
+        // Typed back to what is already on screen: just the results again, no new search.
+        if (pick == null && query.trim() == searched && tracks.isNotEmpty() && !loading) {
+            editing = false
+            highlighted = -1
+            return
+        }
         search(pick ?: query)
     }
 
@@ -188,6 +200,7 @@ class SearchState(
         suggestJob?.cancel()
         query = q
         searched = q
+        editing = false
         suggestions = emptyList()
         waiting = false
         highlighted = -1
@@ -247,6 +260,7 @@ class SearchState(
         page = null
         query = ""
         searched = null
+        editing = false
         suggestions = emptyList()
         waiting = false
         highlighted = -1
