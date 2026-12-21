@@ -11,7 +11,7 @@ object JaStrings : Strings() {
     override val themeSystem = "Windows と同じ"
     override val language = "言語"
     override val graphics = "グラフィック"
-    override val graphicsHint = "軽量はガラスのぼかしを省き、描画を減らします。性能の低いパソコン向け"
+    override val graphicsHint = "軽量は透明なガラスの代わりに不透明なパネルを使い、描画を減らします。性能の低いパソコン向け"
     override val graphicsFull = "標準"
     override val graphicsLite = "軽量"
     override val island = "アイランド"

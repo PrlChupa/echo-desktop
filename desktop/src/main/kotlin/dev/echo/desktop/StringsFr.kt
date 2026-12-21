@@ -11,7 +11,7 @@ object FrStrings : Strings() {
     override val themeSystem = "Comme Windows"
     override val language = "Langue"
     override val graphics = "Graphismes"
-    override val graphicsHint = "Léger : sans flou du verre et avec moins d’images, pour les ordinateurs plus lents"
+    override val graphicsHint = "Léger : panneaux opaques au lieu du verre transparent et moins d’images, pour les ordinateurs plus lents"
     override val graphicsFull = "Complet"
     override val graphicsLite = "Léger"
     override val island = "Île"

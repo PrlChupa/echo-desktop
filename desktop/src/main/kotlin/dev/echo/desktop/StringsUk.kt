@@ -11,7 +11,7 @@ object UkStrings : Strings() {
     override val themeSystem = "Як у Windows"
     override val language = "Мова"
     override val graphics = "Графіка"
-    override val graphicsHint = "Легка — без розмиття скла й з рідшими кадрами, для слабких комп’ютерів"
+    override val graphicsHint = "Легка — суцільні панелі замість прозорого скла й рідші кадри, для слабких комп’ютерів"
     override val graphicsFull = "Повна"
     override val graphicsLite = "Легка"
     override val island = "Острів"

@@ -8,13 +8,13 @@ import androidx.compose.runtime.setValue
 /**
  * Whether Echo's window can be seen right now. Endless animations (the wave, the bars by the
  * name) rest while it can't: minimized or in the tray, nobody is looking, and every frame they
- * asked for would still be drawn, blur and all.
+ * asked for would still be drawn, glass and all.
  */
 val LocalOnScreen = compositionLocalOf { true }
 
 /**
- * How much the picture may cost. Light graphics are for weak computers: glass without the blur
- * (a calm solid pane instead) and fewer frames for what moves. Picked by itself on a weak machine,
+ * How much the picture may cost. Light graphics are for weak computers: a dense pane instead of clear glass
+ * and fewer frames for what moves. Picked by itself on a weak machine,
  * and either way can be changed in the settings.
  */
 object Graphics {

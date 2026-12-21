@@ -11,7 +11,7 @@ object EsStrings : Strings() {
     override val themeSystem = "Como Windows"
     override val language = "Idioma"
     override val graphics = "Gráficos"
-    override val graphicsHint = "Ligero quita el desenfoque del cristal y dibuja menos fotogramas, para equipos más lentos"
+    override val graphicsHint = "Ligero usa paneles opacos en lugar de cristal transparente y dibuja menos fotogramas, para equipos más lentos"
     override val graphicsFull = "Completo"
     override val graphicsLite = "Ligero"
     override val island = "Isla"

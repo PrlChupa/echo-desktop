@@ -48,7 +48,7 @@ class Palette(
     val error: Color,
     /** The very end of the ramp: pure white on dark, pure black on light. */
     val bright: Color,
-    /** What glass is tinted with, and its dense stand-in where nothing blurs. */
+    /** What clear glass is tinted with, and its dense stand-in for light graphics. */
     val glassTint: Color,
     val glassSolid: Color,
     /** The light catching the top edge of glass. */
@@ -69,7 +69,8 @@ class Palette(
             faint = Color(0xFF6C6C70),
             error = Color(0xFFE5706A),
             bright = Color.White,
-            glassTint = Color(0xFF1C1C1F).copy(alpha = 0.52f),
+            // Dark enough that white text reads even over a pure white cover (5:1 or better).
+            glassTint = Color(0xFF0B0B0D).copy(alpha = 0.62f),
             glassSolid = Color(0xEB121214),
             rim = Color.White,
         )
@@ -90,7 +91,8 @@ class Palette(
             faint = Color(0xFFA1A1A6),
             error = Color(0xFFD13B30),
             bright = Color.Black,
-            glassTint = Color(0xFFF5F5F8).copy(alpha = 0.38f),
+            // Light enough that ink reads even over a pure black cover (5:1 or better).
+            glassTint = Color(0xFFF7F7F9).copy(alpha = 0.64f),
             glassSolid = Color(0xF2F0F0F4),
             rim = Color.White,
         )

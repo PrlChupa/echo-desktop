@@ -73,7 +73,7 @@ val PlayerBarHeight = BarHeight + BarMargin * 2
 
 /**
  * A floating glass capsule over the bottom of the window, like the mini player on Android: the
- * page scrolls on underneath and shows through, blurred. The cover opens the full player.
+ * page scrolls on underneath and shows through, sharp, under clear glass. The cover opens the full player.
  */
 @Composable
 fun PlayerBar(
