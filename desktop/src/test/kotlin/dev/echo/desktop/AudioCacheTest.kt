@@ -54,6 +54,12 @@ class AudioCacheTest {
                         val (from, to) = Regex("bytes=(\\d+)-(\\d+)").find(ex.requestHeaders.getFirst("Range"))!!.destructured
                         val start = from.toInt()
                         val end = minOf(to.toInt(), bytes.size - 1)
+                        if (start > end) {
+                            // Past the end of this file, as googlevideo answers.
+                            ex.responseHeaders.add("Content-Range", "bytes */${bytes.size}")
+                            ex.sendResponseHeaders(416, -1)
+                            return@use
+                        }
                         ex.responseHeaders.add("Content-Range", "bytes $start-$end/${bytes.size}")
                         ex.sendResponseHeaders(206, (end - start + 1).toLong())
                         val pace = slow[ex.requestURI.path]
@@ -111,11 +117,16 @@ class AudioCacheTest {
     fun downloadsInChunksThenServesFromDisk() {
         val cache = cache()
         assertArrayEquals(audio, readAll(cache.open("a")))
-        assertEquals("6 кусков по 1 МБ", 6, requests.get())
+        assertEquals("начало, конец и 5 кусков по 1 МБ", 7, requests.get())
+        val head = AudioCache.HEAD_BYTES
+        val tail = audio.size - AudioCache.TAIL_BYTES
+        assertEquals(listOf("/a 0-${head - 1}", "/a $tail-${audio.size - 1}", "/a $head-${head + 1024 * 1024 - 1}"), asked.take(3))
+        // The last piece stops where the end, fetched already, begins.
+        assertEquals("/a ${head + 4 * 1024 * 1024}-${tail - 1}", asked.last())
 
         waitFor { cache.isCached("a") }
         assertArrayEquals(audio, readAll(cache.open("a")))
-        assertEquals("второй раз — без сети", 6, requests.get())
+        assertEquals("второй раз — без сети", 7, requests.get())
     }
 
     @Test
@@ -125,7 +136,7 @@ class AudioCacheTest {
         c.prefetch("next") // asked twice while on its way: still one download
         waitFor { c.isCached("next") && !c.isDownloading("next") }
         val asked = requests.get()
-        assertEquals(6, asked) // 5 MB and a bit, in 1 MB ranges
+        assertEquals(7, asked) // 5 MB and a bit: the first piece, the end, then 1 MB ranges
         assertArrayEquals(audio, readAll(c.open("next")))
         c.prefetch("next")
         assertEquals(asked, requests.get())
@@ -178,9 +189,11 @@ class AudioCacheTest {
         assertArrayEquals(audio, readAll(cache.open("a")))
         assertEquals(listOf("a"), invalidated)
         val head = AudioCache.HEAD_BYTES
+        val tail = audio.size - AudioCache.TAIL_BYTES
         assertEquals("/first 0-${head - 1}", asked.first())
-        assertEquals("/first $head-${head + 1024 * 1024 - 1}", asked[1]) // 403
-        assertEquals("/second $head-${head + 1024 * 1024 - 1}", asked[2])
+        assertEquals("/first $tail-${audio.size - 1}", asked[1]) // 403
+        assertEquals("/second $tail-${audio.size - 1}", asked[2])
+        assertEquals("/second $head-${head + 1024 * 1024 - 1}", asked[3])
         assertTrue(asked.none { it.startsWith("/second 0-") })
     }
 
@@ -223,6 +236,61 @@ class AudioCacheTest {
         val sized = cacheWithLinks("/c1", "/c2?clen=123", "/c3")
         assertArrayEquals(audio, readAll(sized.open("b")))
         assertTrue(asked.none { it.startsWith("/c2") })
+    }
+
+    /**
+     * A seek far past what has arrived, on a slow connection: the download jumps there, so the
+     * bytes come in about a second instead of after everything before them (~50 s here). A reader
+     * that goes on into the gap behind waits for it; in the end the file is whole and in order.
+     */
+    @Test
+    fun aSeekPastTheDownloadJumpsThere() {
+        slow["/a"] = 100_000
+        val cache = cache()
+        val first = cache.open("a")
+        val buffer = ByteArray(4096)
+        assertEquals(4096, first.read(0, buffer)) // playing from the start
+        val far = audio.size - 300_000L
+        val t = System.nanoTime()
+        val seek = cache.open("a")
+        seek.want(far)
+        val n = seek.read(far, buffer)
+        val ms = (System.nanoTime() - t) / 1_000_000
+        assertTrue("байты после перемотки через $ms мс", ms < 3_000)
+        assertArrayEquals(audio.copyOfRange(far.toInt(), far.toInt() + n), buffer.copyOf(n))
+        assertTrue("загрузка пошла с места перемотки: $asked", asked.any { it.startsWith("/a $far-") })
+
+        // A little further on the same request: no new one.
+        val before = asked.size
+        seek.want(far + 20_000)
+        Thread.sleep(300)
+        assertEquals(before, asked.size)
+
+        slow.remove("/a")
+        assertArrayEquals(audio, readAll(first))
+        waitFor { cache.isCached("a") && !cache.isDownloading("a") }
+        assertArrayEquals(audio, readAll(cache.open("a")))
+    }
+
+    @Test
+    fun spansMergeAndFindGaps() {
+        val s = Spans()
+        s.add(0, 10)
+        s.add(20, 30)
+        assertEquals(20, s.total)
+        assertTrue(s.contains(5))
+        assertFalse(s.contains(10))
+        assertEquals(10, s.endOf(3))
+        assertEquals(20, s.nextStart(10))
+        assertEquals(10, s.firstGap(0, 40))
+        assertEquals(30, s.firstGap(20, 40))
+        assertEquals(-1, s.firstGap(25, 30))
+        s.add(5, 25) // bridges both
+        assertEquals(30, s.total)
+        assertEquals(30, s.endOf(0))
+        assertEquals(Long.MAX_VALUE, s.nextStart(0))
+        s.add(30, 40)
+        assertEquals(-1, s.firstGap(0, 40))
     }
 
     @Test

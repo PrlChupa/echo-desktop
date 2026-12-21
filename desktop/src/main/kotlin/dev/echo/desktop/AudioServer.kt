@@ -90,12 +90,17 @@ class AudioServer(private val cache: AudioCache) {
             return
         }
 
+        // A seek: the download goes there now rather than this waiting for all the bytes before.
+        audio.want(from)
         val buffer = ByteArray(64 * 1024)
         var position = from
         while (position < length) {
             val n = audio.read(position, buffer)
             if (n < 0) break
             out.write(buffer, 0, n)
+            // At once: a download that trickles in would otherwise reach VLC only 64 KB at a time,
+            // and after a seek VLC waited a second or more for the first of it.
+            out.flush()
             position += n
         }
         out.flush()
