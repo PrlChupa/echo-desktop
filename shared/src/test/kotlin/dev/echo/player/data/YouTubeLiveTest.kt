@@ -54,6 +54,14 @@ class YouTubeLiveTest {
         assertEquals(emptyList<String>(), YouTube.parseMusicSuggestions("""{"responseContext":{}}"""))
     }
 
+    /** Hour-long videos (soundtracks played whole, streams) show up for a game's name: they are left out. */
+    @Test
+    fun searchLeavesOutWhatIsTooLongToBeASong() {
+        val page = YouTube.search("expedition 33 ost full soundtrack")
+        assertTrue(page.tracks.isNotEmpty())
+        assertTrue(page.tracks.joinToString { "${it.title} ${it.durationSec}" }, page.tracks.all { it.durationSec in 1..YouTube.MAX_TRACK_SEC })
+    }
+
     /** YouTube puts a "may be inappropriate" warning over some searches; the results are still there. */
     @Test
     fun searchesPastYouTubesContentWarning() {
@@ -117,7 +125,9 @@ class YouTubeLiveTest {
         assertTrue(mix.size > 10)
 
         val track = page.tracks.first()
-        val url = YouTube.audioUrl(track.id)
+        // A megabyte runs past the first minute: a link that serves only that (see stopsEarly)
+        // would answer 403, so ask for one that serves it all, as the app does.
+        val url = YouTube.audioUrl(track.id, whole = true)
         println("audio url host: ${url.substringAfter("://").substringBefore('/')}")
 
         val started = System.nanoTime()

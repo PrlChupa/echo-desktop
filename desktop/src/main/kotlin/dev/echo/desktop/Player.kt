@@ -817,8 +817,10 @@ class Player private constructor(
      * playing it (the audio comes from the local cache), then reads it. The player itself and
      * what you hear are left alone.
      */
-    fun levels(trackId: String): Levels? {
+    fun levels(trackId: String, durationMs: Long = 0): Levels? {
         synchronized(levelCache) { levelCache[trackId] }?.let { return it }
+        // A long track would be hundreds of megabytes as a WAV, and in memory: not worth a wave.
+        if (durationMs > MAX_LEVELS_MS) return null
         val url = runCatching { resolve(trackId) }.getOrNull() ?: return null
         val wav = File.createTempFile("echo-levels-", ".wav")
         try {
@@ -838,6 +840,8 @@ class Player private constructor(
             } finally {
                 native { analyzer.controls().stop(); analyzer.release() }
             }
+            // The length a track says it has can be wrong (or unknown): the file says for sure.
+            if (wav.length() > MAX_LEVELS_MS / 1000 * Levels.RATE * 2 + 4096) return null
             val levels = Levels.of(Levels.readWav(wav)).takeIf { it.frames > 0 } ?: return null
             synchronized(levelCache) { levelCache[trackId] = levels }
             levelsCount.update { it + 1 }
@@ -855,6 +859,9 @@ class Player private constructor(
     private inline fun <T> native(block: () -> T): T? = synchronized(nativeLock) { if (released) null else block() }
 
     companion object {
+        /** Tracks longer than this get no levels (see [levels]). */
+        const val MAX_LEVELS_MS = 15 * 60_000L
+
         /** Leaving a track before this counts as skipping it. */
         const val SKIP_MS = 30_000L
         /** An endless queue asks for more once this few tracks are left ahead. */

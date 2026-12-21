@@ -111,14 +111,16 @@ fun App(
         val playingId = state.current?.id
         var levels by remember { mutableStateOf<Pair<String, Levels>?>(null) }
         val nextId = state.queue.getOrNull(state.index + 1)?.id
+        val playingMs = (state.current?.durationSec ?: 0) * 1000
+        val next = state.queue.getOrNull(state.index + 1)
         LaunchedEffect(playingId) {
             val id = playingId ?: return@LaunchedEffect
-            withContext(Dispatchers.IO) { player.levels(id) }?.let { levels = id to it }
+            withContext(Dispatchers.IO) { player.levels(id, playingMs) }?.let { levels = id to it }
         }
         LaunchedEffect(playingId, nextId) {
             val id = nextId ?: return@LaunchedEffect
             delay(LEVELS_AHEAD_DELAY_MS)
-            withContext(Dispatchers.IO) { player.levels(id) }
+            withContext(Dispatchers.IO) { player.levels(id, (next?.durationSec ?: 0) * 1000) }
         }
         val waveActive by wave.active.collectAsState()
         val waveFrom by wave.from.collectAsState()
