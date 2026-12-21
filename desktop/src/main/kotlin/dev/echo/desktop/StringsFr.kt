@@ -24,6 +24,8 @@ object FrStrings : Strings() {
     override val taskbarSideHint = "À gauche : dans l’espace vide au bord. À droite : près de l’horloge"
     override val taskbarLeft = "À gauche"
     override val taskbarRight = "À droite"
+    override val otherMedia = "Afficher la musique des autres apps"
+    override val otherMediaHint = "Quand Echo est en pause, voyez et contrôlez ce qui joue dans le navigateur ou un autre lecteur"
     override val discord = "Statut Discord"
     override val discordHint = "Montre à vos amis sur Discord ce que vous écoutez. Masqué en pause"
     override val discordButton = "Écouter sur YouTube"

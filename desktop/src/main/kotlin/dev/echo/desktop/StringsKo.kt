@@ -24,6 +24,8 @@ object KoStrings : Strings() {
     override val taskbarSideHint = "왼쪽: 가장자리의 빈 곳. 오른쪽: 시계 옆"
     override val taskbarLeft = "왼쪽"
     override val taskbarRight = "오른쪽"
+    override val otherMedia = "다른 앱의 음악 표시"
+    override val otherMediaHint = "Echo가 일시 정지되면 브라우저나 다른 플레이어에서 재생 중인 것을 보고 조작할 수 있습니다"
     override val discord = "Discord 상태"
     override val discordHint = "지금 재생 중인 곡을 Discord 친구에게 보여 줍니다. 일시 정지 중에는 숨겨집니다"
     override val discordButton = "YouTube에서 듣기"

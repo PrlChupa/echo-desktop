@@ -66,6 +66,8 @@ abstract class Strings {
     abstract val taskbarSideHint: String
     abstract val taskbarLeft: String
     abstract val taskbarRight: String
+    abstract val otherMedia: String
+    abstract val otherMediaHint: String
     abstract val discord: String
     abstract val discordHint: String
     /** The button under the status, seen by the listener's friends in Discord: 32 characters at most. */

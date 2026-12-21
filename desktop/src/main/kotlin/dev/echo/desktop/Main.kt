@@ -221,6 +221,7 @@ private fun start() {
     Graphics.lite = settings.liteGraphics
     Island.mode = settings.miniPlayer
     Island.taskbarSide = settings.taskbarSide
+    Island.otherMedia = settings.otherMedia
     DiscordStatus.on = settings.discord
     TrackFade.seconds = settings.crossfade
     GlobalKeys.on = settings.globalHotkeys
@@ -346,6 +347,7 @@ private fun start() {
         LaunchedEffect(Unit) { snapshotFlow { Graphics.lite }.drop(1).collect { settings.liteGraphics = it } }
         LaunchedEffect(Unit) { snapshotFlow { Island.mode }.drop(1).collect { settings.miniPlayer = it } }
         LaunchedEffect(Unit) { snapshotFlow { Island.taskbarSide }.drop(1).collect { settings.taskbarSide = it } }
+        LaunchedEffect(Unit) { snapshotFlow { Island.otherMedia }.drop(1).collect { settings.otherMedia = it } }
         LaunchedEffect(Unit) { snapshotFlow { DiscordStatus.on }.drop(1).collect { settings.discord = it } }
         LaunchedEffect(Unit) {
             snapshotFlow { TrackFade.seconds }.drop(1).collect {
@@ -411,6 +413,7 @@ private fun start() {
                 show = Island.mode == MiniPlayer.Taskbar,
                 side = Island.taskbarSide,
                 onOpen = { showRequests.value++ },
+                otherMedia = Island.otherMedia,
             )
         }
 

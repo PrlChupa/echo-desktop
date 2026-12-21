@@ -24,6 +24,8 @@ object DeStrings : Strings() {
     override val taskbarSideHint = "Links: im freien Bereich am Rand. Rechts: neben der Uhr"
     override val taskbarLeft = "Links"
     override val taskbarRight = "Rechts"
+    override val otherMedia = "Musik aus anderen Apps zeigen"
+    override val otherMediaHint = "Wenn Echo pausiert, siehst und steuerst du hier, was im Browser oder einem anderen Player läuft"
     override val discord = "Discord-Status"
     override val discordHint = "Zeigt deinen Freunden auf Discord, was gerade läuft. Bei Pause ausgeblendet"
     override val discordButton = "Auf YouTube anhören"

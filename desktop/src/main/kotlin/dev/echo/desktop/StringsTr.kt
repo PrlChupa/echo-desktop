@@ -24,6 +24,8 @@ object TrStrings : Strings() {
     override val taskbarSideHint = "Sol: kenardaki boş alanda. Sağ: saatin yanında"
     override val taskbarLeft = "Sol"
     override val taskbarRight = "Sağ"
+    override val otherMedia = "Diğer uygulamalardaki müziği göster"
+    override val otherMediaHint = "Echo duraklatıldığında tarayıcıda veya başka bir oynatıcıda çalanı gör ve yönet"
     override val discord = "Discord durumu"
     override val discordHint = "Discord'daki arkadaşlarına ne dinlediğini gösterir. Duraklatınca gizlenir"
     override val discordButton = "YouTube'da dinle"

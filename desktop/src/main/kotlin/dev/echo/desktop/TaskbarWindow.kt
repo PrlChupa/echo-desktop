@@ -23,6 +23,7 @@ import com.sun.jna.platform.win32.Advapi32Util
 import com.sun.jna.platform.win32.WinDef
 import com.sun.jna.platform.win32.WinReg
 import com.sun.jna.platform.win32.WinUser
+import dev.echo.player.data.Track
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -38,16 +39,50 @@ data class TaskbarDock(val bounds: Rectangle?, val light: Boolean)
  * something into the taskbar, so it is a borderless window laid over its empty part: above
  * everything, never taking focus, without a taskbar button of its own. It shows while there is
  * a queue, also with Echo in front, and hides for a fullscreen app or a tucked-away taskbar.
+ *
+ * With [otherMedia], while Echo isn't playing, it shows what another app plays (a browser tab,
+ * Spotify…) and its buttons control that app (see OtherMedia.kt).
  */
 @Composable
-fun TaskbarWindow(player: Player, state: PlayerState, show: Boolean, side: TaskbarSide, onOpen: () -> Unit) {
+fun TaskbarWindow(
+    player: Player,
+    state: PlayerState,
+    show: Boolean,
+    side: TaskbarSide,
+    onOpen: () -> Unit,
+    otherMedia: Boolean = false,
+) {
     // No window and no watching at all while it isn't wanted.
-    if (!show || state.current == null || !Platform.isWindows()) return
-    TaskbarDockWindow(player, state, side, onOpen)
+    if (!show || !Platform.isWindows()) return
+    val watch = if (otherMedia) rememberOtherMedia(state) else null
+    val other = watch?.media?.collectAsState()?.value
+    val content = taskbarContent(state, other)
+    if (content == TaskbarContent.Nothing) return
+    TaskbarDockWindow(player, state, content, watch, side, onOpen)
+}
+
+/** Watches other apps' media while shown; told what Echo does so it steps aside at once. */
+@Composable
+private fun rememberOtherMedia(state: PlayerState): OtherMediaWatch {
+    val watch = remember { OtherMediaWatch(open = WindowsMediaSessions::open) }
+    DisposableEffect(watch) {
+        watch.start()
+        onDispose { watch.stop() }
+    }
+    val track = state.current
+    SideEffect { watch.echo = EchoNow(state.playing || state.loading, track?.title, track?.artist) }
+    return watch
 }
 
 @Composable
-private fun TaskbarDockWindow(player: Player, state: PlayerState, side: TaskbarSide, onOpen: () -> Unit) {
+private fun TaskbarDockWindow(
+    player: Player,
+    state: PlayerState,
+    content: TaskbarContent,
+    others: OtherMediaWatch?,
+    side: TaskbarSide,
+    onOpen: () -> Unit,
+) {
     val watch = remember { TaskbarWatch() }
     DisposableEffect(watch) {
         watch.start()
@@ -56,9 +91,15 @@ private fun TaskbarDockWindow(player: Player, state: PlayerState, side: TaskbarS
     SideEffect { watch.side = side }
     val dock by watch.dock.collectAsState()
     val bounds = dock.bounds
+    val other = (content as? TaskbarContent.Other)?.media
     // Only what the player shows: the position ticking on doesn't redraw it.
-    val shown = remember(state.current, state.playing, state.loading) {
-        PlayerState(queue = listOfNotNull(state.current), index = 0, playing = state.playing, loading = state.loading)
+    val shown = remember(state.current, state.playing, state.loading, other) {
+        if (other != null) {
+            val track = Track("other:${other.key}", other.title.ifBlank { other.appName }, other.artist, 0, null)
+            PlayerState(queue = listOf(track), index = 0, playing = other.playing)
+        } else {
+            PlayerState(queue = listOfNotNull(state.current), index = 0, playing = state.playing, loading = state.loading)
+        }
     }
     // The mark moves with the track's levels once the main window has read them; this only looks.
     val read by player.levelsRead.collectAsState()
@@ -95,18 +136,35 @@ private fun TaskbarDockWindow(player: Player, state: PlayerState, side: TaskbarS
         }
         DisposableEffect(Unit) { onDispose { watch.window = null } }
         EchoTheme {
-            TaskbarPlayer(
-                state = shown,
-                light = dock.light,
-                onPrevious = player::previous,
-                onToggle = player::toggle,
-                onNext = player::next,
-                onOpen = { open() },
-                alignEnd = side == TaskbarSide.Right,
-                levels = levels,
-                position = { player.state.value.positionMs },
-                active = bounds != null,
-            )
+            if (other != null && others != null) {
+                // Another app's media: its buttons go to that app, the name brings it forward.
+                TaskbarPlayer(
+                    state = shown,
+                    light = dock.light,
+                    onPrevious = others::previous,
+                    onToggle = others::toggle,
+                    onNext = others::next,
+                    onOpen = others::focusApp,
+                    alignEnd = side == TaskbarSide.Right,
+                    active = bounds != null,
+                    app = other.appName,
+                    canPrevious = other.canPrevious,
+                    canNext = other.canNext,
+                )
+            } else {
+                TaskbarPlayer(
+                    state = shown,
+                    light = dock.light,
+                    onPrevious = player::previous,
+                    onToggle = player::toggle,
+                    onNext = player::next,
+                    onOpen = { open() },
+                    alignEnd = side == TaskbarSide.Right,
+                    levels = levels,
+                    position = { player.state.value.positionMs },
+                    active = bounds != null,
+                )
+            }
         }
     }
 }

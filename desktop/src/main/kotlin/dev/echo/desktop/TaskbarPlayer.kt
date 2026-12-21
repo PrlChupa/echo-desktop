@@ -154,6 +154,9 @@ private class TaskbarInk(light: Boolean) {
  * The waveform moves with the track's [levels] at [position] (a guess of its own until they are
  * read), and only while playing, shown ([active]) and with full graphics. Draws nothing
  * without a track.
+ *
+ * Another app's media ([app], its name) shows the same way, with the app's name after the
+ * artist and a calmer waveform (there are no levels to follow); a button the app can't do is dimmed.
  */
 @Composable
 fun TaskbarPlayer(
@@ -168,6 +171,9 @@ fun TaskbarPlayer(
     levels: Levels? = null,
     position: () -> Long = { 0L },
     active: Boolean = true,
+    app: String? = null,
+    canPrevious: Boolean = true,
+    canNext: Boolean = true,
 ) {
     val ink = remember(light) { TaskbarInk(light) }
     // Almost clear, not clear: a see-through pixel would let the click through to the taskbar.
@@ -206,6 +212,7 @@ fun TaskbarPlayer(
                     trackId = track.id,
                     levels = levels,
                     position = position,
+                    calm = app != null,
                 )
                 Spacer(Modifier.width(TaskbarLayout.MARK_GAP))
                 // Runs by only under the mouse, and not at all with light graphics.
@@ -224,15 +231,16 @@ fun TaskbarPlayer(
                         overflow = TextOverflow.Ellipsis,
                         modifier = run,
                     )
-                    if (track.artist.isNotBlank()) {
-                        Text(track.artist, color = ink.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = run)
+                    val second = listOfNotNull(track.artist.takeIf { it.isNotBlank() }, app).joinToString(" · ")
+                    if (second.isNotEmpty()) {
+                        Text(second, color = ink.muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = run)
                     }
                 }
             }
             Spacer(Modifier.width(TaskbarLayout.GAP))
-            TaskbarButton(AppIcons.Previous, S.previous, button, ink, onPrevious)
+            TaskbarButton(AppIcons.Previous, S.previous, button, ink, onPrevious, enabled = canPrevious)
             TaskbarButton(null, null, button, ink, onToggle) { PlayPauseGlyph(state, 18.dp, tint = ink.text) }
-            TaskbarButton(AppIcons.Next, S.next, button, ink, onNext)
+            TaskbarButton(AppIcons.Next, S.next, button, ink, onNext, enabled = canNext)
         }
     }
 }
@@ -269,6 +277,7 @@ private fun EchoMark(
     trackId: String,
     levels: Levels?,
     position: () -> Long,
+    calm: Boolean = false,
 ) {
     val now = remember { mutableLongStateOf(System.nanoTime()) }
     LaunchedEffect(moving) {
@@ -303,7 +312,7 @@ private fun EchoMark(
                 val nanos = now.longValue
                 val m = music.value
                 val g = glow.value
-                if (m > 0f) wave.step(nanos, current, clock.at(where(), isPlaying, nanos), dataIn.value)
+                if (m > 0f) wave.step(nanos, current, clock.at(where(), isPlaying, nanos), dataIn.value, calm)
                 val run = ((nanos / 1_000_000_000.0 * 0.7) % 1.6 - 0.3).toFloat() // where the loading light is
                 path.reset()
                 for (i in 0 until n) {
@@ -334,17 +343,22 @@ internal class LivingWave {
     val level = FloatArray(STROKES) { REST }
     private var last = 0L
 
-    /** Moves on to [nanos]: the track at [ms], with [levels] faded in by [dataIn] (0..1). */
-    fun step(nanos: Long, levels: Levels?, ms: Long, dataIn: Float) {
+    /**
+     * Moves on to [nanos]: the track at [ms], with [levels] faded in by [dataIn] (0..1).
+     * [calm]: no levels will come (another app's media), so the guess is slower and lower.
+     */
+    fun step(nanos: Long, levels: Levels?, ms: Long, dataIn: Float, calm: Boolean = false) {
         // The first frame only starts the clock: a new track grows out of the calm line.
         val dt = if (last == 0L) 0.0 else (nanos - last) / 1e9
         last = nanos
         if (dt <= 0.0) return
         val pull = (1.0 - exp(-dt.coerceAtMost(0.25) / SMOOTH_SECONDS)).toFloat()
-        val t = nanos / 1e9
+        val t = nanos / 1e9 * (if (calm) 0.6 else 1.0)
+        val swing = if (calm) 0.5f else 1f
         for (i in 0 until STROKES) {
             val x = (i + 0.5f) / STROKES
-            val guess = (0.5f + 0.28f * sin(t * 2.3 + x * 7).toFloat() + 0.18f * sin(t * 3.7 - x * 11 + 1).toFloat())
+            val guess = (if (calm) 0.4f else 0.5f) +
+                swing * (0.28f * sin(t * 2.3 + x * 7).toFloat() + 0.18f * sin(t * 3.7 - x * 11 + 1).toFloat())
             val real = levels?.let { bandsAt(it, ms, i) } ?: guess
             // Never quite flat while playing: a quiet passage is a low ripple, not a dotted line.
             val target = FLOOR + (1f - FLOOR) * (guess + (real - guess) * dataIn).coerceIn(0f, 1f)
@@ -401,16 +415,20 @@ private fun TaskbarButton(
     size: Dp,
     ink: TaskbarInk,
     onClick: () -> Unit,
-    content: @Composable () -> Unit = { Icon(icon!!, description, Modifier.size(18.dp), tint = ink.text) },
+    enabled: Boolean = true,
+    content: @Composable () -> Unit = {
+        Icon(icon!!, description, Modifier.size(18.dp), tint = if (enabled) ink.text else ink.text.copy(alpha = 0.3f))
+    },
 ) {
     val source = remember { MutableInteractionSource() }
-    val back by animateColorAsState(if (source.hovered()) ink.hover else Color.Transparent, Motion.quick(), label = "taskbarButton")
+    val hover = source.hovered() && enabled
+    val back by animateColorAsState(if (hover) ink.hover else Color.Transparent, Motion.quick(), label = "taskbarButton")
     Box(
         Modifier
             .size(size)
             .clip(RoundedCornerShape(6.dp))
             .background(back)
-            .tappable(pressed = 0.86f, source = source, onClick = onClick),
+            .tappable(pressed = 0.86f, source = source, enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { content() }
 }

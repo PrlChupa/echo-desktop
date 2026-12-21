@@ -24,6 +24,8 @@ object ZhStrings : Strings() {
     override val taskbarSideHint = "左侧：边缘的空白处。右侧：时钟旁边"
     override val taskbarLeft = "左侧"
     override val taskbarRight = "右侧"
+    override val otherMedia = "显示其他应用的音乐"
+    override val otherMediaHint = "Echo 暂停时，在这里查看并控制浏览器或其他播放器正在播放的内容"
     override val discord = "Discord 状态"
     override val discordHint = "向 Discord 好友显示正在播放的歌曲。暂停时隐藏"
     override val discordButton = "在 YouTube 上收听"

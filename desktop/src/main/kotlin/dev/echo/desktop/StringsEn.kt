@@ -24,6 +24,8 @@ object EnStrings : Strings() {
     override val taskbarSideHint = "Left: in the empty space at the edge. Right: next to the clock"
     override val taskbarLeft = "Left"
     override val taskbarRight = "Right"
+    override val otherMedia = "Show music from other apps"
+    override val otherMediaHint = "While Echo is paused, see and control what plays in your browser or another player"
     override val discord = "Discord status"
     override val discordHint = "Shows your friends on Discord what's playing. Hidden while paused"
     override val discordButton = "Listen on YouTube"

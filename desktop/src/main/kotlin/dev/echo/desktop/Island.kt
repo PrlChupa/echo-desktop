@@ -70,6 +70,9 @@ object Island {
     /** Where on the taskbar the taskbar player sits (a setting). */
     var taskbarSide by mutableStateOf(TaskbarSide.Left)
 
+    /** The taskbar player shows other apps' media while Echo isn't playing (a setting). */
+    var otherMedia by mutableStateOf(true)
+
     /** The island is the small player picked. */
     val on: Boolean get() = mode == MiniPlayer.Island
 }

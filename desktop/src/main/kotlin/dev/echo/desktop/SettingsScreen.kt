@@ -246,6 +246,17 @@ fun SettingsScreen(bottomInset: Dp = 0.dp, player: Player? = null) {
                             )
                         }
                         Hairline()
+                        SettingRow(S.otherMedia, S.otherMediaHint) {
+                            SegmentedControl(
+                                options = listOf(false, true),
+                                selected = Island.otherMedia,
+                                label = { if (it) S.islandOn else S.islandOff },
+                                onSelect = { Island.otherMedia = it },
+                                modifier = Modifier.width(240.dp),
+                                tag = "other-media",
+                            )
+                        }
+                        Hairline()
                     }
                     if (DISCORD_APP_ID.isNotBlank()) {
                         SettingRow(S.discord, S.discordHint) {

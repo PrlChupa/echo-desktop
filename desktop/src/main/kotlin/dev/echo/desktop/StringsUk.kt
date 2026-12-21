@@ -24,6 +24,8 @@ object UkStrings : Strings() {
     override val taskbarSideHint = "Ліворуч — у порожньому місці біля краю, праворуч — поруч із годинником"
     override val taskbarLeft = "Ліворуч"
     override val taskbarRight = "Праворуч"
+    override val otherMedia = "Показувати музику з інших застосунків"
+    override val otherMediaHint = "Коли Echo на паузі, тут видно, що грає в браузері чи іншому плеєрі, і ним можна керувати"
     override val discord = "Статус у Discord"
     override val discordHint = "Показує друзям у Discord, що зараз грає. На паузі статус зникає"
     override val discordButton = "Слухати на YouTube"
