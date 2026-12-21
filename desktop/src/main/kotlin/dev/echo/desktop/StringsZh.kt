@@ -11,7 +11,7 @@ object ZhStrings : Strings() {
     override val themeSystem = "跟随 Windows"
     override val language = "语言"
     override val graphics = "图形"
-    override val graphicsHint = "轻量模式不使用玻璃模糊并减少帧数，适合较慢的电脑"
+    override val graphicsHint = "轻量模式用不透明面板代替透明玻璃并减少帧数，适合较慢的电脑"
     override val graphicsFull = "完整"
     override val graphicsLite = "轻量"
     override val island = "灵动岛"

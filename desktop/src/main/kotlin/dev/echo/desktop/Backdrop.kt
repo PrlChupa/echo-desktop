@@ -30,7 +30,6 @@ import androidx.compose.ui.graphics.asComposeImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -167,11 +166,8 @@ fun Backdrop() {
     val bitmap by backdropBitmap()
     val showing = bitmap != null
     SideEffect { BackdropImage.showing = showing }
-    val haze = LocalHaze.current
     val light = Ink.palette.light
-    // Under the glass the picture blurs too: a source of its own, below the pages.
-    // Plain (no picture) adds nothing for the glass to draw.
-    Box(Modifier.fillMaxSize().then(if (haze != null && showing) Modifier.hazeSource(haze, zIndex = -1f) else Modifier)) {
+    Box(Modifier.fillMaxSize()) {
         Crossfade(bitmap, animationSpec = tween(450), label = "backdrop") { picture ->
             if (picture != null) {
                 Box(Modifier.fillMaxSize().testTag("backdrop")) {

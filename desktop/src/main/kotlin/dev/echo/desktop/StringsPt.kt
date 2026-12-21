@@ -11,7 +11,7 @@ object PtStrings : Strings() {
     override val themeSystem = "Como o Windows"
     override val language = "Idioma"
     override val graphics = "Gráficos"
-    override val graphicsHint = "Leve remove o desfoque do vidro e desenha menos quadros, para computadores mais lentos"
+    override val graphicsHint = "Leve usa painéis opacos em vez de vidro transparente e desenha menos quadros, para computadores mais lentos"
     override val graphicsFull = "Completo"
     override val graphicsLite = "Leve"
     override val island = "Ilha"

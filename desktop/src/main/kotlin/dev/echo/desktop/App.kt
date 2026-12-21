@@ -59,8 +59,6 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import dev.chrisbanes.haze.hazeSource
-import dev.chrisbanes.haze.rememberHazeState
 import dev.echo.player.data.Library
 import dev.echo.player.data.Playlist
 import dev.echo.player.data.Track
@@ -117,9 +115,6 @@ fun App(
         var screen by remember { mutableStateOf<Screen>(Screen.Wave) }
         var queueOpen by remember { mutableStateOf(false) }
         val sheet = rememberPlayerSheetState()
-        // Light graphics: no blur at all, so nothing needs to be recorded for it either.
-        val hazeState = rememberHazeState()
-        val haze = hazeState.takeUnless { Graphics.lite }
         val scrub = remember { ScrubState() }
         var dialog by remember { mutableStateOf<Dialog?>(null) }
         var toast by remember { mutableStateOf<String?>(null) }
@@ -292,11 +287,11 @@ fun App(
 
         VolumeAutoHide(scrub)
 
-        CompositionLocalProvider(LocalHaze provides haze, LocalScrub provides scrub) {
+        CompositionLocalProvider(LocalScrub provides scrub) {
             Box(Modifier.fillMaxSize().background(Ink.Background)) {
                 // Your own picture behind the app, if you chose one (see Backdrop.kt).
                 Backdrop()
-                Row(Modifier.fillMaxSize().scrubFocus().then(if (haze != null) Modifier.hazeSource(haze) else Modifier)) {
+                Row(Modifier.fillMaxSize().scrubFocus()) {
                     Sidebar(
                         screen = screen,
                         onSelect = { screen = it },
@@ -451,66 +446,64 @@ fun App(
             }
         }
 
-        // Dialogs float over the page as glass: they blur what the window shows.
-        CompositionLocalProvider(LocalHaze provides haze) {
-            when (val d = dialog) {
-                null -> Unit
-                is Dialog.NewPlaylist -> NameDialog(
-                    title = S.newPlaylist,
-                    initial = "",
-                    confirm = S.create,
-                    onConfirm = { name ->
-                        // A Spotify or Yandex link pasted as the name: they meant to import it.
-                        if (d.tracks.isEmpty() && ImportLink.parse(name) != null) {
-                            dialog = Dialog.Import(name)
-                        } else {
-                            library.createPlaylist(name, d.tracks)
-                            if (d.tracks.isNotEmpty()) toast = S.playlistCreated
-                            dialog = null
-                        }
-                    },
-                    onDismiss = { dialog = null },
-                    extra = if (d.tracks.isEmpty()) ({ ImportLinkRow { dialog = Dialog.Import() } }) else null,
-                )
-                is Dialog.Import -> ImportDialog(
-                    initialLink = d.link,
-                    load = { link -> ImportSources.load(link, http) },
-                    search = { query -> dev.echo.player.data.YouTube.search(query).tracks },
-                    onCreate = { name, tracks -> library.createPlaylist(name, tracks) },
-                    onOpen = { id ->
+        // Dialogs float over the page as clear glass.
+        when (val d = dialog) {
+            null -> Unit
+            is Dialog.NewPlaylist -> NameDialog(
+                title = S.newPlaylist,
+                initial = "",
+                confirm = S.create,
+                onConfirm = { name ->
+                    // A Spotify or Yandex link pasted as the name: they meant to import it.
+                    if (d.tracks.isEmpty() && ImportLink.parse(name) != null) {
+                        dialog = Dialog.Import(name)
+                    } else {
+                        library.createPlaylist(name, d.tracks)
+                        if (d.tracks.isNotEmpty()) toast = S.playlistCreated
                         dialog = null
-                        screen = Screen.PlaylistScreen(id)
-                    },
-                    onDismiss = { dialog = null },
-                )
-                is Dialog.Rename -> NameDialog(
-                    title = S.rename,
-                    initial = d.playlist.name,
-                    confirm = S.save,
-                    onConfirm = { name ->
-                        library.renamePlaylist(d.playlist.id, name)
-                        dialog = null
-                    },
-                    onDismiss = { dialog = null },
-                )
-                is Dialog.Delete -> DeleteDialog(
-                    d.playlist,
-                    onConfirm = {
-                        library.deletePlaylist(d.playlist.id)
-                        dialog = null
-                    },
-                    onDismiss = { dialog = null },
-                )
-                is Dialog.AddTo -> AddToPlaylistDialog(
-                    playlists = playlists,
-                    onPick = { playlist ->
-                        addTo(playlist, d.tracks)
-                        dialog = null
-                    },
-                    onNew = { dialog = Dialog.NewPlaylist(d.tracks) },
-                    onDismiss = { dialog = null },
-                )
-            }
+                    }
+                },
+                onDismiss = { dialog = null },
+                extra = if (d.tracks.isEmpty()) ({ ImportLinkRow { dialog = Dialog.Import() } }) else null,
+            )
+            is Dialog.Import -> ImportDialog(
+                initialLink = d.link,
+                load = { link -> ImportSources.load(link, http) },
+                search = { query -> dev.echo.player.data.YouTube.search(query).tracks },
+                onCreate = { name, tracks -> library.createPlaylist(name, tracks) },
+                onOpen = { id ->
+                    dialog = null
+                    screen = Screen.PlaylistScreen(id)
+                },
+                onDismiss = { dialog = null },
+            )
+            is Dialog.Rename -> NameDialog(
+                title = S.rename,
+                initial = d.playlist.name,
+                confirm = S.save,
+                onConfirm = { name ->
+                    library.renamePlaylist(d.playlist.id, name)
+                    dialog = null
+                },
+                onDismiss = { dialog = null },
+            )
+            is Dialog.Delete -> DeleteDialog(
+                d.playlist,
+                onConfirm = {
+                    library.deletePlaylist(d.playlist.id)
+                    dialog = null
+                },
+                onDismiss = { dialog = null },
+            )
+            is Dialog.AddTo -> AddToPlaylistDialog(
+                playlists = playlists,
+                onPick = { playlist ->
+                    addTo(playlist, d.tracks)
+                    dialog = null
+                },
+                onNew = { dialog = Dialog.NewPlaylist(d.tracks) },
+                onDismiss = { dialog = null },
+            )
         }
     }
 }

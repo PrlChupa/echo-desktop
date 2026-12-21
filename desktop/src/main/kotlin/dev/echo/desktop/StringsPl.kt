@@ -11,7 +11,7 @@ object PlStrings : Strings() {
     override val themeSystem = "Jak w Windows"
     override val language = "Język"
     override val graphics = "Grafika"
-    override val graphicsHint = "Lekka — bez rozmycia szkła i z rzadszymi klatkami, dla słabszych komputerów"
+    override val graphicsHint = "Lekka — pełne panele zamiast przezroczystego szkła i rzadsze klatki, dla słabszych komputerów"
     override val graphicsFull = "Pełna"
     override val graphicsLite = "Lekka"
     override val island = "Wyspa"

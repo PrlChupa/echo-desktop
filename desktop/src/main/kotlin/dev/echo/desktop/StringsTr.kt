@@ -11,7 +11,7 @@ object TrStrings : Strings() {
     override val themeSystem = "Windows gibi"
     override val language = "Dil"
     override val graphics = "Grafikler"
-    override val graphicsHint = "Hafif, cam bulanıklığını kapatır ve daha az kare çizer; yavaş bilgisayarlar için"
+    override val graphicsHint = "Hafif, saydam cam yerine düz paneller kullanır ve daha az kare çizer; yavaş bilgisayarlar için"
     override val graphicsFull = "Tam"
     override val graphicsLite = "Hafif"
     override val island = "Ada"

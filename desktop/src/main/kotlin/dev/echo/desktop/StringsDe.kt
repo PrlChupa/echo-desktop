@@ -11,7 +11,7 @@ object DeStrings : Strings() {
     override val themeSystem = "Wie Windows"
     override val language = "Sprache"
     override val graphics = "Grafik"
-    override val graphicsHint = "Leicht verzichtet auf die Glasunschärfe und zeichnet weniger Bilder – für langsamere Computer"
+    override val graphicsHint = "Leicht nutzt feste Flächen statt durchsichtigem Glas und zeichnet weniger Bilder – für langsamere Computer"
     override val graphicsFull = "Voll"
     override val graphicsLite = "Leicht"
     override val island = "Insel"

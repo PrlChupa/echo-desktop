@@ -11,7 +11,7 @@ object ItStrings : Strings() {
     override val themeSystem = "Come Windows"
     override val language = "Lingua"
     override val graphics = "Grafica"
-    override val graphicsHint = "Leggera toglie la sfocatura del vetro e disegna meno fotogrammi, per computer più lenti"
+    override val graphicsHint = "Leggera usa pannelli pieni al posto del vetro trasparente e disegna meno fotogrammi, per computer più lenti"
     override val graphicsFull = "Completa"
     override val graphicsLite = "Leggera"
     override val island = "Isola"

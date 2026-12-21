@@ -11,7 +11,7 @@ object RuStrings : Strings() {
     override val themeSystem = "Как в Windows"
     override val language = "Язык"
     override val graphics = "Графика"
-    override val graphicsHint = "Лёгкая — без размытия стекла и с более редкими кадрами, для слабых компьютеров"
+    override val graphicsHint = "Лёгкая — сплошные панели вместо прозрачного стекла и более редкие кадры, для слабых компьютеров"
     override val graphicsFull = "Полная"
     override val graphicsLite = "Лёгкая"
     override val island = "Остров"

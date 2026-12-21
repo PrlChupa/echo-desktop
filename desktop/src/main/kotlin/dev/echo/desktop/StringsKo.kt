@@ -11,7 +11,7 @@ object KoStrings : Strings() {
     override val themeSystem = "Windows 설정"
     override val language = "언어"
     override val graphics = "그래픽"
-    override val graphicsHint = "가벼움은 유리 흐림을 끄고 프레임을 줄입니다. 느린 컴퓨터용"
+    override val graphicsHint = "가벼움은 투명한 유리 대신 불투명한 패널을 쓰고 프레임을 줄입니다. 느린 컴퓨터용"
     override val graphicsFull = "전체"
     override val graphicsLite = "가벼움"
     override val island = "아일랜드"

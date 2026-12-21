@@ -11,7 +11,7 @@ object EnStrings : Strings() {
     override val themeSystem = "Like Windows"
     override val language = "Language"
     override val graphics = "Graphics"
-    override val graphicsHint = "Light skips the glass blur and draws fewer frames, for slower computers"
+    override val graphicsHint = "Light uses solid panels instead of see-through glass and draws fewer frames, for slower computers"
     override val graphicsFull = "Full"
     override val graphicsLite = "Light"
     override val island = "Island"
