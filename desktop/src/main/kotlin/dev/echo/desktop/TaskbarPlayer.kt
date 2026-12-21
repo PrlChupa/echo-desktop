@@ -88,12 +88,16 @@ object TaskbarFit {
  * nothing before them, so both go after them: "left" right after the last button, "right"
  * against the clock.
  */
-fun taskbarPlayerBounds(g: TaskbarGeometry, side: TaskbarSide): Rectangle? =
+fun taskbarPlayerBounds(g: TaskbarGeometry, side: TaskbarSide, onOtherSide: Boolean = false): Rectangle? {
     // The chosen side first; when it's too crowded (many buttons, a full tray), the other one,
-    // rather than the player quietly vanishing.
-    boundsOn(g, side) ?: boundsOn(g, if (side == TaskbarSide.Left) TaskbarSide.Right else TaskbarSide.Left)
+    // rather than the player quietly vanishing. Once moved over, it comes back only with a
+    // button's worth to spare: Echo's own button coming and going mustn't toss it to and fro.
+    val other = if (side == TaskbarSide.Left) TaskbarSide.Right else TaskbarSide.Left
+    val slack = if (onOtherSide) TaskbarFit.BUTTON else 0
+    return boundsOn(g, side, slack) ?: boundsOn(g, other)
+}
 
-private fun boundsOn(g: TaskbarGeometry, side: TaskbarSide): Rectangle? {
+private fun boundsOn(g: TaskbarGeometry, side: TaskbarSide, slack: Int = 0): Rectangle? {
     val bar = g.taskbar
     if (bar.width <= bar.height || bar.height <= 0) return null // at a side of the screen
     if (!g.monitor.contains(bar)) return null // sliding away or tucked under the edge
@@ -131,7 +135,7 @@ private fun boundsOn(g: TaskbarGeometry, side: TaskbarSide): Rectangle? {
         Triple(icons.x + icons.width + widgets + TaskbarFit.GAP, trayLeft - widgets - TaskbarFit.GAP, side == TaskbarSide.Left)
     }
     val room = to - from
-    if (room < TaskbarFit.MIN_WIDTH) return null
+    if (room < TaskbarFit.MIN_WIDTH + slack) return null
     val width = minOf(TaskbarFit.WIDTH, room)
     val x = if (atStart) from else to - width
     return Rectangle(x, bar.y, width, bar.height)

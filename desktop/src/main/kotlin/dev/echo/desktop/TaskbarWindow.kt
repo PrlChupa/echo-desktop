@@ -172,6 +172,9 @@ private fun TaskbarDockWindow(
 /** How often the taskbar is looked at: where it is, what covers it, how wide its parts are. */
 private const val TICK_MS = 300
 
+/** The tick while a new place waits to settle. */
+private const val SETTLE_TICK_MS = 100
+
 /** The registry (button alignment, Widgets, theme) is read every this many ticks. */
 private const val REGISTRY_TICKS = 10
 
@@ -228,7 +231,7 @@ internal class TaskbarWatch {
         try {
             while (running) {
                 // Sleeps a tick, or less when Windows has an event for us (handled inside PeekMessage).
-                api.MsgWaitForMultipleObjects(0, null, false, TICK_MS, QS_ALLINPUT)
+                api.MsgWaitForMultipleObjects(0, null, false, if (waiting) SETTLE_TICK_MS else TICK_MS, QS_ALLINPUT)
                 @Suppress("ControlFlowWithEmptyBody")
                 while (api.PeekMessageW(msg, null, 0, 0, PM_REMOVE)) {}
                 if (!running) break
@@ -255,10 +258,26 @@ internal class TaskbarWatch {
         }
         if (front || tick % FULLSCREEN_TICKS == 0) fullscreen = ForegroundWindow.otherAppIsFullscreen()
         val geometry = TaskbarWin32.geometry(centered, widgets)
-        val bounds = if (fullscreen || geometry == null) null else taskbarPlayerBounds(geometry, side)
+        val shown = settle.shown
+        val onOtherSide = shown != null && geometry != null && sideOf(shown, geometry.taskbar) != side
+        val wanted = if (fullscreen || geometry == null) null else taskbarPlayerBounds(geometry, side, onOtherSide)
+        // A fullscreen app, a taskbar that moved or slid away: at once. The buttons shifting
+        // about (a window shown or hidden, the taskbar redrawing): only once it has settled.
+        val now = fullscreen || geometry == null || geometry.taskbar != lastBar
+        lastBar = geometry?.taskbar
+        val bounds = settle.offer(wanted, System.currentTimeMillis(), now)
         state.value = TaskbarDock(bounds, light)
         if (bounds != null) window?.let { TaskbarWin32.keepOnTop(it, front) }
     }
+
+    private val settle = DockSettle()
+    private var lastBar: Rectangle? = null
+
+    /** Looks again soon while a new place waits to settle. */
+    val waiting: Boolean get() = settle.waiting
+
+    private fun sideOf(r: Rectangle, bar: Rectangle) =
+        if (r.x + r.width / 2 < bar.x + bar.width / 2) TaskbarSide.Left else TaskbarSide.Right
 
     private companion object {
         const val EVENT_SYSTEM_FOREGROUND = 0x0003
@@ -391,5 +410,40 @@ internal object TaskbarWin32 {
             hwnd, HWND_TOPMOST, 0, 0, 0, 0,
             SWP_NOMOVE or SWP_NOSIZE or SWP_NOACTIVATE or SWP_NOOWNERZORDER or SWP_ASYNCWINDOWPOS,
         )
+    }
+}
+
+/**
+ * Keeps the player where it is while the taskbar is busy: Windows adds or drops a button with a
+ * little animation, and for a moment the free room looks different. A new place (or none) is
+ * taken once it has stayed the same for [settleMs]; the first place, and changes marked [offer]'s
+ * now, are taken at once.
+ */
+internal class DockSettle(private val settleMs: Long = 800) {
+    var shown: Rectangle? = null
+        private set
+    private var pending: Rectangle? = null
+    private var since = 0L
+    var waiting = false
+        private set
+
+    fun offer(wanted: Rectangle?, nowMs: Long, now: Boolean = false): Rectangle? {
+        when {
+            wanted == shown -> waiting = false
+            now || shown == null -> {
+                shown = wanted
+                waiting = false
+            }
+            !waiting || wanted != pending -> {
+                pending = wanted
+                since = nowMs
+                waiting = true
+            }
+            nowMs - since >= settleMs -> {
+                shown = wanted
+                waiting = false
+            }
+        }
+        return shown
     }
 }

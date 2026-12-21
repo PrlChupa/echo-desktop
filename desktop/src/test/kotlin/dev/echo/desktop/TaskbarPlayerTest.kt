@@ -63,6 +63,42 @@ class TaskbarPlayerTest {
     }
 
     @Test
+    fun onceMovedOverItComesBackOnlyWithRoomToSpare() {
+        // Right by the clock there is just enough room: it goes there.
+        val tray = Rectangle(1150, 816, 386, 48)
+        val icons = Rectangle(642, 816, 252, 48) // right after them: 1150 - 12 - (894 + 12) = 232
+        val g = geometry(icons = icons, trayRect = tray)
+        assertEquals(TaskbarSide.Right, sideOf(taskbarPlayerBounds(g, TaskbarSide.Right)!!))
+        // Moved to the left earlier (Echo's button took the room): the same 232 isn't enough to come back.
+        assertEquals(TaskbarSide.Left, sideOf(taskbarPlayerBounds(g, TaskbarSide.Right, onOtherSide = true)!!))
+        // A button's worth more and it does.
+        val roomy = geometry(icons = Rectangle(690, 816, 156, 48), trayRect = tray) // 280 by the clock
+        assertEquals(TaskbarSide.Right, sideOf(taskbarPlayerBounds(roomy, TaskbarSide.Right, onOtherSide = true)!!))
+    }
+
+    private fun sideOf(r: Rectangle) = if (r.x + r.width / 2 < 768) TaskbarSide.Left else TaskbarSide.Right
+
+    @Test
+    fun aBusyTaskbarDoesNotMoveThePlayer() {
+        val settle = DockSettle(settleMs = 800)
+        val here = Rectangle(12, 816, 300, 48)
+        val there = Rectangle(900, 816, 210, 48)
+        assertEquals(here, settle.offer(here, 0)) // the first place: at once
+        // The taskbar redraws for a moment: the player stays put, hidden or moved never.
+        assertEquals(here, settle.offer(null, 100))
+        assertEquals(here, settle.offer(there, 400))
+        assertEquals(here, settle.offer(here, 500))
+        assertEquals(false, settle.waiting)
+        // A real change waits until it has held still long enough.
+        assertEquals(here, settle.offer(there, 1000))
+        assertEquals(here, settle.offer(there, 1700))
+        assertEquals(there, settle.offer(there, 1800))
+        // A fullscreen app or a moved taskbar: at once.
+        assertNull(settle.offer(null, 1900, now = true))
+        assertEquals(here, settle.offer(here, 2000)) // and back at once too
+    }
+
+    @Test
     fun narrowRoomShrinksThenHides() {
         // Lots of open apps: the buttons reach far out on both sides.
         val wide = Rectangle(642, 816, 252, 48) // leaves 250 before the tray
