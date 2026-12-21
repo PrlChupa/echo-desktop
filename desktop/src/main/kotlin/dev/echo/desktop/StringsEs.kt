@@ -24,6 +24,8 @@ object EsStrings : Strings() {
     override val taskbarSideHint = "Izquierda: en el espacio vacío del borde. Derecha: junto al reloj"
     override val taskbarLeft = "Izquierda"
     override val taskbarRight = "Derecha"
+    override val otherMedia = "Mostrar música de otras apps"
+    override val otherMediaHint = "Con Echo en pausa, ve y controla lo que suena en el navegador u otro reproductor"
     override val discord = "Estado en Discord"
     override val discordHint = "Muestra a tus amigos en Discord lo que suena. Se oculta en pausa"
     override val discordButton = "Escuchar en YouTube"

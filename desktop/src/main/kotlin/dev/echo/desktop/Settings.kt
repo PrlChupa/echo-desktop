@@ -73,6 +73,14 @@ class Settings(private val file: File) {
             save()
         }
 
+    /** The taskbar player also shows other apps' media while Echo is quiet; on until turned off. */
+    var otherMedia: Boolean
+        get() = props.getProperty("otherMedia")?.toBooleanStrictOrNull() ?: true
+        set(value) {
+            props.setProperty("otherMedia", value.toString())
+            save()
+        }
+
     /** "Listening to …" in Discord (see Discord.kt); on until turned off. */
     var discord: Boolean
         get() = props.getProperty("discord")?.toBooleanStrictOrNull() ?: true

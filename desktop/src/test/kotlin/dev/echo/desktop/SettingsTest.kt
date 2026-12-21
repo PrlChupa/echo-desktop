@@ -117,6 +117,19 @@ class SettingsTest {
         }
     }
 
+    /** Other apps' media on the taskbar is on until turned off. */
+    @Test
+    fun otherMediaIsOnUntilTurnedOff() {
+        val file = File.createTempFile("settings", ".properties").apply { delete() }
+        try {
+            assertEquals(true, Settings(file).otherMedia)
+            Settings(file).otherMedia = false
+            assertEquals(false, Settings(file).otherMedia)
+        } finally {
+            file.delete()
+        }
+    }
+
     /** The Discord status is on until turned off. */
     @Test
     fun discordIsRemembered() {

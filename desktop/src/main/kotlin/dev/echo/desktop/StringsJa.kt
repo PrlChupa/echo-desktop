@@ -24,6 +24,8 @@ object JaStrings : Strings() {
     override val taskbarSideHint = "左：端の空いている場所。右：時計の隣"
     override val taskbarLeft = "左"
     override val taskbarRight = "右"
+    override val otherMedia = "他のアプリの音楽を表示"
+    override val otherMediaHint = "Echo が一時停止中は、ブラウザや他のプレーヤーで再生中のものを表示して操作できます"
     override val discord = "Discord ステータス"
     override val discordHint = "再生中の曲を Discord のフレンドに表示します。一時停止中は非表示"
     override val discordButton = "YouTube で聴く"

@@ -24,6 +24,8 @@ object RuStrings : Strings() {
     override val taskbarSideHint = "Слева — в пустом месте у края, справа — рядом с часами"
     override val taskbarLeft = "Слева"
     override val taskbarRight = "Справа"
+    override val otherMedia = "Показывать музыку из других приложений"
+    override val otherMediaHint = "Когда Echo на паузе, здесь видно, что играет в браузере или другом плеере, и им можно управлять"
     override val discord = "Статус в Discord"
     override val discordHint = "Показывает друзьям в Discord, что сейчас играет. На паузе статус пропадает"
     override val discordButton = "Слушать на YouTube"
