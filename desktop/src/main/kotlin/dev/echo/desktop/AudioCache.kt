@@ -18,7 +18,8 @@ import java.util.concurrent.TimeUnit
  * Recently played audio on disk, at most [maxBytes], least recently played evicted first.
  *
  * A track that isn't cached yet is downloaded in [chunkBytes] ranges (googlevideo serves a whole file
- * slower than it plays) into a `.part` file; readers get its bytes as soon as they arrive.
+ * slower than it plays) into a `.part` file; readers get its bytes as soon as they arrive. A seek past
+ * what has arrived ([Audio.want]) moves the download there at once, and the gap is filled later.
  * [urlFor] gives the stream URL of a track id in a quality, [invalidate] drops one that stopped working.
  * A link that answers 403 (expired, or one of those that serve only the first minute) is swapped for a
  * fresh one and the download goes on from the same byte, up to [MAX_REFRESHES] times in a row.
@@ -124,6 +125,12 @@ class AudioCache(
         /** Reads into [buffer] at [position]; blocks until those bytes are downloaded. -1 at the end. */
         fun read(position: Long, buffer: ByteArray): Int
 
+        /**
+         * A reader starts at [position] (the player seeked there): if those bytes aren't here or
+         * about to be, the download jumps there instead of making it wait for everything before.
+         */
+        fun want(position: Long) {}
+
         class Complete(private val file: File) : Audio {
             override fun length() = file.length()
             override fun read(position: Long, buffer: ByteArray): Int = RandomAccessFile(file, "r").use { raf ->
@@ -136,6 +143,7 @@ class AudioCache(
         class Partial internal constructor(private val download: AudioCache.Download) : Audio {
             override fun length() = download.awaitLength()
             override fun read(position: Long, buffer: ByteArray) = download.read(position, buffer)
+            override fun want(position: Long) = download.want(position)
         }
     }
 
@@ -144,7 +152,18 @@ class AudioCache(
         private val part = File(dir, "${safe(id)}.${quality.name.lowercase()}.part")
         private val lock = Object()
         private var length = -1L
-        private var downloaded = 0L
+        /** The bytes on disk so far: one span when played straight through, more after seeks. */
+        private val held = Spans()
+        /** All bytes held, wherever they are. */
+        private val downloaded get() = held.total
+        /** Where the request under way writes next, and where it stops (exclusive); -1: none. */
+        private var cursor = -1L
+        private var cursorEnd = -1L
+        /** A reader waits here (see [want]): the next request starts from it; -1: none. */
+        private var wanted = -1L
+        /** Downloading goes on forward from here (the last seek), then fills what's left before it. */
+        private var resumeFrom = 0L
+        private var tailFetched = false
         private var failure: IOException? = null
         private var completed = false
         private var cancelled = false
@@ -181,56 +200,96 @@ class AudioCache(
                             refresh("Другой размер файла")
                             continue
                         }
-                        // The first piece is small: it fits under that limit, so the track starts at once.
-                        val size = if (downloaded == 0L) minOf(chunkBytes, HEAD_BYTES) else chunkBytes
-                        val end = downloaded + size - 1
-                        val request = Request.Builder().url(url).header("Range", "bytes=$downloaded-$end")
-                        userAgent?.let { request.header("User-Agent", it) }
-                        val asked = System.nanoTime()
-                        val newCall = http.newCall(request.build())
+                        val start: Long
+                        val stop: Long
+                        val size: Long
+                        val newCall: Call
                         synchronized(lock) {
                             if (cancelled) throw IOException("Заменено лёгкой версией")
+                            if (wanted >= 0) {
+                                resumeFrom = wanted
+                                wanted = -1
+                            }
+                            val tail = length - TAIL_BYTES
+                            start = when {
+                                length < 0 -> 0
+                                // Right after the first piece, the end: VLC looks there on the first seek.
+                                // (Until some of it arrives: a link that stops early answers 403 there.)
+                                !tailFetched && downloaded > 0 && tail > HEAD_BYTES && resumeFrom == 0L -> {
+                                    held.firstGap(tail, length).takeIf { it >= 0 } ?: held.firstGap(0, length)
+                                }
+                                else -> held.firstGap(resumeFrom, length).takeIf { it >= 0 } ?: held.firstGap(0, length)
+                            }
+                            // The first piece is small: it fits under that limit, so the track starts at once.
+                            size = if (downloaded == 0L && start == 0L) minOf(chunkBytes, HEAD_BYTES) else chunkBytes
+                            // Up to what's already here: those bytes aren't fetched twice.
+                            stop = if (length < 0) start + size else minOf(start + size, length, held.nextStart(start))
+                            val request = Request.Builder().url(url).header("Range", "bytes=$start-${stop - 1}")
+                            userAgent?.let { request.header("User-Agent", it) }
+                            newCall = http.newCall(request.build())
                             call = newCall
+                            cursor = start
+                            cursorEnd = stop
                         }
-                        newCall.execute().use { response ->
-                            if (response.code == 403) {
-                                // Expired, or a link that stops early: go on from here with a fresh one.
-                                refresh("HTTP 403")
-                                return@use
-                            }
-                            if (response.code != 206 && response.code != 200) throw IOException("HTTP ${response.code}")
-                            val total = response.header("Content-Range")?.substringAfterLast('/')?.toLongOrNull()
-                                ?: response.body.contentLength().takeIf { response.code == 200 }
-                                ?: throw IOException("Нет размера файла")
-                            if (length >= 0 && total != length) {
-                                refresh("Другой размер файла")
-                                return@use
-                            }
-                            // A whole file (200) only makes sense from the start.
-                            if (response.code == 200 && downloaded > 0) throw IOException("Сервер не отдаёт части файла")
-                            synchronized(lock) {
-                                length = total
-                                lock.notifyAll()
-                            }
-                            val input = response.body.byteStream()
-                            val buffer = ByteArray(64 * 1024)
-                            out.seek(downloaded)
-                            var got = 0L
-                            while (true) {
-                                val n = input.read(buffer)
-                                if (n < 0) break
-                                out.write(buffer, 0, n)
-                                got += n
+                        val asked = System.nanoTime()
+                        var got = 0L
+                        try {
+                            newCall.execute().use { response ->
+                                if (response.code == 403) {
+                                    // Expired, or a link that stops early: go on from here with a fresh one.
+                                    refresh("HTTP 403")
+                                    return@use
+                                }
+                                // Past the end of the file this link points at: another file, shorter.
+                                if (response.code == 416 && length >= 0) {
+                                    refresh("Другой размер файла")
+                                    return@use
+                                }
+                                if (response.code != 206 && response.code != 200) throw IOException("HTTP ${response.code}")
+                                val total = response.header("Content-Range")?.substringAfterLast('/')?.toLongOrNull()
+                                    ?: response.body.contentLength().takeIf { response.code == 200 }
+                                    ?: throw IOException("Нет размера файла")
+                                if (length >= 0 && total != length) {
+                                    refresh("Другой размер файла")
+                                    return@use
+                                }
+                                // A whole file (200) only makes sense from the start.
+                                if (response.code == 200 && start > 0) throw IOException("Сервер не отдаёт части файла")
                                 synchronized(lock) {
-                                    downloaded += n
+                                    length = total
                                     lock.notifyAll()
                                 }
+                                val input = response.body.byteStream()
+                                val buffer = ByteArray(64 * 1024)
+                                out.seek(start)
+                                while (true) {
+                                    val n = input.read(buffer)
+                                    if (n < 0) break
+                                    out.write(buffer, 0, n)
+                                    val jump = synchronized(lock) {
+                                        held.add(start + got, start + got + n)
+                                        if (start >= length - TAIL_BYTES) tailFetched = true
+                                        got += n
+                                        cursor = start + got
+                                        lock.notifyAll()
+                                        wanted >= 0
+                                    }
+                                    if (jump) break
+                                }
+                                if (got == 0L && !jumping()) throw IOException("Пустой ответ")
+                                if (got > 0) refreshes = 0
+                                // What the connection did, for the quality of the next tracks. Not the small
+                                // first piece: on it the wait for the first byte outweighs the speed.
+                                if (size == chunkBytes && got == chunkBytes) streamQuality.measured(got, (System.nanoTime() - asked) / 1_000_000)
                             }
-                            if (got == 0L) throw IOException("Пустой ответ")
-                            refreshes = 0
-                            // What the connection did, for the quality of the next tracks. Not the small
-                            // first piece: on it the wait for the first byte outweighs the speed.
-                            if (size == chunkBytes) streamQuality.measured(got, (System.nanoTime() - asked) / 1_000_000)
+                        } catch (e: IOException) {
+                            // Cut short for a seek elsewhere: not a failure, the next request goes there.
+                            if (!jumping()) throw e
+                        } finally {
+                            synchronized(lock) {
+                                cursor = -1
+                                cursorEnd = -1
+                            }
                         }
                     }
                 }
@@ -316,7 +375,7 @@ class AudioCache(
             val total = awaitLength()
             if (position >= total) return -1
             synchronized(lock) {
-                while (downloaded <= position) {
+                while (!held.contains(position)) {
                     failure?.let { throw it }
                     if (cancelled) throw IOException("Заменено лёгкой версией")
                     lock.wait()
@@ -325,10 +384,27 @@ class AudioCache(
                 val source = if (completed) file(id) else part
                 return RandomAccessFile(source, "r").use { raf ->
                     raf.seek(position)
-                    raf.read(buffer, 0, (downloaded - position).coerceAtMost(buffer.size.toLong()).toInt())
+                    raf.read(buffer, 0, (held.endOf(position) - position).coerceAtMost(buffer.size.toLong()).toInt())
                 }
             }
         }
+
+        /**
+         * A reader starts at [position]. Bytes already here, or coming within [JUMP_SLACK] on the
+         * request under way, are simply waited for; anything else cuts that request short and the
+         * next one starts at [position]. Only a reader's first position calls this: one that reads
+         * on into a gap (an old connection, the levels) waits for it to be filled.
+         */
+        fun want(position: Long): Unit = synchronized(lock) {
+            if (completed || cancelled || failure != null) return
+            if (length in 0..position || held.contains(position)) return
+            if (cursor >= 0 && position >= cursor && position < cursorEnd && position - cursor <= JUMP_SLACK) return
+            wanted = position
+            call?.cancel()
+            lock.notifyAll()
+        }
+
+        private fun jumping() = synchronized(lock) { wanted >= 0 && !cancelled }
     }
 
     companion object {
@@ -342,6 +418,17 @@ class AudioCache(
          * about the first minute of the audio (~380 KB of the light stream); this always fits.
          */
         const val HEAD_BYTES = 256L * 1024
+        /**
+         * A seek this little past the byte arriving now waits for it: a new request would take
+         * longer than these come on the one under way (~3 s of the best stream).
+         */
+        const val JUMP_SLACK = 64L * 1024
+        /**
+         * The end of the file, fetched right after the first piece. On its first seek in a track VLC
+         * reads the last bytes of an m4a (looking for an index there); without them it waited for
+         * the whole download, or for one more request.
+         */
+        const val TAIL_BYTES = 64L * 1024
         /** Fresh links tried in a row, with no audio in between, before a download gives up. */
         const val MAX_REFRESHES = 8
 
@@ -352,5 +439,48 @@ class AudioCache(
         /** The `dur=` of a googlevideo link, in seconds. */
         internal fun durationOf(url: String): Double? =
             Regex("[?&]dur=([0-9.]+)").find(url)?.groupValues?.get(1)?.toDoubleOrNull()
+    }
+}
+
+/** Byte ranges, start inclusive, end exclusive; touching or overlapping ones merge. Not thread-safe. */
+internal class Spans {
+    /** Sorted, apart from each other: start, end, start, end... */
+    private val ends = ArrayList<LongArray>()
+
+    var total = 0L
+        private set
+
+    fun add(start: Long, end: Long) {
+        if (end <= start) return
+        var s = start
+        var e = end
+        val i = ends.indexOfFirst { it[1] >= s }.let { if (it < 0) ends.size else it }
+        while (i < ends.size && ends[i][0] <= e) {
+            s = minOf(s, ends[i][0])
+            e = maxOf(e, ends[i][1])
+            total -= ends[i][1] - ends[i][0]
+            ends.removeAt(i)
+        }
+        ends.add(i, longArrayOf(s, e))
+        total += e - s
+    }
+
+    fun contains(position: Long) = endOf(position) > position
+
+    /** The end of the span holding [position]; [position] itself if none does. */
+    fun endOf(position: Long): Long = ends.firstOrNull { position >= it[0] && position < it[1] }?.get(1) ?: position
+
+    /** Where the first span after [position] begins; Long.MAX_VALUE if none. */
+    fun nextStart(position: Long): Long = ends.firstOrNull { it[0] > position }?.get(0) ?: Long.MAX_VALUE
+
+    /** The first byte from [from] on, below [length], that isn't held; -1 if all are. */
+    fun firstGap(from: Long, length: Long): Long {
+        var at = from
+        for (span in ends) {
+            if (span[1] <= at) continue
+            if (span[0] > at) break
+            at = span[1]
+        }
+        return if (at < length) at else -1
     }
 }

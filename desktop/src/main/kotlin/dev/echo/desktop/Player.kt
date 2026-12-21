@@ -189,6 +189,13 @@ class Player private constructor(
             // counts on from the last report by itself.
             override fun timeChanged(mediaPlayer: MediaPlayer, newTime: Long) {
                 if (mediaPlayer !== player) return
+                // Right after a seek the bar shows where it went: a report from before VLC got
+                // there would pull it back for a moment.
+                val target = seekTo
+                if (target >= 0) {
+                    if (Math.abs(newTime - target) > SEEK_NEAR_MS && System.nanoTime() - seekAt < SEEK_STALE_NS) return
+                    seekTo = -1
+                }
                 val shown = _state.value.positionMs
                 if (!Graphics.lite || newTime < shown || newTime - shown >= TIME_STEP_MS) {
                     _state.update { it.copy(positionMs = newTime) }
@@ -362,6 +369,7 @@ class Player private constructor(
         val track = queue.getOrNull(index) ?: return
         settle()
         started++
+        seekTo = -1
         _state.update { fresh(it, queue, index, track) }
         loadJob?.cancel()
         loadJob = scope.launch {
@@ -391,6 +399,7 @@ class Player private constructor(
         val s = _state.value
         if (s.current?.id != id) return swap()
         settle()
+        seekTo = -1
         val wasPaused = !s.playing && !s.loading
         val at = native {
             val ms = player.status().time().takeIf { it > 0 } ?: s.positionMs
@@ -545,6 +554,7 @@ class Player private constructor(
         val out = player
         player = p.mp
         started++
+        seekTo = -1
         val length = native { p.mp.status().length() }?.takeIf { it > 0 } ?: (p.track.durationSec * 1000L)
         val time = native { p.mp.status().time() }?.coerceAtLeast(0) ?: 0
         retriedId = null
@@ -762,9 +772,16 @@ class Player private constructor(
 
     fun seek(ms: Long) {
         settle()
+        seekAt = System.nanoTime()
+        // A track still opening may not take the seek: its times are its own.
+        seekTo = if (_state.value.loading) -1 else ms
         native { player.controls().setTime(ms) }
         _state.update { it.copy(positionMs = ms) }
     }
+
+    /** Where the last seek went, until VLC reports a time near it (see timeChanged); -1: none. */
+    @Volatile private var seekTo = -1L
+    @Volatile private var seekAt = 0L
 
     /** Reports the track playing now, e.g. before the app quits. */
     fun reportCurrent() = reportLeave(auto = false)
@@ -848,6 +865,10 @@ class Player private constructor(
         const val MAX_FAILURES_IN_ROW = 3
         /** With light graphics the position on screen moves on in steps this long (see timeChanged). */
         const val TIME_STEP_MS = 200L
+        /** After a seek, VLC's times this close to where it went are its own; others are from before. */
+        const val SEEK_NEAR_MS = 1_500L
+        /** ...unless it hasn't got there in this long (a stream it can't seek in): then they are believed. */
+        const val SEEK_STALE_NS = 5_000_000_000L
         /** The next track starts opening this long before its fade is due, so it's ready on time. */
         const val PRELOAD_MS = 10_000L
         /** VLC's buffer for audio from our own server, and from anywhere else (its default). */
