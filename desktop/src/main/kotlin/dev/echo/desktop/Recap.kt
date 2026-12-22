@@ -43,8 +43,6 @@ import dev.echo.player.data.MonthStats
 import dev.echo.player.data.Track
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
-import java.time.format.TextStyle
-import java.util.Locale
 
 /** One artist of the month: time together, times heard out, and a cover to know them by. */
 internal data class RecapArtist(val name: String, val heardMs: Long, val plays: Int, val cover: String?)
@@ -79,13 +77,28 @@ internal fun recapOf(stats: MonthStats, top: Int = 5): Recap {
 
 private const val RECAP_MIN_MS = 30_000L
 
+/**
+ * Month names by language code. Kept here because the Java inside the installer has no language
+ * data except English, and all of it would add megabytes for these few words.
+ */
+private val MonthNames = mapOf(
+    "ru" to "Январь Февраль Март Апрель Май Июнь Июль Август Сентябрь Октябрь Ноябрь Декабрь",
+    "en" to "January February March April May June July August September October November December",
+    "uk" to "Січень Лютий Березень Квітень Травень Червень Липень Серпень Вересень Жовтень Листопад Грудень",
+    "de" to "Januar Februar März April Mai Juni Juli August September Oktober November Dezember",
+    "fr" to "Janvier Février Mars Avril Mai Juin Juillet Août Septembre Octobre Novembre Décembre",
+    "es" to "Enero Febrero Marzo Abril Mayo Junio Julio Agosto Septiembre Octubre Noviembre Diciembre",
+    "pt" to "Janeiro Fevereiro Março Abril Maio Junho Julho Agosto Setembro Outubro Novembro Dezembro",
+    "it" to "Gennaio Febbraio Marzo Aprile Maggio Giugno Luglio Agosto Settembre Ottobre Novembre Dicembre",
+    "pl" to "Styczeń Luty Marzec Kwiecień Maj Czerwiec Lipiec Sierpień Wrzesień Październik Listopad Grudzień",
+    "tr" to "Ocak Şubat Mart Nisan Mayıs Haziran Temmuz Ağustos Eylül Ekim Kasım Aralık",
+).mapValues { it.value.split(" ") }
+
 /** "Декабрь 2026", in the language of the moment. */
-internal fun monthTitle(month: YearMonth): String {
-    val locale = Locale.forLanguageTag(Lang.current.code)
-    if (locale.language in listOf("ja", "zh")) return "${month.year}年${month.monthValue}月"
-    if (locale.language == "ko") return "${month.year}년 ${month.monthValue}월"
-    val name = month.month.getDisplayName(TextStyle.FULL_STANDALONE, locale)
-    return "${name.replaceFirstChar { it.titlecase(locale) }} ${month.year}"
+internal fun monthTitle(month: YearMonth, language: String = Lang.current.code): String = when (language) {
+    "ja", "zh" -> "${month.year}年${month.monthValue}月"
+    "ko" -> "${month.year}년 ${month.monthValue}월"
+    else -> "${(MonthNames[language] ?: MonthNames.getValue("en"))[month.monthValue - 1]} ${month.year}"
 }
 
 internal fun heardLabel(ms: Long): String = S.hoursMinutes(ms / 3_600_000, ms / 60_000 % 60)

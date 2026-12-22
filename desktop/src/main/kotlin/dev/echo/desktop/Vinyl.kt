@@ -204,7 +204,7 @@ private fun Record(track: Track, angle: () -> Float, modifier: Modifier) {
             contentDescription = null,
             contentScale = ContentScale.Crop,
             colorFilter = Grayscale,
-            filterQuality = FilterQuality.High,
+            filterQuality = FilterQuality.Medium,
             modifier = Modifier
                 .fillMaxSize()
                 .graphicsLayer { rotationZ = angle() }

@@ -27,6 +27,18 @@ class RecapTest {
         assertEquals(3, recap.songs)
     }
 
+    /** Every language Echo speaks names the month in its own words, whatever Java it runs on. */
+    @Test
+    fun monthsAreNamedInEveryLanguage() {
+        val december = YearMonth.of(2026, 12)
+        assertEquals("Декабрь 2026", monthTitle(december, "ru"))
+        assertEquals("2026年12月", monthTitle(december, "ja"))
+        val titles = Language.entries.map { lang -> (1..12).map { monthTitle(YearMonth.of(2026, it), lang.code) } }
+        titles.forEach { assertEquals(12, it.toSet().size) }
+        val english = monthTitle(december, "en")
+        assertEquals(1, Language.entries.count { monthTitle(december, it.code) == english })
+    }
+
     @Test
     fun arcGoesFromTheBottomUp() {
         assertEquals(0f, arcProgress(ARC_HALF_DEG), 0.001f)
