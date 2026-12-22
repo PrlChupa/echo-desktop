@@ -233,7 +233,11 @@ private fun start() {
     }
     val matches = MatchCache(File(dataDir(), "cache/matches.json"))
     // Song words from LRCLIB and NetEase, remembered beside the audio.
-    val lyrics = LyricsSource.create(File(dataDir(), "cache/lyrics"), http).also { LyricsSource.store = it }
+    val lyrics = LyricsSource.create(
+        File(dataDir(), "cache/lyrics"), http,
+        search = { YouTube.search(it).tracks },
+        print = { track -> player?.samples(track.id, track.durationSec * 1000)?.let(SongPrint::of) },
+    ).also { LyricsSource.store = it }
     Ink.mode = settings.theme
     Ink.systemLight = windowsAppsAreLight()
     Lang.current = settings.language

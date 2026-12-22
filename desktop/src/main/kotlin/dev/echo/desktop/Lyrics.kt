@@ -31,7 +31,14 @@ data class LyricLine(val timeMs: Long, val text: String)
 /** The words of a track, as far as they are known. */
 sealed interface Lyrics {
     /** Timed lines, in order: the current one can be lit. */
-    data class Synced(val lines: List<LyricLine>) : Lyrics
+    data class Synced(
+        val lines: List<LyricLine>,
+        /** The times are the original's, stretched to the length of a faster or slower version: a guess. */
+        val stretched: Boolean = false,
+    ) : Lyrics {
+        /** The same words without the times. */
+        fun untimed() = Plain(lines.map { it.text })
+    }
     /** Words without times: shown as they are, nothing lit. */
     data class Plain(val lines: List<String>) : Lyrics
     data object Instrumental : Lyrics
@@ -175,7 +182,7 @@ data class LyricsQuery(val title: String, val artist: String) {
 
 internal object LyricsNames {
     private const val NOISE = "official|video|audio|lyric|lyrics|visuali[sz]er|\\bmv\\b|m/v|\\bhd\\b|\\bhq\\b|\\b4k\\b|" +
-        "remaster|sped up|speed up|slowed|reverb|nightcore|bass ?boosted|explicit|clean version|color coded|клип|текст|видео|премьера|\\bprod\\b|\\bfeat\\b|\\bft\\b|\\bwith\\b"
+        "remaster|sp(?:e|ee)d[ -]?up|slowed|спид[ -]?ап|слоу?ед|ускоренн|замедленн|reverb|nightcore|bass ?boosted|explicit|clean version|color coded|клип|текст|видео|премьера|\\bprod\\b|\\bfeat\\b|\\bft\\b|\\bwith\\b"
     /** A bracketed part that is about the upload, not the song: "(Official Video)", "[Lyrics]". */
     private val noisyBrackets = Regex("""\s*[(\[【{][^)\]】}]*($NOISE)[^)\]】}]*[)\]】}]""", RegexOption.IGNORE_CASE)
     /** Unbracketed "feat. X", "ft. X", "prod. by X" to the end. */
@@ -188,11 +195,25 @@ internal object LyricsNames {
     /** Everything after "|" or "//": usually the channel, a hashtag line or a translation. */
     private val afterBar = Regex("""\s*(\||//).*$""")
     /** "… slowed", "… (sped up)" without its brackets, at the end: the same words at another speed. */
-    private val retimedTail = Regex("""\s+[-–—]?\s*(super\s+|ultra\s+)?(sped up|speed up|slowed(\s*(\+|and|n|&)?\s*reverb)?|nightcore)(\s+ver(sion|\.)?)?[^\p{L}\p{N})\]]*$""", RegexOption.IGNORE_CASE)
-    private val retimed = Regex("""\b(sped up|speed up|slowed|nightcore)\b""", RegexOption.IGNORE_CASE)
+    private val retimedTail = Regex("""\s+[-–—]?\s*(super\s+|ultra\s+)?(sp(e|ee)d[ -]?up|slowed(\s*(\+|and|n|&)?\s*reverb)?|nightcore|спид[ -]?ап|слоу?ед)(\s+ver(sion|\.)?)?[^\p{L}\p{N})\]]*$""", RegexOption.IGNORE_CASE)
+    private val retimed = Regex("""(?<!\p{L})(sp(e|ee)d[ -]?up|slowed|nightcore|спид[ -]?ап|слоу?ед|ускоренн\p{L}+|замедленн\p{L}+)(?!\p{L})""", RegexOption.IGNORE_CASE)
 
     /** Whether the title says it is the song played faster or slower. */
     fun isRetimed(title: String): Boolean = retimed.containsMatchIn(title)
+    private val speedWords = Regex(
+        """(?<!\p{L})(super|ultra)?\s*(sp(e|ee)d[ -]?up|slowed(\s+(down|to perfection))?|nightcore|спид[ -]?ап|слоу?ед|ускоренн\p{L}+|замедленн\p{L}+)(\s*(\+|and|n|&|/|x)?\s*(reverb|reverbed))?(\s+(version|ver|версия)\b\.?)?""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** The title of the song itself, whatever way an upload says that it is faster or slower. */
+    fun withoutSpeed(title: String): String {
+        val bare = title.replace(speedWords, " ")
+        // What is left of "(sped up)" is an empty pair of brackets; a song named in brackets stays.
+        val whole = bare.replace(Regex("""[(\[【{][^\p{L}\p{N}]*[)\]】}]"""), " ").trim()
+        val unwrapped = Regex("""^[(\[【{](.+)[)\]】}]$""").matchEntire(whole)?.groupValues?.get(1) ?: whole
+        return if (unwrapped.none { it.isLetterOrDigit() }) "" else cleanTitle(unwrapped).trim { !it.isLetterOrDigit() && it !in ")]!?" }
+    }
+
     private val hashtags = Regex("""\s*#\S+""")
     private val quoted = Regex("""^["«“'](.+)["»”']$""")
     private val spaces = Regex("""\s+""")
@@ -271,11 +292,13 @@ data class LrcRecord(
     val instrumental: Boolean,
     val plainLyrics: String?,
     val syncedLyrics: String?,
+    /** [syncedLyrics] were stretched to a track of another speed. */
+    val stretched: Boolean = false,
 ) {
     val hasWords: Boolean get() = !syncedLyrics.isNullOrBlank() || !plainLyrics.isNullOrBlank()
 
     fun toLyrics(): Lyrics {
-        if (!syncedLyrics.isNullOrBlank()) Lrc.parse(syncedLyrics).takeIf { l -> l.any { it.text.isNotEmpty() } }?.let { return Lyrics.Synced(it) }
+        if (!syncedLyrics.isNullOrBlank()) Lrc.parse(syncedLyrics).takeIf { l -> l.any { it.text.isNotEmpty() } }?.let { return Lyrics.Synced(it, stretched) }
         if (!plainLyrics.isNullOrBlank()) return Lyrics.Plain(plainLyrics.trim().lines().map { it.trim() })
         return if (instrumental) Lyrics.Instrumental else Lyrics.None
     }
@@ -324,7 +347,7 @@ object LyricsMatch {
             ?: return null
         // Unless the title says it is played faster or slower: then the times stretch with it.
         val timed = if (retimed) stretched(close.record, durationSec) else null
-        if (timed != null) return close.record.copy(syncedLyrics = timed)
+        if (timed != null) return close.record.copy(syncedLyrics = timed, stretched = true)
         val plain = close.record.plainLyrics ?: close.record.syncedLyrics?.let { t -> Lrc.parse(t).joinToString("\n") { it.text } }
         return close.record.copy(syncedLyrics = null, plainLyrics = plain).takeIf { it.hasWords }
     }
@@ -522,17 +545,18 @@ class LyricsCache(
     private val clock: () -> Long = System::currentTimeMillis,
     private val missingTtlMs: Long = MISSING_TTL_MS,
 ) {
-    /** The remembered words of [id], or null if not known (or "none" that has expired). */
-    fun read(id: String): Lyrics? {
+    /** The remembered words of [id], or null if not known (or "none" that has expired, or older than version [since]). */
+    fun read(id: String, since: Int = 0): Lyrics? {
         val f = file(id)
         if (!f.isFile) return null
         val o = runCatching { JSONObject(f.readText()) }.getOrNull() ?: return null
+        if (o.optInt("v") < since) return null
         val text = o.optString("text")
         return when (o.optString("kind")) {
             "synced" -> Lyrics.Synced(Lrc.parse(text))
             "plain" -> Lyrics.Plain(text.lines())
             "instrumental" -> Lyrics.Instrumental
-            "none" -> if (o.optInt("v") >= VERSION && clock() - o.optLong("at") < missingTtlMs) Lyrics.None else null
+            "none" -> if (o.optInt("v") >= ASKED_VERSION && clock() - o.optLong("at") < missingTtlMs) Lyrics.None else null
             else -> null
         }
     }
@@ -553,8 +577,11 @@ class LyricsCache(
     private fun file(id: String) = File(dir, "${safe(id)}.json")
     private fun safe(id: String) = id.replace(Regex("[^A-Za-z0-9_-]"), "_")
     companion object {
+        const val VERSION = 3
         /** Raised when Echo learns to find more: an older "none" is then asked again. */
-        const val VERSION = 2
+        const val ASKED_VERSION = 2
+        /** From here on faster and slower versions are compared with their originals. */
+        const val FITTED_VERSION = 3
         /** "No words" is asked again after three days. */
         const val MISSING_TTL_MS = 3L * 24 * 60 * 60 * 1000
     }
@@ -577,6 +604,8 @@ class LyricsStore(
     private val retryMs: Long = 60_000,
     /** After a failure, asked again by itself after each of these pauses. */
     private val again: List<Long> = emptyList(),
+    /** Words for a faster or slower version by its original (see [RetimedLyrics.of]); null: as found. */
+    private val retimed: ((Track, Lyrics) -> Lyrics)? = null,
 ) {
     private val _states = MutableStateFlow<Map<String, LyricsState>>(emptyMap())
     val states: StateFlow<Map<String, LyricsState>> = _states.asStateFlow()
@@ -590,25 +619,43 @@ class LyricsStore(
         }
         if (!start) return
         scope.launch {
-            var state = load(track)
+            // While a faster version is compared with its original, the words are there without times.
+            val early = { words: Lyrics -> _states.update { it + (track.id to LyricsState.Ready(words)) } }
+            var state = load(track, early)
             for (pause in again) {
                 if (state !is LyricsState.Failed) break
                 kotlinx.coroutines.delay(pause)
-                state = load(track)
+                state = load(track, early)
             }
             _states.update { it + (track.id to state) }
         }
     }
 
-    /** Disk, else the network (remembered on disk). Blocks. */
-    internal fun load(track: Track): LyricsState {
-        runCatching { cache.read(track.id) }.getOrNull()?.let { return LyricsState.Ready(it) }
-        val lyrics = try {
-            fetch(track)
-        } catch (e: IOException) {
-            return LyricsState.Failed(clock())
-        } catch (e: RuntimeException) {
-            return LyricsState.Failed(clock())
+    /** Disk, else the network (remembered on disk). Blocks. [early] gets words to show until it's done. */
+    internal fun load(track: Track, early: (Lyrics) -> Unit = {}): LyricsState {
+        val fit = retimed?.takeIf { LyricsNames.isRetimed(track.title) }
+        val since = if (fit != null) LyricsCache.FITTED_VERSION else 0
+        runCatching { cache.read(track.id, since) }.getOrNull()?.let { return LyricsState.Ready(it) }
+        val found = runCatching { fetch(track) }
+        found.exceptionOrNull()?.let { if (it !is IOException && it !is RuntimeException) throw it }
+        val lyrics = if (fit == null) found.getOrNull() ?: return LyricsState.Failed(clock()) else {
+            val first = found.getOrNull()
+            when (first) {
+                is Lyrics.Synced -> early(first.untimed())
+                is Lyrics.Plain -> early(first)
+                else -> {}
+            }
+            try {
+                fit(track, first ?: Lyrics.None).also { if (it == Lyrics.None && first == null) return LyricsState.Failed(clock()) }
+            } catch (e: Exception) {
+                if (e !is IOException && e !is RuntimeException) throw e
+                // Not settled: shown as well as is known, and worked out again another time.
+                return when (first) {
+                    null, Lyrics.None -> LyricsState.Failed(clock())
+                    is Lyrics.Synced -> LyricsState.Ready(if (first.stretched) first.untimed() else first)
+                    else -> LyricsState.Ready(first)
+                }
+            }
         }
         runCatching { cache.write(track.id, lyrics) }
         return LyricsState.Ready(lyrics)
@@ -627,10 +674,17 @@ class LyricsStore(
 object LyricsSource {
     var store: LyricsStore? = null
 
-    fun create(dir: File, http: OkHttpClient): LyricsStore {
+    /** [search] finds tracks and [print] tells what one sounds like: for faster and slower versions. */
+    fun create(
+        dir: File,
+        http: OkHttpClient,
+        search: ((String) -> List<Track>)? = null,
+        print: ((Track) -> SongPrint?)? = null,
+    ): LyricsStore {
         // Words that take longer than this come too late to sing along.
         val quick = http.newBuilder().callTimeout(12, java.util.concurrent.TimeUnit.SECONDS).build()
         val find = lyricsFrom(LrcLib.over(quick)::lyrics, NetEase.over(quick)::lyrics)
-        return LyricsStore(LyricsCache(dir), find, again = listOf(4_000, 15_000))
+        val retimed = if (search != null && print != null) RetimedLyrics(search, find, print) else null
+        return LyricsStore(LyricsCache(dir), find, again = listOf(4_000, 15_000), retimed = retimed?.let { it::of })
     }
 }

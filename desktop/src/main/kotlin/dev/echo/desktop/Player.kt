@@ -864,12 +864,23 @@ class Player private constructor(
 
     /**
      * The equalizer levels of a track (see [Levels]); null if it couldn't be read. Blocks while
+     * the track is turned into samples (see [samples]).
+     */
+    fun levels(trackId: String, durationMs: Long = 0): Levels? {
+        synchronized(levelCache) { levelCache[trackId] }?.let { return it }
+        val levels = samples(trackId, durationMs)?.let(Levels::of)?.takeIf { it.frames > 0 } ?: return null
+        synchronized(levelCache) { levelCache[trackId] = levels }
+        levelsCount.update { it + 1 }
+        return levels
+    }
+
+    /**
+     * The whole track as mono samples at [Levels.RATE]; null if it couldn't be read. Blocks while
      * a second, silent libVLC player turns the track into a WAV file, which goes faster than
      * playing it (the audio comes from the local cache), then reads it. The player itself and
      * what you hear are left alone.
      */
-    fun levels(trackId: String, durationMs: Long = 0): Levels? {
-        synchronized(levelCache) { levelCache[trackId] }?.let { return it }
+    fun samples(trackId: String, durationMs: Long = 0): ShortArray? {
         // A long track would be hundreds of megabytes as a WAV, and in memory: not worth a wave.
         if (durationMs > MAX_LEVELS_MS) return null
         val url = runCatching { resolve(trackId) }.getOrNull() ?: return null
@@ -893,10 +904,7 @@ class Player private constructor(
             }
             // The length a track says it has can be wrong (or unknown): the file says for sure.
             if (wav.length() > MAX_LEVELS_MS / 1000 * Levels.RATE * 2 + 4096) return null
-            val levels = Levels.of(Levels.readWav(wav)).takeIf { it.frames > 0 } ?: return null
-            synchronized(levelCache) { levelCache[trackId] = levels }
-            levelsCount.update { it + 1 }
-            return levels
+            return Levels.readWav(wav)
         } catch (e: Exception) {
             return null
         } finally {
