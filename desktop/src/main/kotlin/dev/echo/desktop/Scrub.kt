@@ -29,11 +29,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -87,12 +91,22 @@ fun VolumeAutoHide(scrub: ScrubState) {
     }
 }
 
-/** Blurs and dims this layer while the scrubber is dragged or the volume changes; springs back after. */
+/**
+ * Blurs and dims this layer while the scrubber is dragged or the volume changes; springs back after.
+ * [overPicture]: something moves behind it, so only what is drawn dims, not the whole rectangle.
+ */
 @Composable
-fun Modifier.scrubFocus(): Modifier {
+fun Modifier.scrubFocus(overPicture: Boolean = false): Modifier {
     val scrubbing = LocalScrub.current.focused
     val radius by animateDpAsState(if (scrubbing) 24.dp else 0.dp, Motion.smooth(), label = "scrubBlur")
     val dim by animateFloatAsState(if (scrubbing) 0.45f else 0f, Motion.smooth(), label = "scrubDim")
+    if (overPicture) return this
+        .then(if (radius > 0.5.dp) Modifier.blur(radius, BlurredEdgeTreatment.Unbounded) else Modifier)
+        .then(if (dim > 0f) Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen } else Modifier)
+        .drawWithContent {
+            drawContent()
+            if (dim > 0f) drawRect(Ink.Background.copy(alpha = dim), blendMode = BlendMode.SrcAtop)
+        }
     return this
         .then(if (radius > 0.5.dp) Modifier.blur(radius) else Modifier)
         .drawWithContent {

@@ -74,6 +74,9 @@ class Shortcuts {
 
 private const val LEVELS_AHEAD_DELAY_MS = 8_000L
 sealed interface Screen {
+    /** Opened from another page, with a way back to it. */
+    val nested: Boolean get() = this is Artist || this is Album || this is Recap
+
     data object Wave : Screen
     data object Search : Screen
     data object Favorites : Screen
@@ -81,6 +84,9 @@ sealed interface Screen {
     data class PlaylistScreen(val id: String) : Screen
     data object Profile : Screen
     data class Mix(val index: Int) : Screen
+    data class Artist(val name: String) : Screen
+    data class Album(val album: CatalogAlbum, val artist: String) : Screen
+    data object Recap : Screen
 }
 @Composable
 fun App(
@@ -92,11 +98,22 @@ fun App(
     showWaveHint: Boolean = true,
     cloud: dev.echo.player.sync.CloudSync? = null,
     login: Login? = null,
+    catalog: Catalog? = null,
 ) {
     EchoTheme {
         val scope = rememberCoroutineScope()
         val search = remember { SearchState(scope, searchHistory) }
+        val artists = remember {
+            Artists(scope, catalog ?: Catalog(http), search = { dev.echo.player.data.YouTube.search(it).tracks })
+        }
+        /** The album playing while its songs are still being found: those that come later join the queue. */
+        var albumPlaying by remember { mutableStateOf<Long?>(null) }
         var screen by remember { mutableStateOf<Screen>(Screen.Wave) }
+        // Pages opened from one another (artist → album → another artist): "back" walks the same way out.
+        val trail = remember { androidx.compose.runtime.mutableStateListOf<Screen>() }
+        fun goBack() {
+            screen = trail.removeLastOrNull() ?: Screen.Wave
+        }
         var queueOpen by remember { mutableStateOf(false) }
         val sheet = rememberPlayerSheetState()
         val scrub = remember { ScrubState() }
@@ -142,6 +159,7 @@ fun App(
                     KeyAction.Back -> when {
                         sheet.isOpen -> { sheet.close(); true }
                         queueOpen -> { queueOpen = false; true }
+                        screen.nested -> { goBack(); true }
                         else -> false
                     }
                 }
@@ -161,11 +179,24 @@ fun App(
                 library.recordListen(track, completed, skipped)
                 if (wave.active.value) wave.onListened(track, completed, skipped)
             }
-            onDispose { player.onLeave = null }
+            player.onHeard = library::recordHeard
+            onDispose {
+                player.onLeave = null
+                player.onHeard = null
+            }
         }
         val play: (Track, List<Track>) -> Unit = { track, queue ->
             wave.stop()
+            albumPlaying = null
             player.play(track, queue)
+        }
+        val albumTracks = albumPlaying?.let { artists.album(it)?.tracks }
+        LaunchedEffect(albumPlaying, albumTracks) {
+            val tracks = albumTracks ?: return@LaunchedEffect
+            val queued = player.state.value.queue.map { it.id }.toHashSet()
+            // Another queue plays by now: leave it alone.
+            if (tracks.none { it.id in queued }) { albumPlaying = null; return@LaunchedEffect }
+            tracks.filter { it.id !in queued }.forEach(player::addToQueue)
         }
 
         fun startWave() {
@@ -211,6 +242,9 @@ fun App(
             toast = if (added == 0) S.alreadyIn(playlist.name) else S.addedTo(playlist.name)
         }
 
+        // The menu is made before the page it leads to is known.
+        var openArtistNow: (String) -> Unit = {}
+
         /** Menu of a track row; [playlist] adds "Убрать из плейлиста" when the row is inside one. */
         fun trackMenu(playlist: Playlist?): @Composable ColumnScope.(Track, () -> Unit) -> Unit = { track, close ->
             MenuItem(S.playNext) {
@@ -226,6 +260,10 @@ fun App(
             MenuItem(S.waveFromTrack, tag = "menu-track-wave") {
                 close()
                 startTrackWave(track)
+            }
+            if (track.artist.isNotBlank()) MenuItem(S.goToArtist, tag = "menu-artist") {
+                close()
+                openArtistNow(artistToOpen(track))
             }
             MenuItem(if (track.id in favoriteIds) S.removeFavorite else S.addFavorite) {
                 close()
@@ -249,8 +287,21 @@ fun App(
         }
         var backTo by remember { mutableStateOf<Screen>(Screen.Wave) }
         LaunchedEffect(screen) {
-            if (screen != Screen.Favorites && screen !is Screen.PlaylistScreen && screen !is Screen.Mix) backTo = screen
+            if (screen != Screen.Favorites && screen !is Screen.PlaylistScreen && screen !is Screen.Mix && !screen.nested) backTo = screen
+            if (!screen.nested) trail.clear()
         }
+        fun openNested(next: Screen) {
+            if (screen == next) return
+            trail += screen
+            screen = next
+        }
+        fun openArtist(name: String) {
+            if (name.isBlank()) return
+            sheet.close()
+            queueOpen = false
+            openNested(Screen.Artist(name))
+        }
+        openArtistNow = ::openArtist
 
         val bottomInset = if (state.current != null) PlayerBarHeight else 0.dp
         val soundOn = state.playing
@@ -300,7 +351,37 @@ fun App(
                                 mixes = { MixesRow(library, onOpen = { screen = Screen.Mix(it) }) },
                             )
                             Screen.Settings -> SettingsScreen(bottomInset, player)
-                            Screen.Profile -> ProfileScreen(library, bottomInset, cloud, login)
+                            Screen.Profile -> ProfileScreen(
+                                library, bottomInset, cloud, login,
+                                onRecap = { openNested(Screen.Recap) },
+                                onArtist = ::openArtist,
+                            )
+                            Screen.Recap -> RecapScreen(
+                                library, playingId, soundOn,
+                                onBack = ::goBack,
+                                onPlay = play,
+                                onArtist = ::openArtist,
+                                menu = trackMenu(null),
+                                bottomInset = bottomInset,
+                            )
+                            is Screen.Artist -> ArtistScreen(
+                                s.name, artists, playingId, soundOn,
+                                onBack = ::goBack,
+                                onPlay = play,
+                                onAlbum = { openNested(Screen.Album(it, artists.page(s.name)?.name ?: s.name)) },
+                                menu = trackMenu(null),
+                                bottomInset = bottomInset,
+                            )
+                            is Screen.Album -> AlbumScreen(
+                                s.album, s.artist, artists, playingId, soundOn,
+                                onBack = ::goBack,
+                                onPlay = { track, queue ->
+                                    play(track, queue)
+                                    albumPlaying = s.album.id
+                                },
+                                menu = trackMenu(null),
+                                bottomInset = bottomInset,
+                            )
                             is Screen.Mix -> MixScreen(
                                 index = s.index,
                                 library = library,
@@ -359,6 +440,7 @@ fun App(
                         onOpenPlayer = { sheet.open() },
                         modifier = Modifier.align(Alignment.BottomCenter),
                         waveFrom = waveFrom.takeIf { waveActive },
+                        onOpenArtist = { openArtist(artistToOpen(current)) },
                     )
                 }
                 AnimatedVisibility(
@@ -394,6 +476,7 @@ fun App(
                             queueOpen = true
                         },
                         waveFrom = waveFrom.takeIf { waveActive },
+                        onOpenArtist = { openArtist(artistToOpen(it)) },
                     )
                 }
 

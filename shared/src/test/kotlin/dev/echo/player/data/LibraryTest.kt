@@ -25,6 +25,31 @@ class LibraryTest {
         }
     }
 
+    /** Listening is kept by month, in the file too; the first month says from which day it counts. */
+    @Test
+    fun monthsOfListening() {
+        val file = tempFile()
+        fun at(day: String) = java.time.LocalDate.parse(day).atTime(12, 0).atZone(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
+        var now = at("2026-12-22")
+        val library = Library(file, clock = { now })
+        library.recordHeard(track("a"), 60_000)
+        library.recordHeard(track("a"), 30_000)
+        library.recordListen(track("a"), completed = true, skipped = false)
+        library.recordListen(track("b"), completed = false, skipped = true)
+        now = at("2027-01-05")
+        library.recordHeard(track("b"), 10_000)
+
+        val (january, december) = library.months.value
+        assertEquals(java.time.YearMonth.of(2026, 12), december.month)
+        assertEquals(90_000L, december.heardMs)
+        assertEquals(java.time.LocalDate.of(2026, 12, 22), december.since)
+        assertEquals(MonthTrack(track("a"), 90_000, 1), december.tracks.getValue("a"))
+        assertEquals(1, december.tracks.size)
+        assertEquals(java.time.LocalDate.of(2027, 1, 1), january.since)
+        library.flush()
+        assertEquals(library.months.value, Library(file).months.value)
+    }
+
     @Test
     fun playlistsSurviveRestart() {
         val file = tempFile()

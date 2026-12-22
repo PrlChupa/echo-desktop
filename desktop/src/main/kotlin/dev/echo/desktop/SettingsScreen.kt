@@ -217,6 +217,17 @@ fun SettingsScreen(bottomInset: Dp = 0.dp, player: Player? = null) {
                         )
                     }
                     Hairline()
+                    SettingRow(S.playerStyle, S.playerStyleHint) {
+                        SegmentedControl(
+                            options = PlayerStyle.entries,
+                            selected = PlayerLook.style,
+                            label = { if (it == PlayerStyle.Vinyl) S.playerVinyl else S.playerClassic },
+                            onSelect = { PlayerLook.style = it },
+                            modifier = Modifier.width(240.dp),
+                            tag = "player-style",
+                        )
+                    }
+                    Hairline()
                     SettingRow(S.miniPlayer, S.miniPlayerHint) {
                         SegmentedControl(
                             options = MiniPlayer.entries,

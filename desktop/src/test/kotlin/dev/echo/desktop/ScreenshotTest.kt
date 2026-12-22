@@ -242,6 +242,101 @@ class ScreenshotTest {
         }
     }
 
+    /** The record with a cover on it, in both themes: how it looks, its arc and the button that switches back. */
+    @Test
+    fun vinyl() = runDesktopComposeUiTest(1456, 860) {
+        val cover = File(dir, "cover.png")
+        java.awt.image.BufferedImage(600, 600, java.awt.image.BufferedImage.TYPE_INT_RGB).apply {
+            createGraphics().apply {
+                paint = java.awt.GradientPaint(0f, 0f, java.awt.Color(0x20, 0x20, 0x28), 600f, 600f, java.awt.Color(0xC8, 0xB0, 0x90))
+                fillRect(0, 0, 600, 600)
+                color = java.awt.Color(0xF0, 0xF0, 0xF0)
+                fillOval(330, 90, 170, 170)
+                dispose()
+            }
+            ImageIO.write(this, "png", cover)
+        }
+        val lines = listOf("Waiting in a car", "Waiting for a ride in the dark", "The night city grows", "Look and see her eyes, they glow", "Waiting in a car", "Drinking in the lounge", "Following the neon signs")
+        LyricsSource.store = LyricsStore(
+            LyricsCache(File(dir, "lyrics")),
+            fetch = { Lyrics.Synced(lines.mapIndexed { i, l -> LyricLine(16_000L + i * 4_500, l) }) },
+            scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Unconfined),
+        )
+        SmokeTexture.get()
+        val tracks = tracks.map { it.copy(thumbnail = cover.toURI().toString()) }
+        try {
+            setContent { App(library, player, Wave(library)) }
+            runOnIdle { player.play(tracks[0], tracks) }
+            onNodeWithContentDescription("Открыть плеер").performClick()
+            mainClock.advanceTimeBy(800)
+            onNodeWithTag("player-style").performClick()
+            runOnIdle { player.seek(26_000) }
+            mainClock.advanceTimeBy(1500)
+            waitForIdle()
+            Thread.sleep(700)
+            mainClock.advanceTimeBy(500)
+            onNodeWithTag("vinyl").assertExists()
+            shot("30-vinyl")
+            // The arc is a time bar: its middle is the middle of the track.
+            onNodeWithTag("time-arc").performMouseInput {
+                val r = minOf(height * 0.56f, width * 0.36f)
+                val middle = androidx.compose.ui.geometry.Offset(r * 0.32f + r + 28f, height / 2f)
+                moveTo(middle + androidx.compose.ui.geometry.Offset(-2f, 60f)); press(); moveTo(middle)
+            }
+            mainClock.advanceTimeBy(400)
+            shot("31-vinyl-scrub")
+            onNodeWithTag("time-arc").performMouseInput { release() }
+            mainClock.advanceTimeBy(400)
+            runOnIdle { player.state.value.let { org.junit.Assert.assertEquals(it.lengthMs / 2f, it.positionMs.toFloat(), 4_000f) } }
+            onNodeWithTag("sleep").performClick()
+            mainClock.advanceTimeBy(400)
+            onNodeWithTag("sleep-30").performClick()
+            mainClock.advanceTimeBy(400)
+            org.junit.Assert.assertTrue(onAllNodes(hasTestTag("sleep-left")).fetchSemanticsNodes().isNotEmpty())
+            runOnIdle { Ink.mode = ThemeMode.Light }
+            mainClock.advanceTimeBy(600)
+            shot("32-vinyl-light")
+            onNodeWithTag("player-style").performClick()
+            mainClock.advanceTimeBy(800)
+            onNodeWithTag("vinyl").assertDoesNotExist()
+        } finally {
+            player.sleep.cancel()
+            Ink.mode = ThemeMode.Dark
+            PlayerLook.style = PlayerStyle.Classic
+            LyricsSource.store = null
+        }
+    }
+
+    /** The month from the profile, an artist from the month, and "back" the same way out. */
+    @Test
+    fun recapAndArtist() = runDesktopComposeUiTest(1400, 960) {
+        tracks.forEachIndexed { i, t ->
+            library.recordHeard(t, 3_000_000L / (i + 1))
+            library.recordListen(t, completed = true, skipped = false)
+        }
+        val catalog = Catalog { url ->
+            when {
+                "/search/artist" in url -> """{"data":[{"id":1,"name":"M83","nb_fan":5}]}"""
+                "/albums" in url -> """{"data":[{"id":10,"title":"Hurry Up, We're Dreaming","release_date":"2011-10-18","record_type":"album"}]}"""
+                else -> """{"data":[]}"""
+            }
+        }
+        setContent { App(library, player, Wave(library), catalog = catalog) }
+        onNodeWithTag("nav-profile").performClick()
+        mainClock.advanceTimeBy(500)
+        shot("33-profile")
+        onNodeWithTag("open-recap").performClick()
+        mainClock.advanceTimeBy(1500)
+        shot("34-recap")
+        onAllNodes(hasTestTag("recap-artist"))[0].performClick()
+        mainClock.advanceTimeBy(500)
+        waitUntil(timeoutMillis = 30_000) { onAllNodes(hasTestTag("album")).fetchSemanticsNodes().isNotEmpty() }
+        shot("35-artist")
+        onNodeWithContentDescription("Назад").performClick()
+        mainClock.advanceTimeBy(800)
+        onNodeWithTag("recap-time").assertExists()
+    }
+
     @Test
     fun islandShowsArtistNotLyrics() = runDesktopComposeUiTest(440, 200) {
         LyricsSource.store = LyricsStore(

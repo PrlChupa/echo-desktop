@@ -94,14 +94,15 @@ fun FullPlayer(
     onAddToPlaylist: () -> Unit,
     onOpenQueue: () -> Unit,
     waveFrom: Track? = null,
+    onOpenArtist: ((Track) -> Unit)? = null,
 ) {
     val track = state.current
     if (track == null) {
         if (sheet.isOpen) sheet.close()
         return
     }
-    // Like Apple Music: the cover steps back while paused and springs forward on play.
-    val artScale by animateFloatAsState(if (state.playing || state.loading) 1f else 0.86f, Motion.lively(), label = "art")
+    val subtitle = state.error ?: if (state.endless) endlessSubtitle(waveFrom, track.artist) else track.artist
+    val onArtist = onOpenArtist?.takeIf { state.error == null }?.let { open -> { open(track) } }
 
     Box(
         Modifier
@@ -115,6 +116,63 @@ fun FullPlayer(
                 onDragStopped = { velocity -> sheet.settle(velocity) },
             ),
     ) {
+        AnimatedContent(
+            targetState = PlayerLook.style,
+            transitionSpec = { fadeIn(Motion.smooth()) togetherWith fadeOut(Motion.smooth()) },
+            label = "playerStyle",
+        ) { style ->
+            when (style) {
+                PlayerStyle.Vinyl -> VinylPlayer(
+                    track, state, player, subtitle, isFavorite, onToggleFavorite,
+                    onArtist = onArtist,
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        IconAction(AppIcons.PlaylistAdd, S.addToPlaylist, size = 44.dp, iconSize = 22.dp, onClick = onAddToPlaylist)
+                        SleepButton(player, size = 44.dp, iconSize = 22.dp)
+                        IconAction(AppIcons.Queue, S.queue, size = 44.dp, iconSize = 22.dp, onClick = onOpenQueue)
+                        VolumeControl(state.volume, player, sliderWidth = 140.dp, big = true)
+                    }
+                }
+                PlayerStyle.Classic -> ClassicPlayer(
+                    track, state, player, subtitle, isFavorite, onToggleFavorite, onAddToPlaylist, onOpenQueue, onArtist,
+                )
+            }
+        }
+
+        IconAction(
+            AppIcons.ChevronDown, S.collapse,
+            modifier = Modifier.align(Alignment.TopStart).padding(20.dp),
+            size = 44.dp, iconSize = 28.dp, tint = Ink.Text,
+        ) { sheet.close() }
+        IconAction(
+            if (PlayerLook.style == PlayerStyle.Vinyl) AppIcons.Album else AppIcons.Vinyl,
+            if (PlayerLook.style == PlayerStyle.Vinyl) S.playerClassic else S.playerVinyl,
+            modifier = Modifier.align(Alignment.TopEnd).padding(20.dp).testTag("player-style"),
+            size = 44.dp, iconSize = 24.dp, tint = Ink.Text,
+        ) { PlayerLook.style = if (PlayerLook.style == PlayerStyle.Vinyl) PlayerStyle.Classic else PlayerStyle.Vinyl }
+    }
+}
+
+/** The cover as a square with everything beside it, in the cover's own grey light. */
+@Composable
+private fun ClassicPlayer(
+    track: Track,
+    state: PlayerState,
+    player: Player,
+    subtitle: String,
+    isFavorite: Boolean,
+    onToggleFavorite: () -> Unit,
+    onAddToPlaylist: () -> Unit,
+    onOpenQueue: () -> Unit,
+    onArtist: (() -> Unit)?,
+) {
+    // Like Apple Music: the cover steps back while paused and springs forward on play.
+    val artScale by animateFloatAsState(if (state.playing || state.loading) 1f else 0.86f, Motion.lively(), label = "art")
+    Box(Modifier.fillMaxSize()) {
         // Ambient light: the cover itself, blurred far out, in grey.
         AsyncImage(
             model = track.thumbnail,
@@ -131,12 +189,6 @@ fun FullPlayer(
                 .fillMaxSize()
                 .background(Brush.verticalGradient(listOf(Ink.Background.copy(alpha = 0.3f), Ink.Background.copy(alpha = 0.85f)))),
         )
-
-        IconAction(
-            AppIcons.ChevronDown, S.collapse,
-            modifier = Modifier.align(Alignment.TopStart).padding(20.dp),
-            size = 44.dp, iconSize = 28.dp, tint = Ink.Text,
-        ) { sheet.close() }
 
         BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 64.dp, vertical = 72.dp), contentAlignment = Alignment.Center) {
             val art = minOf(maxHeight, maxWidth * 0.45f, 560.dp)
@@ -178,7 +230,8 @@ fun FullPlayer(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         NowPlayingText(
                             track,
-                            subtitle = state.error ?: if (state.endless) endlessSubtitle(waveFrom, track.artist) else track.artist,
+                            subtitle = subtitle,
+                            onArtist = onArtist,
                             big = true,
                             modifier = Modifier.weight(1f),
                         )
@@ -189,15 +242,14 @@ fun FullPlayer(
                     Spacer(Modifier.height(20.dp))
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Transport(state, player, big = true) }
                     Spacer(Modifier.height(24.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally)) {
                         IconAction(AppIcons.PlaylistAdd, S.addToPlaylist, size = 44.dp, iconSize = 22.dp, onClick = onAddToPlaylist)
-                        Spacer(Modifier.width(24.dp))
                         IconAction(
                             AppIcons.Lyrics, S.lyrics, size = 44.dp, iconSize = 22.dp,
                             tint = if (LyricsView.shown) Ink.Text else Ink.Muted,
                             modifier = Modifier.testTag("lyrics-toggle"),
                         ) { LyricsView.shown = !LyricsView.shown }
-                        Spacer(Modifier.width(24.dp))
+                        SleepButton(player, size = 44.dp, iconSize = 22.dp)
                         IconAction(AppIcons.Queue, S.queue, size = 44.dp, iconSize = 22.dp, onClick = onOpenQueue)
                     }
                     Spacer(Modifier.height(20.dp))

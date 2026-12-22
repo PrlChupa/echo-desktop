@@ -45,6 +45,44 @@ class PlayerPlaybackTest {
         return Track(id, "Песня $id", "Артист", seconds.toLong(), null)
     }
 
+    /** The timer "at the end of the track" stops there, whatever repeat or crossfade say, and only once. */
+    @Test
+    fun sleepAtTheEndOfTheTrack() {
+        val a = track("a", 4)
+        val b = track("b", 4)
+        player.crossfadeMs = 2_000
+        player.setRepeat(Repeat.All)
+        val heard = mutableListOf<Pair<String, Long>>()
+        player.onHeard = { t, ms -> synchronized(heard) { heard += t.id to ms } }
+        player.play(a, listOf(a, b))
+        waitFor("заиграл") { player.state.value.playing }
+        player.sleep.atEndOfTrack()
+        waitFor("остановился") { player.sleep.state.value == SleepState.Off && !player.state.value.playing }
+        Thread.sleep(1500)
+        assertEquals("a", player.state.value.current?.id)
+        assertEquals(false, player.state.value.playing)
+        val (id, ms) = synchronized(heard) { heard.single() }
+        assertEquals("a", id)
+        assertTrue("засчитано $ms мс из 4000", ms in 2500..4500)
+        // Used up: started again, it goes on to the next one as usual.
+        player.toggle()
+        waitFor("следующий") { player.state.value.current?.id == "b" }
+    }
+
+    /** After the chosen time the music pauses where it is, and the volume is what it was. */
+    @Test
+    fun sleepAfterAWhile() {
+        val a = track("a")
+        player.setVolume(70)
+        player.play(a, listOf(a))
+        waitFor("заиграл") { player.state.value.playing }
+        player.sleep.start(0)
+        waitFor("пауза") { player.sleep.state.value == SleepState.Off }
+        assertEquals(false, player.state.value.playing)
+        assertEquals(70, player.state.value.volume)
+        assertTrue(player.state.value.positionMs > 3_000)
+    }
+
     @Test
     fun endlessQueueGrowsAndSkipsAreReported() {
         val (a, b, c) = listOf(track("a"), track("b"), track("c"))

@@ -270,6 +270,30 @@ object RuStrings : Strings() {
     override val importOpen = "Открыть"
     override val importClose = "Готово"
     // endregion import
+    // region player looks, sleep timer, artists, month
+    override val playerStyle = "Вид плеера"
+    override val playerStyleHint = "Как выглядит плеер на весь экран"
+    override val playerClassic = "Обложка"
+    override val playerVinyl = "Винил"
+    override val sleepTimer = "Таймер сна"
+    override val sleepEndOfTrack = "В конце трека"
+    override val sleepOff = "Выключить таймер"
+    override val goToArtist = "К исполнителю"
+    override val artistPopular = "Популярное"
+    override val artistAlbums = "Альбомы"
+    override val artistSingles = "Синглы"
+    override val artistNotFound = "Не получилось найти этого исполнителя"
+    override val artistSearching = "Ищу песни…"
+    override val recap = "Итоги месяца"
+    override val recapHint = "Сколько ты слушаешь и кого чаще всего"
+    override val recapEmpty = "Здесь появятся итоги, когда ты что-нибудь послушаешь"
+    override val recapTopArtists = "Чаще всего в наушниках"
+    override val recapTopSongs = "Песни месяца"
+    override val recapNow = "Месяц ещё идёт"
+    override fun sleepMinutes(n: Int) = "$n мин"
+    override fun hoursMinutes(h: Long, m: Long) = if (h > 0) "$h ч $m мин" else "$m мин"
+    override fun recapSince(date: String) = "Считаю с $date"
+    // endregion player looks
     override fun tracks(n: Int): String {
         val word = when {
             n % 100 in 11..14 -> "треков"

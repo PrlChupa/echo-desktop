@@ -33,6 +33,14 @@ class Settings(private val file: File) {
             save()
         }
 
+    /** The full player's look: the cover as it is until the record is picked. */
+    var playerStyle: PlayerStyle
+        get() = PlayerStyle.entries.find { it.name == props.getProperty("playerStyle") } ?: PlayerStyle.Classic
+        set(value) {
+            props.setProperty("playerStyle", value.name)
+            save()
+        }
+
     /** The interface language; until one is picked, the system's. */
     var language: Language
         get() = Language.of(props.getProperty("language")) ?: Language.ofSystem()

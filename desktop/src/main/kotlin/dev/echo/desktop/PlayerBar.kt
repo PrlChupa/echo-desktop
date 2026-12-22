@@ -34,6 +34,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -88,6 +89,7 @@ fun PlayerBar(
     modifier: Modifier = Modifier,
     /** The track an endless queue grows from ("Волна по треку"); null for "Моя волна". */
     waveFrom: Track? = null,
+    onOpenArtist: (() -> Unit)? = null,
 ) {
     val track = state.current ?: return
     Row(
@@ -122,6 +124,7 @@ fun PlayerBar(
                         else -> track.artist
                     },
                     big = false,
+                    onArtist = onOpenArtist?.takeIf { state.error == null },
                     modifier = Modifier.widthIn(max = 280.dp),
                 )
             }
@@ -137,6 +140,10 @@ fun PlayerBar(
 
         // Right: where the track goes next.
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+            if (player.sleep.state.collectAsState().value != SleepState.Off) {
+                SleepButton(player)
+                Spacer(Modifier.width(4.dp))
+            }
             VolumeControl(state.volume, player, sliderWidth = 96.dp)
             Spacer(Modifier.width(12.dp))
             IconAction(AppIcons.PlaylistAdd, S.addToPlaylist, onClick = onAddToPlaylist)
@@ -227,7 +234,14 @@ fun endlessSubtitle(waveFrom: Track?, artist: String): String =
 
 /** Title and subtitle that roll to the next track instead of blinking. */
 @Composable
-fun NowPlayingText(track: Track, subtitle: String, big: Boolean, modifier: Modifier = Modifier) {
+fun NowPlayingText(
+    track: Track,
+    subtitle: String,
+    big: Boolean,
+    modifier: Modifier = Modifier,
+    /** A click on the line under the title opens the artist. */
+    onArtist: (() -> Unit)? = null,
+) {
     AnimatedContent(
         targetState = track,
         contentKey = { it.id },
@@ -238,6 +252,7 @@ fun NowPlayingText(track: Track, subtitle: String, big: Boolean, modifier: Modif
         label = "nowPlaying",
         modifier = modifier,
     ) { t ->
+        val source = remember { MutableInteractionSource() }
         Column {
             Text(
                 t.title,
@@ -250,9 +265,10 @@ fun NowPlayingText(track: Track, subtitle: String, big: Boolean, modifier: Modif
             Text(
                 subtitle,
                 style = if (big) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
-                color = Ink.Muted,
+                color = if (onArtist != null && source.hovered()) Ink.Text else Ink.Muted,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = if (onArtist != null) Modifier.tappable(pressed = 0.98f, source = source, onClick = onArtist).testTag("open-artist") else Modifier,
             )
         }
     }
@@ -286,43 +302,14 @@ fun FavoriteButton(isFavorite: Boolean, onToggle: () -> Unit, size: Dp = 36.dp, 
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun TimeScrubber(state: PlayerState, player: Player, compact: Boolean) {
-    var preview by remember { mutableStateOf<Float?>(null) }
     val length = state.lengthMs.coerceAtLeast(1)
-    val scrub = LocalScrub.current
-    val onPreview: (Float?) -> Unit = {
-        if (scrub.preview == null && it != null) scrub.fromMs = state.positionMs
-        scrub.lengthMs = length
-        scrub.preview = it
-        preview = it
-    }
-    val shown = preview?.let { (it * length).toLong() } ?: state.positionMs
+    val seek = rememberSeekPreview(state)
+    val onPreview: (Float?) -> Unit = seek::show
+    val shown = seek.preview?.let { (it * length).toLong() } ?: state.positionMs
     val time = MaterialTheme.typography.labelSmall.merge(Figures)
-    // The mouse wheel over the bar steps through the track, like it steps the volume: up is
-    // forward, down is back, 5 seconds a notch. The time shows large for a moment, as it does
-    // while dragging; quick notches add up from where the last one landed.
-    var wheelAt by remember { mutableStateOf<Long?>(null) }
-    var wheelTouch by remember { mutableStateOf(0) }
-    val current by rememberUpdatedState(state)
-    LaunchedEffect(wheelTouch) {
-        if (wheelAt == null) return@LaunchedEffect
-        delay(WHEEL_SEEK_LINGER_MS)
-        wheelAt = null
-        onPreview(null)
-    }
     val wheel = Modifier.onPointerEvent(PointerEventType.Scroll) { event ->
         val dy = event.changes.firstOrNull()?.scrollDelta?.y ?: 0f
-        val s = current
-        if (dy == 0f || s.lengthMs <= 0 || s.current == null) return@onPointerEvent
-        val from = wheelAt ?: s.positionMs
-        // A fast spin can arrive as one event of several notches: each still counts.
-        val notches = kotlin.math.round(dy).toInt().takeIf { it != 0 } ?: (if (dy > 0) 1 else -1)
-        val to = (from - notches * WHEEL_SEEK_MS).coerceIn(0L, (s.lengthMs - 1_000).coerceAtLeast(0L))
-        if (wheelAt == null) scrub.fromMs = s.positionMs
-        wheelAt = to
-        onPreview(to.toFloat() / s.lengthMs)
-        player.seek(to)
-        wheelTouch++
-        event.changes.forEach { it.consume() }
+        if (seek.wheel(player, dy)) event.changes.forEach { it.consume() }
     }
     if (compact) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -352,6 +339,61 @@ fun TimeScrubber(state: PlayerState, player: Player, compact: Boolean) {
             }
         }
     }
+}
+
+/**
+ * Where a time control is being taken to, shown large over the page (see [ScrubState]): the
+ * straight bar and the arc around the record share it.
+ */
+internal class SeekPreview(private val scrub: ScrubState, private val state: () -> PlayerState) {
+    var preview by mutableStateOf<Float?>(null)
+        private set
+    /** Where the wheel has got to; null while it's still. */
+    var wheelAt by mutableStateOf<Long?>(null)
+    /** Bumped on every notch, so the hide timer starts over. */
+    var wheelTouch by mutableStateOf(0)
+
+    fun show(at: Float?) {
+        val s = state()
+        if (scrub.preview == null && at != null) scrub.fromMs = s.positionMs
+        scrub.lengthMs = s.lengthMs.coerceAtLeast(1)
+        scrub.preview = at
+        preview = at
+    }
+
+    /**
+     * The mouse wheel steps through the track, like it steps the volume: up is forward, down is
+     * back, 5 seconds a notch. The time shows large for a moment, as it does while dragging;
+     * quick notches add up from where the last one landed. False: nothing to move.
+     */
+    fun wheel(player: Player, dy: Float): Boolean {
+        val s = state()
+        if (dy == 0f || s.lengthMs <= 0 || s.current == null) return false
+        val from = wheelAt ?: s.positionMs
+        // A fast spin can arrive as one event of several notches: each still counts.
+        val notches = kotlin.math.round(dy).toInt().takeIf { it != 0 } ?: (if (dy > 0) 1 else -1)
+        val to = (from - notches * WHEEL_SEEK_MS).coerceIn(0L, (s.lengthMs - 1_000).coerceAtLeast(0L))
+        if (wheelAt == null) scrub.fromMs = s.positionMs
+        wheelAt = to
+        show(to.toFloat() / s.lengthMs)
+        player.seek(to)
+        wheelTouch++
+        return true
+    }
+}
+
+@Composable
+internal fun rememberSeekPreview(state: PlayerState): SeekPreview {
+    val scrub = LocalScrub.current
+    val current = rememberUpdatedState(state)
+    val seek = remember(scrub) { SeekPreview(scrub) { current.value } }
+    LaunchedEffect(seek.wheelTouch) {
+        if (seek.wheelAt == null) return@LaunchedEffect
+        delay(WHEEL_SEEK_LINGER_MS)
+        seek.wheelAt = null
+        seek.show(null)
+    }
+    return seek
 }
 
 /** One notch of the wheel over the time bar. */

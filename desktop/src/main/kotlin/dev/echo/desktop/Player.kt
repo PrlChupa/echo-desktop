@@ -17,8 +17,10 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import uk.co.caprica.vlcj.factory.MediaPlayerFactory
 import uk.co.caprica.vlcj.factory.discovery.NativeDiscovery
 import uk.co.caprica.vlcj.player.base.Equalizer
@@ -100,6 +102,15 @@ class Player private constructor(
      * one starts as the last one ends. Takes effect from the next track that starts.
      */
     @Volatile var crossfadeMs: Long = 0
+
+    /** Stops the music by itself after a while or at the end of the track. */
+    val sleep = SleepTimer(scope, quiet = ::fadeOutAndPause)
+
+    /** Listened to: how much of [Track] sounded before playback left it (pauses and jumps not counted). */
+    var onHeard: ((track: Track, ms: Long) -> Unit)? = null
+    /** What sounded of the track playing now, and where the last report left off. */
+    @Volatile private var heardMs = 0L
+    @Volatile private var heardAt = -1L
 
     /** Guards [pending] and [fade]. Never taken inside [native] or from VLC's callbacks. */
     private val fadeLock = Any()
@@ -189,6 +200,15 @@ class Player private constructor(
             // counts on from the last report by itself.
             override fun timeChanged(mediaPlayer: MediaPlayer, newTime: Long) {
                 if (mediaPlayer !== player) return
+                // Time that passed in small steps was heard; a jump was not.
+                val since = newTime - heardAt
+                if (heardAt >= 0 && since in 1..HEARD_STEP_MS) heardMs += since
+                heardAt = newTime
+                if (heardMs >= HEARD_REPORT_MS) {
+                    val ms = heardMs
+                    heardMs = 0
+                    _state.value.current?.let { onHeard?.invoke(it, ms) }
+                }
                 // Right after a seek the bar shows where it went: a report from before VLC got
                 // there would pull it back for a moment.
                 val target = seekTo
@@ -357,8 +377,12 @@ class Player private constructor(
     private fun reportLeave(auto: Boolean) {
         val s = _state.value
         val track = s.current ?: return
+        val heard = heardMs
+        heardMs = 0
+        heardAt = -1
         if (startedId != track.id) return
         startedId = null
+        if (heard > 0) onHeard?.invoke(track, heard)
         val length = s.lengthMs.takeIf { it > 0 } ?: (track.durationSec * 1000)
         val completed = auto || (length > 0 && s.positionMs >= length * 6 / 10)
         val skipped = !completed && s.positionMs < SKIP_MS
@@ -460,6 +484,7 @@ class Player private constructor(
 
     /** Where a track playing to its end goes next, when that's another track; null otherwise. */
     private fun naturalNext(s: PlayerState): Int? {
+        if (sleep.state.value == SleepState.EndOfTrack) return null // the music stops there
         val repeat = if (source != null) Repeat.Off else s.repeat
         return when {
             s.current == null || repeat == Repeat.One -> null
@@ -706,6 +731,27 @@ class Player private constructor(
         if (_state.value.playing) native { player.controls().setPause(true) }
     }
 
+    /** Quieter and quieter over [SLEEP_FADE_MS], then paused; the level is as it was afterwards. */
+    private suspend fun fadeOutAndPause() {
+        try {
+            val steps = (SLEEP_FADE_MS / FADE_TICK_MS).toInt()
+            for (i in 1..steps) {
+                val s = _state.value
+                if (!s.playing && !s.loading) return // paused by hand meanwhile
+                val level = (s.volume * (1f - i.toFloat() / steps)).toInt()
+                native { players.forEach { it.audio().setVolume(level) } }
+                delay(FADE_TICK_MS)
+            }
+            // A track still opening can't be paused: wait until it begins.
+            withTimeoutOrNull(SLEEP_OPEN_WAIT_MS) { _state.first { !it.loading } }
+            pause()
+            // The level goes back only once the sound has stopped, or its return would be heard.
+            withTimeoutOrNull(1_000) { _state.first { !it.playing } }
+        } finally {
+            native { players.forEach { it.audio().setVolume(_state.value.volume) } }
+        }
+    }
+
     fun toggle() {
         settle()
         val s = _state.value
@@ -724,6 +770,11 @@ class Player private constructor(
         val s = _state.value
         val repeat = if (source != null) Repeat.Off else s.repeat // an endless queue never repeats
         when {
+            auto && sleep.stopsHere() -> {
+                reportLeave(auto)
+                native { player.controls().stop() }
+                _state.update { it.copy(playing = false, loading = false, positionMs = 0) }
+            }
             auto && repeat == Repeat.One -> jump(s.queue, s.index, auto)
             s.index + 1 < s.queue.size -> jump(s.queue, s.index + 1, auto)
             repeat == Repeat.All && s.queue.isNotEmpty() -> jump(s.queue, 0, auto)
@@ -885,6 +936,13 @@ class Player private constructor(
         const val MIN_TAIL_MS = 300L
         /** How often the levels move during a fade. */
         const val FADE_TICK_MS = 40L
+        /** The sleep timer takes this long to go quiet. */
+        const val SLEEP_FADE_MS = 6_000L
+        const val SLEEP_OPEN_WAIT_MS = 20_000L
+        /** Listening is reported this often, so a long mix counts even if the computer loses power. */
+        const val HEARD_REPORT_MS = 60_000L
+        /** Reports of the time further apart than this are a jump, not listening. */
+        const val HEARD_STEP_MS = 3_000L
 
         /** Null when libVLC was not found on this computer. [muted] is for tests. */
         fun create(muted: Boolean = false, resolve: (String) -> String = { YouTube.audioUrl(it, whole = true) }): Player? {

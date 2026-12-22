@@ -269,6 +269,30 @@ object UkStrings : Strings() {
     override val importOpen = "Відкрити"
     override val importClose = "Готово"
     // endregion import
+    // region player looks, sleep timer, artists, month
+    override val playerStyle = "Вигляд плеєра"
+    override val playerStyleHint = "Як виглядає плеєр на весь екран"
+    override val playerClassic = "Обкладинка"
+    override val playerVinyl = "Вініл"
+    override val sleepTimer = "Таймер сну"
+    override val sleepEndOfTrack = "Наприкінці треку"
+    override val sleepOff = "Вимкнути таймер"
+    override val goToArtist = "До виконавця"
+    override val artistPopular = "Популярне"
+    override val artistAlbums = "Альбоми"
+    override val artistSingles = "Сингли"
+    override val artistNotFound = "Не вдалося знайти цього виконавця"
+    override val artistSearching = "Шукаю пісні…"
+    override val recap = "Підсумки місяця"
+    override val recapHint = "Скільки ти слухаєш і кого найчастіше"
+    override val recapEmpty = "Тут зʼявляться підсумки, коли ти щось послухаєш"
+    override val recapTopArtists = "Найчастіше у тебе"
+    override val recapTopSongs = "Пісні місяця"
+    override val recapNow = "Місяць ще триває"
+    override fun sleepMinutes(n: Int) = "$n хв"
+    override fun hoursMinutes(h: Long, m: Long) = if (h > 0) "$h год $m хв" else "$m хв"
+    override fun recapSince(date: String) = "Рахую з $date"
+    // endregion player looks
     override fun tracks(n: Int): String {
         val word = when {
             n % 100 in 11..14 -> "треків"

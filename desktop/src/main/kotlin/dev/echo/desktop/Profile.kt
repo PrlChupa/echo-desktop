@@ -468,7 +468,11 @@ internal fun listening(stats: Collection<PlayStat>, top: Int = 3): Listening {
 
 /** Your profile: avatar, name, what you listen to, and the account. */
 @Composable
-fun ProfileScreen(library: Library, bottomInset: Dp = 0.dp, cloud: CloudSync? = null, login: Login? = null) {
+fun ProfileScreen(
+    library: Library, bottomInset: Dp = 0.dp, cloud: CloudSync? = null, login: Login? = null,
+    onRecap: () -> Unit = {},
+    onArtist: (String) -> Unit = {},
+) {
     val scroll = rememberScrollState()
     Box(Modifier.fillMaxSize()) {
         Column(
@@ -484,7 +488,7 @@ fun ProfileScreen(library: Library, bottomInset: Dp = 0.dp, cloud: CloudSync? = 
                 Identity()
 
                 Spacer(Modifier.height(36.dp))
-                YourMusic(library)
+                YourMusic(library, onRecap, onArtist)
 
                 if (cloud != null && login != null) {
                     Spacer(Modifier.height(28.dp))
@@ -589,7 +593,7 @@ private fun NameField(focus: FocusManager) {
 
 /** How much you listen, one big figure, and whom you play most. */
 @Composable
-private fun YourMusic(library: Library) {
+private fun YourMusic(library: Library, onRecap: () -> Unit, onArtist: (String) -> Unit) {
     val stats by library.stats.collectAsState()
     val summary = remember(stats) { listening(stats.values) }
     ProfileGroup(S.profileYourMusic) {
@@ -612,6 +616,8 @@ private fun YourMusic(library: Library) {
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.alignByBaseline(),
             )
+            Spacer(Modifier.weight(1f))
+            CapsuleButton(S.recap, modifier = Modifier.align(Alignment.CenterVertically).testTag("open-recap"), onClick = onRecap)
         }
         Box(Modifier.padding(horizontal = 20.dp).fillMaxWidth().height(1.dp).background(Ink.Hairline))
         Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp)) {
@@ -627,7 +633,7 @@ private fun YourMusic(library: Library) {
             } else {
                 summary.topArtists.forEachIndexed { i, (artist, plays) ->
                     Row(
-                        Modifier.fillMaxWidth().height(36.dp).testTag("profile-artist"),
+                        Modifier.fillMaxWidth().height(36.dp).tappable(pressed = 0.99f) { onArtist(artist) }.testTag("profile-artist"),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(

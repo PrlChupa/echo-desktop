@@ -91,6 +91,8 @@ fun CollectionScreen(
     subtitle: String? = null,
     /** In place of the collage, drawn at the size given (a mix brings its own cover). */
     cover: (@Composable (size: Dp) -> Unit)? = null,
+    /** Said in place of the tracks while there are none. */
+    emptyNote: String = S.empty,
 ) {
     val list = rememberLazyListState()
     // The order on screen: while a row is being dragged it runs ahead of the library, which
@@ -147,7 +149,7 @@ fun CollectionScreen(
                         }
                     }
                     if (tracks.isEmpty()) {
-                        Text(S.empty, style = MaterialTheme.typography.bodyMedium, color = Ink.Faint)
+                        Text(emptyNote, style = MaterialTheme.typography.bodyMedium, color = Ink.Faint)
                     }
                 }
             }
