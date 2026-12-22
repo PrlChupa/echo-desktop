@@ -17,6 +17,23 @@ import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazePerformanceMode
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.blur.HazeBlurStyle
+import dev.chrisbanes.haze.blur.HazeColorEffect
+import dev.chrisbanes.haze.blur.hazeBlur
+
+/**
+ * Frosted: titles scroll by right under the bar's own text, so they must melt into soft light.
+ * On light the blur is smaller, or a white page under white glass would leave no glass to see.
+ */
+private fun frostOf(p: Palette) = HazeBlurStyle {
+    blurRadius(if (p.light) 20.dp else 28.dp)
+    backgroundColor(p.background)
+    colorEffects(listOf(HazeColorEffect.tint(p.glassTint)))
+    noiseFactor(0.03f)
+}
 
 /**
  * The outer edge. On dark it is light catching the top edge and fading down; on light it is the
@@ -45,19 +62,25 @@ private fun sheenOf(p: Palette) = Brush.verticalGradient(
 )
 
 /**
- * Clear glass: no blur, what lies underneath stays sharp and shows through a thin tint, enough
+ * Clear glass, or frosted over [frost] (the content to blur). Clear: what lies underneath stays sharp and shows through a thin tint, enough
  * for the text on it to read over a bright cover. [rim] draws the bright edge; bars that touch
  * the window edge skip it. Light graphics use the dense pane instead.
  * The mouse never passes through it to what lies underneath.
  */
 @Composable
-fun Modifier.glass(shape: Shape = RectangleShape, rim: Boolean = true): Modifier {
+fun Modifier.glass(shape: Shape = RectangleShape, rim: Boolean = true, frost: HazeState? = null): Modifier {
     val palette = Ink.palette
     val rimBrush = remember(palette) { rimOf(palette) }
     val sheen = remember(palette) { sheenOf(palette) }
     val highlight = remember(palette) { highlightOf(palette) }
-    val lit = clip(shape)
-        .background(if (Graphics.lite) palette.glassSolid else palette.glassTint)
+    val style = remember(palette) { frostOf(palette) }
+    val pane = when {
+        Graphics.lite -> clip(shape).background(palette.glassSolid)
+        // Balanced blurs a smaller copy and scales it up: it looks the same and costs a fraction.
+        frost != null -> clip(shape).hazeBlur(input = HazeInput.Sources(frost), style = style, performanceMode = HazePerformanceMode.Balanced)
+        else -> clip(shape).background(palette.glassTint)
+    }
+    val lit = pane
         .background(sheen)
         .drawWithCache {
             // A second, inner outline, one step in from the edge: the light inside the glass.

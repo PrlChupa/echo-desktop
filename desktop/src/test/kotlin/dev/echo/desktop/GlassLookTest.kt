@@ -26,6 +26,9 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.fillMaxWidth
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -113,4 +116,37 @@ class GlassLookTest {
     @Test fun light() = look("41-glass-light", ThemeMode.Light, lite = false)
     @Test fun darkLite() = look("42-glass-dark-lite", ThemeMode.Dark, lite = true)
     @Test fun lightLite() = look("43-glass-light-lite", ThemeMode.Light, lite = true)
+
+    /** The player bar over a list: rows of text underneath melt into an even tone. */
+    private fun frosted(name: String, mode: ThemeMode) = runDesktopComposeUiTest(960, 200) {
+        Ink.mode = mode
+        setContent {
+            EchoTheme {
+                val page = rememberHazeState()
+                Box(Modifier.fillMaxSize().background(Ink.Background)) {
+                    Column(Modifier.fillMaxSize().hazeSource(page)) {
+                        repeat(10) { Text("порезы на руках speed up FORTUNA 812 and elox1m ".repeat(3), style = MaterialTheme.typography.titleSmall, color = Ink.Text, maxLines = 1) }
+                    }
+                    Row(
+                        Modifier.align(Alignment.Center).padding(horizontal = 12.dp).height(72.dp).fillMaxWidth()
+                            .glass(RoundedCornerShape(36.dp), frost = page),
+                    ) {}
+                }
+            }
+        }
+        val img = onAllNodes(isRoot())[0].captureToImage().toAwtImage()
+        ImageIO.write(img, "png", File(File("build/screenshots").apply { mkdirs() }, "$name.png"))
+        val scale = img.width / 960.0
+        // Along the middle of the bar, where the light on the glass is the same all the way.
+        val tones = (200..700).map { lum(img.getRGB((it * scale).toInt(), (100 * scale).toInt())) }
+        val text = lum(Ink.Text.rgb())
+        println("$name: tones ${tones.min()}..${tones.max()}")
+        assertTrue("$name: the rows show through", contrast(tones.min(), tones.max()) < 1.25)
+        assertTrue("$name: text must read", tones.all { contrast(text, it) >= 7 })
+    }
+
+    @Test fun frostedDark() = frosted("44-frost-dark", ThemeMode.Dark)
+    @Test fun frostedLight() = frosted("45-frost-light", ThemeMode.Light)
+    @Test fun frostedOcean() = frosted("46-frost-ocean", ThemeMode.Ocean)
+    @Test fun frostedEmber() = frosted("47-frost-ember", ThemeMode.Ember)
 }

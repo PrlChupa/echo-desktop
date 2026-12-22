@@ -58,6 +58,8 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 import dev.echo.player.data.Library
 import dev.echo.player.data.Playlist
 import dev.echo.player.data.Track
@@ -309,10 +311,14 @@ fun App(
 
         VolumeAutoHide(scrub)
 
+        // What the player bar blurs. Light graphics have no blur, so nothing is recorded for it.
+        val page = rememberHazeState()
+        val frost = page.takeUnless { Graphics.lite }
+
         CompositionLocalProvider(LocalScrub provides scrub) {
             Box(Modifier.fillMaxSize().background(Ink.Background)) {
-                Backdrop()
-                Row(Modifier.fillMaxSize().scrubFocus()) {
+                Backdrop(frost)
+                Row(Modifier.fillMaxSize().scrubFocus().then(if (frost != null) Modifier.hazeSource(frost) else Modifier)) {
                     Sidebar(
                         screen = screen,
                         onSelect = { screen = it },
@@ -431,6 +437,7 @@ fun App(
 
                 state.current?.let { current ->
                     PlayerBar(
+                        frost = frost,
                         state = state,
                         player = player,
                         isFavorite = current.id in favoriteIds,

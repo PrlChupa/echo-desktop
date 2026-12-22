@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.asComposeImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -162,12 +163,13 @@ private fun backdropBitmap(): State<ImageBitmap?> {
 
 /** Your own picture behind the whole app, if you chose one in Settings; nothing otherwise. */
 @Composable
-fun Backdrop() {
+fun Backdrop(frost: dev.chrisbanes.haze.HazeState? = null) {
     val bitmap by backdropBitmap()
     val showing = bitmap != null
     SideEffect { BackdropImage.showing = showing }
     val light = Ink.palette.light
-    Box(Modifier.fillMaxSize()) {
+    // Under the player bar the picture blurs too: a source of its own, below the pages.
+    Box(Modifier.fillMaxSize().then(if (frost != null && showing) Modifier.hazeSource(frost, zIndex = -1f) else Modifier)) {
         Crossfade(bitmap, animationSpec = tween(450), label = "backdrop") { picture ->
             if (picture != null) {
                 Box(Modifier.fillMaxSize().testTag("backdrop")) {

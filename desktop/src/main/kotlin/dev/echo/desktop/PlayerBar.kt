@@ -74,7 +74,7 @@ val PlayerBarHeight = BarHeight + BarMargin * 2
 
 /**
  * A floating glass capsule over the bottom of the window, like the mini player on Android: the
- * page scrolls on underneath and shows through, sharp, under clear glass. The cover opens the full player.
+ * page scrolls on underneath and shows through, blurred. The cover opens the full player.
  */
 @Composable
 fun PlayerBar(
@@ -90,6 +90,8 @@ fun PlayerBar(
     /** The track an endless queue grows from ("Волна по треку"); null for "Моя волна". */
     waveFrom: Track? = null,
     onOpenArtist: (() -> Unit)? = null,
+    /** The page under the bar, to blur. */
+    frost: dev.chrisbanes.haze.HazeState? = null,
 ) {
     val track = state.current ?: return
     Row(
@@ -98,7 +100,7 @@ fun PlayerBar(
             .padding(BarMargin)
             .height(BarHeight)
             .shadow(24.dp, BarShape, ambientColor = Color.Black.copy(alpha = if (Ink.palette.light) 0.3f else 0.5f), spotColor = Color.Black.copy(alpha = if (Ink.palette.light) 0.3f else 0.5f))
-            .glass(BarShape)
+            .glass(BarShape, frost = frost)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
