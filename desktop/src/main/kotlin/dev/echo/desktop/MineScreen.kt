@@ -93,6 +93,8 @@ fun CollectionScreen(
     cover: (@Composable (size: Dp) -> Unit)? = null,
     /** Said in place of the tracks while there are none. */
     emptyNote: String = S.empty,
+    /** Rows listed but not playable yet: shown faint, without a menu. */
+    waiting: (Track) -> Boolean = { false },
 ) {
     val list = rememberLazyListState()
     // The order on screen: while a row is being dragged it runs ahead of the library, which
@@ -170,7 +172,7 @@ fun CollectionScreen(
                         }
                         .background(Ink.Raised.copy(alpha = lift), RoundedCornerShape(10.dp)),
                 ) {
-                    TrackRow(track, track.id == playingId, soundOn = soundOn, onClick = { onPlay(track, order) }) { close -> menu(track, close) }
+                    TrackRow(track, track.id == playingId, soundOn = soundOn, dimmed = waiting(track), onClick = { onPlay(track, order) }) { close -> if (waiting(track)) close() else menu(track, close) }
                 }
             }
         }

@@ -224,7 +224,7 @@ object EsStrings : Strings() {
     override val lyricsLoading = "Cargando la letra…"
     override val lyricsNotFound = "No se encontró la letra"
     override val lyricsInstrumental = "Instrumental"
-    override val lyricsSource = "Letra: LRCLIB"
+    override val lyricsSource = "Letra: LRCLIB, NetEase"
     // endregion lyrics
     // region backdrop
     override val backdropTitle = "Fondo"

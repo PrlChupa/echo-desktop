@@ -39,6 +39,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
@@ -577,6 +578,10 @@ private suspend fun loadHalftone(url: String): FloatArray? = runCatching {
 @Composable
 fun MixCover(index: Int, thumbnail: String?, size: Dp, corner: Dp = 12.dp, lit: Boolean = false) {
     val shape = RoundedCornerShape(corner)
+    // In a colour theme the print is in its colours; the dots are always the light part.
+    val palette = Ink.palette
+    val paper = if (!palette.colored) CoverInk else if (palette.light) lerp(palette.accent, Color.Black, 0.35f) else palette.raised
+    val dots = if (!palette.colored) Color.White else if (palette.light) palette.background else palette.accent
     val placeholder = remember(index) { placeholderTone(index) }
     var tone by remember(thumbnail) { mutableStateOf(thumbnail?.let { synchronized(halftones) { halftones[it] } }) }
     val arrive = remember(thumbnail) { Animatable(if (tone != null) 1f else 0f) }
@@ -589,7 +594,7 @@ fun MixCover(index: Int, thumbnail: String?, size: Dp, corner: Dp = 12.dp, lit: 
     }
     val glow by animateFloatAsState(if (lit) 1f else 0f, Motion.quick(), label = "mix-glow")
 
-    Box(Modifier.size(size).clip(shape).background(CoverInk).border(0.75.dp, Color.White.copy(alpha = 0.08f), shape)) {
+    Box(Modifier.size(size).clip(shape).background(paper).border(0.75.dp, Color.White.copy(alpha = 0.08f), shape)) {
         Canvas(Modifier.fillMaxSize()) {
             val pitch = this.size.width / GRID
             val maxRadius = pitch * 0.56f * (1f + 0.05f * glow)
@@ -604,7 +609,7 @@ fun MixCover(index: Int, thumbnail: String?, size: Dp, corner: Dp = 12.dp, lit: 
                     val radius = maxRadius * sqrt(v.coerceIn(0f, 1f))
                     if (radius < 0.35f) continue
                     drawCircle(
-                        Color.White.copy(alpha = alpha),
+                        dots.copy(alpha = alpha),
                         radius = radius,
                         center = Offset(dotX(r, c) * this.size.width, dotY(r) * this.size.height),
                     )
@@ -614,7 +619,7 @@ fun MixCover(index: Int, thumbnail: String?, size: Dp, corner: Dp = 12.dp, lit: 
             drawRect(
                 Brush.verticalGradient(
                     0.45f to Color.Transparent,
-                    1f to CoverInk.copy(alpha = 0.92f),
+                    1f to paper.copy(alpha = 0.92f),
                 ),
             )
             drawEchoMark(Offset(this.size.width * 0.075f, this.size.width * 0.075f), this.size.width * 0.12f)

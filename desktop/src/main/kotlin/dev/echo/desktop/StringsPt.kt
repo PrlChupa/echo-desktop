@@ -224,7 +224,7 @@ object PtStrings : Strings() {
     override val lyricsLoading = "Carregando a letra…"
     override val lyricsNotFound = "Letra não encontrada"
     override val lyricsInstrumental = "Instrumental"
-    override val lyricsSource = "Letra: LRCLIB"
+    override val lyricsSource = "Letra: LRCLIB, NetEase"
     // endregion lyrics
     // region backdrop
     override val backdropTitle = "Fundo"

@@ -99,12 +99,13 @@ fun App(
     cloud: dev.echo.player.sync.CloudSync? = null,
     login: Login? = null,
     catalog: Catalog? = null,
+    matches: MatchCache = MatchCache(null),
 ) {
     EchoTheme {
         val scope = rememberCoroutineScope()
         val search = remember { SearchState(scope, searchHistory) }
         val artists = remember {
-            Artists(scope, catalog ?: Catalog(http), search = { dev.echo.player.data.YouTube.search(it).tracks })
+            Artists(scope, catalog ?: Catalog(http), search = { dev.echo.player.data.YouTube.search(it).tracks }, known = matches)
         }
         /** The album playing while its songs are still being found: those that come later join the queue. */
         var albumPlaying by remember { mutableStateOf<Long?>(null) }

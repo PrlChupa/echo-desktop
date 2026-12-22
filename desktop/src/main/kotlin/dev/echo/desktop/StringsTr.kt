@@ -224,7 +224,7 @@ object TrStrings : Strings() {
     override val lyricsLoading = "Şarkı sözleri yükleniyor…"
     override val lyricsNotFound = "Şarkı sözü bulunamadı"
     override val lyricsInstrumental = "Enstrümantal"
-    override val lyricsSource = "Sözler: LRCLIB"
+    override val lyricsSource = "Sözler: LRCLIB, NetEase"
     // endregion lyrics
     // region backdrop
     override val backdropTitle = "Arka plan"

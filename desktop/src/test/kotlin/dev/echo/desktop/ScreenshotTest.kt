@@ -134,6 +134,10 @@ class ScreenshotTest {
             onNodeWithTag("nav-settings").performClick()
             mainClock.advanceTimeBy(800)
             shot("12-settings-dark")
+            onNodeWithTag("theme-Ocean").performClick()
+            mainClock.advanceTimeBy(800)
+            org.junit.Assert.assertEquals(ThemeMode.Ocean, Ink.mode)
+            shot("14-settings-ocean")
             onNodeWithTag("theme-1").performClick()
             mainClock.advanceTimeBy(800)
             shot("13-settings-light")
@@ -296,6 +300,12 @@ class ScreenshotTest {
             runOnIdle { Ink.mode = ThemeMode.Light }
             mainClock.advanceTimeBy(600)
             shot("32-vinyl-light")
+            for (mode in ThemeMode.entries.filter { it >= ThemeMode.Forest }) {
+                runOnIdle { Ink.mode = mode }
+                mainClock.advanceTimeBy(600)
+                shot("33-vinyl-${mode.name.lowercase()}")
+            }
+            runOnIdle { Ink.mode = ThemeMode.Light }
             onNodeWithTag("player-style").performClick()
             mainClock.advanceTimeBy(800)
             onNodeWithTag("vinyl").assertDoesNotExist()

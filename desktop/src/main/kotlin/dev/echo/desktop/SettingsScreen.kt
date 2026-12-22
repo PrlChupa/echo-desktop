@@ -32,6 +32,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -173,6 +174,44 @@ fun <T> SegmentedControl(
     }
 }
 
+/** The themes with a colour of their own, each as a small player: its ground, its text and its accent. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun ColorThemes() {
+    androidx.compose.foundation.layout.FlowRow(
+        Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        ThemeMode.entries.filter { it >= ThemeMode.Forest }.forEach { mode ->
+            val p = Ink.paletteOf(mode)
+            val chosen = Ink.mode == mode
+            Column(
+                Modifier.width(76.dp).testTag("theme-${mode.name}").tappable(pressed = 0.95f) { Ink.mode = mode },
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Canvas(
+                    Modifier.size(76.dp, 52.dp).clip(RoundedCornerShape(10.dp)).background(p.background)
+                        .border(if (chosen) 2.dp else 1.dp, if (chosen) Ink.Accent else Ink.Hairline, RoundedCornerShape(10.dp)),
+                ) {
+                    // The record at the left edge, two lines of text, the time.
+                    val r = 17.dp.toPx()
+                    val at = Offset(12.dp.toPx(), size.height / 2)
+                    drawCircle(p.accent, r, at)
+                    drawCircle(p.background, 3.dp.toPx(), at)
+                    fun line(y: Float, to: Float, color: Color) =
+                        drawLine(color, Offset(38.dp.toPx(), y.dp.toPx()), Offset(to.dp.toPx(), y.dp.toPx()), 3.dp.toPx(), StrokeCap.Round)
+                    line(18f, 62f, p.text)
+                    line(26f, 54f, p.faint)
+                    line(35f, 48f, p.accent)
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(themeName(mode), style = MaterialTheme.typography.bodySmall, color = if (chosen) Ink.Text else Ink.Muted, maxLines = 1)
+            }
+        }
+    }
+}
+
 /** Settings: the account, the theme, the language, and which Echo this is. */
 @Composable
 fun SettingsScreen(bottomInset: Dp = 0.dp, player: Player? = null) {
@@ -193,18 +232,13 @@ fun SettingsScreen(bottomInset: Dp = 0.dp, player: Player? = null) {
                         SegmentedControl(
                             options = listOf(ThemeMode.Dark, ThemeMode.Light, ThemeMode.System),
                             selected = Ink.mode,
-                            label = {
-                                when (it) {
-                                    ThemeMode.Dark -> S.themeDark
-                                    ThemeMode.Light -> S.themeLight
-                                    ThemeMode.System -> S.themeSystem
-                                }
-                            },
+                            label = { themeName(it) },
                             onSelect = { Ink.mode = it },
                             modifier = Modifier.width(360.dp),
                             tag = "theme",
                         )
                     }
+                    ColorThemes()
                     Hairline()
                     SettingRow(S.graphics, S.graphicsHint) {
                         SegmentedControl(

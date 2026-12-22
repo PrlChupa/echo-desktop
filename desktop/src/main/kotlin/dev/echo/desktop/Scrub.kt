@@ -191,7 +191,7 @@ private fun VolumeReadout(scrub: ScrubState) {
                 Canvas(Modifier.width(200.dp).height(6.dp)) {
                     val r = CornerRadius(size.height / 2)
                     drawRoundRect(Ink.Text.copy(alpha = 0.16f), cornerRadius = r)
-                    if (level > 0f) drawRoundRect(Ink.Text, size = Size(size.width * level, size.height), cornerRadius = r)
+                    if (level > 0f) drawRoundRect(Ink.Accent, size = Size(size.width * level, size.height), cornerRadius = r)
                 }
             }
         }

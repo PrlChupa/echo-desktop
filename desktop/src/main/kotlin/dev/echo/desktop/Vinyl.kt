@@ -187,13 +187,16 @@ private fun rememberSpin(turning: Boolean): Spin {
             val now = if (turning) androidx.compose.animation.core.withInfiniteAnimationFrameNanos { it } else withFrameNanos { it }
             if (last != 0L) spin.step(((now - last) / 1e9f).coerceIn(0f, 0.25f), turning)
             last = now
-            if (lite) delay(SPIN_FRAME_LITE_MS)
+            // A slow turn needs no more than 60–75 pictures a second: a fast monitor's other
+            // frames would only heat the computer.
+            delay(if (lite) SPIN_FRAME_LITE_MS else SPIN_FRAME_MS)
         }
     }
     return spin
 }
 
 private const val SPIN_FRAME_LITE_MS = 50L
+private const val SPIN_FRAME_MS = 9L
 
 /** The disc: black grooves around the cover, light resting on them, the spindle in the middle. */
 @Composable
@@ -335,9 +338,9 @@ private fun TimeArc(state: PlayerState, player: Player, centerX: Dp, centerY: Dp
             val box = Size(r * 2, r * 2)
             val stroke = Stroke(thickness.dp.toPx(), cap = StrokeCap.Round)
             drawArc(Ink.Text.copy(alpha = 0.2f), -ARC_HALF_DEG, 2 * ARC_HALF_DEG, false, topLeft, box, style = stroke)
-            drawArc(Ink.Text, ARC_HALF_DEG, -shown * 2 * ARC_HALF_DEG, false, topLeft, box, style = stroke)
+            drawArc(Ink.Accent, ARC_HALF_DEG, -shown * 2 * ARC_HALF_DEG, false, topLeft, box, style = stroke)
             val a = arcDegrees(shown) * PI.toFloat() / 180f
-            drawCircle(Ink.Text, knob.dp.toPx(), Offset(center.x + r * cos(a), center.y + r * sin(a)))
+            drawCircle(Ink.Accent, knob.dp.toPx(), Offset(center.x + r * cos(a), center.y + r * sin(a)))
         }
         val end = ARC_HALF_DEG * PI.toFloat() / 180f
         val x = centerX + radius * cos(end) - 12.dp
@@ -369,6 +372,11 @@ private fun Smoke(seed: String, seconds: () -> Float, modifier: Modifier) {
     val appear by animateFloatAsState(if (image != null) 1f else 0f, Motion.smooth(), label = "smoke")
     val start = remember(seed) { abs(seed.hashCode() % 1000).toFloat() }
     val light = Ink.palette.light
+    // White smoke on black; on the light theme the same smoke as shade; in a colour theme its own.
+    val palette = Ink.palette
+    val shade = remember(palette) {
+        if (palette.colored) androidx.compose.ui.graphics.ColorFilter.tint(palette.accent) else if (light) SmokeShade else null
+    }
     Canvas(modifier) {
         drawRect(Ink.Background)
         if (image == null) return@Canvas
@@ -386,8 +394,7 @@ private fun Smoke(seed: String, seconds: () -> Float, modifier: Modifier) {
                     image,
                     dstSize = IntSize(image.width, image.height),
                     alpha = alpha * appear,
-                    // White smoke on black; on the light theme the same smoke as shade.
-                    colorFilter = if (light) SmokeShade else null,
+                    colorFilter = shade,
                     filterQuality = FilterQuality.Low,
                 )
             }

@@ -224,7 +224,7 @@ object ItStrings : Strings() {
     override val lyricsLoading = "Caricamento del testo…"
     override val lyricsNotFound = "Testo non trovato"
     override val lyricsInstrumental = "Strumentale"
-    override val lyricsSource = "Testo: LRCLIB"
+    override val lyricsSource = "Testo: LRCLIB, NetEase"
     // endregion lyrics
     // region backdrop
     override val backdropTitle = "Sfondo"

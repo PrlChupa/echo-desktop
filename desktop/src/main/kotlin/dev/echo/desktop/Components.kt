@@ -32,6 +32,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.key
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,6 +45,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -56,16 +60,28 @@ val PageMaxWidth = 1100.dp
 /** A cover in black and white on a quiet surface (the surface shows while it loads). */
 @Composable
 fun Artwork(url: String?, size: Dp, modifier: Modifier = Modifier, corner: Dp = 8.dp) {
-    AsyncImage(
-        model = url,
-        contentDescription = null,
-        contentScale = ContentScale.Crop,
-        colorFilter = Grayscale,
-        modifier = modifier
-            .size(size)
-            .clip(RoundedCornerShape(corner))
-            .background(Ink.SurfaceHigh),
-    )
+    // A cover that didn't load is asked for again, a few times: one dropped connection must not
+    // leave a grey square for good.
+    var attempt by remember(url) { mutableIntStateOf(0) }
+    var failed by remember(url) { mutableStateOf(false) }
+    LaunchedEffect(url, failed) {
+        if (!failed || attempt >= 4) return@LaunchedEffect
+        kotlinx.coroutines.delay(1500L * (attempt + 1))
+        attempt++
+        failed = false
+    }
+    Box(modifier.size(size).clip(RoundedCornerShape(corner)).background(Ink.SurfaceHigh)) {
+        key(attempt) {
+            AsyncImage(
+                model = url,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                colorFilter = Grayscale,
+                onError = { if (url != null) failed = true },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
 }
 
 private val Resting = listOf(0.45f, 1f, 0.7f)
@@ -173,7 +189,7 @@ fun CapsuleButton(
     val background by animateColorAsState(
         when {
             primary && danger -> if (hovered) Ink.Error.copy(alpha = 0.85f) else Ink.Error
-            primary -> if (hovered) Ink.Bright else Ink.Text
+            primary -> if (!hovered) Ink.Accent else if (Ink.palette.colored) lerp(Ink.Accent, Ink.Bright, 0.18f) else Ink.Bright
             hovered -> Ink.SurfaceHighest
             else -> Ink.SurfaceHigh
         },

@@ -225,7 +225,7 @@ object RuStrings : Strings() {
     override val lyricsLoading = "Загружаю текст…"
     override val lyricsNotFound = "Текст не найден"
     override val lyricsInstrumental = "Инструментал"
-    override val lyricsSource = "Текст: LRCLIB"
+    override val lyricsSource = "Текст: LRCLIB, NetEase"
     // endregion lyrics
     // region backdrop
     override val backdropTitle = "Фон"

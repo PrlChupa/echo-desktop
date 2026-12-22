@@ -224,7 +224,7 @@ object FrStrings : Strings() {
     override val lyricsLoading = "Chargement des paroles…"
     override val lyricsNotFound = "Paroles introuvables"
     override val lyricsInstrumental = "Instrumental"
-    override val lyricsSource = "Paroles : LRCLIB"
+    override val lyricsSource = "Paroles : LRCLIB, NetEase"
     // endregion lyrics
     // region backdrop
     override val backdropTitle = "Arrière-plan"

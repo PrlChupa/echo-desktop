@@ -299,7 +299,7 @@ private fun IslandCover(url: String?, size: Dp, corner: Dp, modifier: Modifier =
         model = url,
         contentDescription = null,
         contentScale = ContentScale.Crop,
-        colorFilter = Grayscale,
+        colorFilter = PlainGray,
         modifier = modifier.size(size).clip(RoundedCornerShape(corner)).background(IslandCoverBack),
     )
 }

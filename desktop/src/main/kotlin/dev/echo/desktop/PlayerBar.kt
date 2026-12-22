@@ -197,10 +197,10 @@ private fun PlayButton(state: PlayerState, player: Player, size: Dp, big: Boolea
             .size(size)
             .graphicsLayer { scaleX = hover; scaleY = hover }
             .tappable(pressed = 0.86f, source = source) { player.toggle() }
-            .then(if (big) Modifier else Modifier.clip(CircleShape).background(Ink.Text)),
+            .then(if (big) Modifier else Modifier.clip(CircleShape).background(Ink.Accent)),
         contentAlignment = Alignment.Center,
     ) {
-        PlayPauseGlyph(state, if (big) 56.dp else 22.dp, tint = if (big) Ink.Text else Ink.Background)
+        PlayPauseGlyph(state, if (big) 56.dp else 22.dp, tint = if (big) Ink.Accent else Ink.Background)
     }
 }
 
@@ -454,7 +454,7 @@ internal fun Scrubber(
             val r = CornerRadius(size.height / 2)
             drawRoundRect(Ink.Text.copy(alpha = 0.16f), cornerRadius = r)
             drawRoundRect(
-                Ink.Text.copy(alpha = if (drag != null || hover) 1f else 0.8f),
+                Ink.Accent.copy(alpha = if (drag != null || hover) 1f else 0.8f),
                 topLeft = Offset.Zero,
                 size = Size(size.width * shown, size.height),
                 cornerRadius = r,

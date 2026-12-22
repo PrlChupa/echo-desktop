@@ -224,7 +224,7 @@ object PlStrings : Strings() {
     override val lyricsLoading = "Wczytuję tekst…"
     override val lyricsNotFound = "Nie znaleziono tekstu"
     override val lyricsInstrumental = "Instrumentalny"
-    override val lyricsSource = "Tekst: LRCLIB"
+    override val lyricsSource = "Tekst: LRCLIB, NetEase"
     // endregion lyrics
     // region backdrop
     override val backdropTitle = "Tło"

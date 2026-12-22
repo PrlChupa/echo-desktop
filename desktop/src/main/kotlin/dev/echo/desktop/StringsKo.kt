@@ -224,7 +224,7 @@ object KoStrings : Strings() {
     override val lyricsLoading = "가사 불러오는 중…"
     override val lyricsNotFound = "가사를 찾을 수 없습니다"
     override val lyricsInstrumental = "연주곡"
-    override val lyricsSource = "가사: LRCLIB"
+    override val lyricsSource = "가사: LRCLIB, NetEase"
     // endregion lyrics
     // region backdrop
     override val backdropTitle = "배경"

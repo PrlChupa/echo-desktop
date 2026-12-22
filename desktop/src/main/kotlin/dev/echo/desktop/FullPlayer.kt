@@ -145,7 +145,10 @@ fun FullPlayer(
 
         IconAction(
             AppIcons.ChevronDown, S.collapse,
-            modifier = Modifier.align(Alignment.TopStart).padding(20.dp),
+            // The record's black edge or any cover may be under it: a veil keeps the arrow readable.
+            modifier = Modifier.align(Alignment.TopStart).padding(20.dp).then(
+                if (PlayerLook.style == PlayerStyle.Vinyl) Modifier.background(Ink.Background.copy(alpha = 0.6f), androidx.compose.foundation.shape.CircleShape) else Modifier,
+            ),
             size = 44.dp, iconSize = 28.dp, tint = Ink.Text,
         ) { sheet.close() }
         IconAction(

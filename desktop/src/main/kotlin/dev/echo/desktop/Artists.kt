@@ -6,7 +6,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -16,7 +21,7 @@ import org.json.JSONObject
 /** An artist as the catalog knows them. [songs] and [albums] are the catalog's; what plays is found on YouTube. */
 data class CatalogArtist(val id: Long, val name: String, val picture: String?, val fans: Int)
 
-data class CatalogAlbum(val id: Long, val title: String, val year: String?, val cover: String?, val single: Boolean)
+data class CatalogAlbum(val id: Long, val title: String, val year: String?, val cover: String?, val single: Boolean, /** A small cover for the tiles. */ val thumb: String? = cover)
 
 /**
  * Deezer's public catalog: who an artist is, their photo, popular songs and albums, without a key
@@ -77,7 +82,8 @@ class Catalog(private val get: (String) -> String) {
                 id = o.optLong("id").takeIf { it > 0 } ?: return@mapNotNull null,
                 title = o.text("title") ?: return@mapNotNull null,
                 year = o.text("release_date")?.take(4)?.takeIf { it != "0000" },
-                cover = o.text("cover_xl") ?: o.text("cover_big"),
+                cover = o.text("cover_big") ?: o.text("cover_xl"),
+                thumb = o.text("cover_medium") ?: o.text("cover_big") ?: o.text("cover_xl"),
                 single = o.optString("record_type") == "single",
             )
         }.sortedByDescending { it.year.orEmpty() }.distinctBy { it.title.lowercase() to it.single }
@@ -109,7 +115,47 @@ data class ArtistPage(
 )
 
 /** An album's songs found on YouTube so far, in the album's order; [total] once the catalog said how many there are. */
-data class AlbumPage(val tracks: List<Track> = emptyList(), val total: Int = 0, val searching: Boolean = true, val failed: Boolean = false)
+data class AlbumPage(val tracks: List<Track> = emptyList(), val total: Int = 0, val searching: Boolean = true, val failed: Boolean = false,
+    /** The album as the catalog lists it, known long before the songs are found: what plays, null while looking. */
+    val songs: List<Pair<SourceTrack, Track?>> = emptyList(),
+)
+
+/** What the catalog's songs turned out to be on YouTube, kept on disk: an album opened again is there at once. */
+class MatchCache(private val file: java.io.File?) {
+    private val map: MutableMap<String, Track> by lazy {
+        val out = LinkedHashMap<String, Track>()
+        runCatching {
+            val root = JSONObject(file!!.readText())
+            for (k in root.keys()) root.getJSONObject(k).let { o ->
+                out[k] = Track(o.getString("id"), o.getString("title"), o.getString("artist"), o.getLong("sec"), o.optString("thumb").ifEmpty { null })
+            }
+        }
+        out
+    }
+
+    private fun key(t: SourceTrack) = "${t.artists.joinToString(",")}|${t.title}|${t.durationSec}".lowercase()
+
+    @Synchronized operator fun get(t: SourceTrack): Track? = map[key(t)]
+
+    @Synchronized operator fun set(t: SourceTrack, found: Track) {
+        map[key(t)] = found
+        while (map.size > MAX) map.remove(map.keys.first())
+    }
+
+    @Synchronized fun save() {
+        val to = file ?: return
+        val root = JSONObject()
+        map.forEach { (k, t) -> root.put(k, JSONObject().put("id", t.id).put("title", t.title).put("artist", t.artist).put("sec", t.durationSec).put("thumb", t.thumbnail.orEmpty())) }
+        runCatching {
+            to.parentFile?.mkdirs()
+            val tmp = java.io.File(to.path + ".tmp")
+            tmp.writeText(root.toString())
+            java.nio.file.Files.move(tmp.toPath(), to.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        }
+    }
+
+    private companion object { const val MAX = 3000 }
+}
 
 /**
  * Artists and albums opened in this session. Songs are looked up a few at a time and shown as they
@@ -120,6 +166,7 @@ class Artists(
     private val catalog: Catalog,
     /** Blocks on the network. */
     private val search: (String) -> List<Track>,
+    private val known: MatchCache = MatchCache(null),
 ) {
     private val pages = mutableStateMapOf<String, ArtistPage>()
     private val albumPages = mutableStateMapOf<Long, AlbumPage>()
@@ -147,7 +194,7 @@ class Artists(
                     val found = byName(artist.name)
                     pages[key] = pages.getValue(key).copy(popular = found, searching = false)
                 } else {
-                    find(songs) { found -> pages[key] = pages.getValue(key).copy(popular = found) }
+                    find(songs) { found -> pages[key] = pages.getValue(key).copy(popular = found.filterNotNull().distinctBy { it.id }) }
                     pages[key] = pages.getValue(key).copy(searching = false)
                 }
             }
@@ -175,26 +222,45 @@ class Artists(
                 albumPages[album.id] = AlbumPage(searching = false, failed = true)
                 return@launch
             }
-            albumPages[album.id] = AlbumPage(total = songs.size)
-            find(songs) { found -> albumPages[album.id] = albumPages.getValue(album.id).copy(tracks = found) }
+            albumPages[album.id] = AlbumPage(total = songs.size, songs = songs.map { it to null })
+            find(songs) { found ->
+                albumPages[album.id] = albumPages.getValue(album.id).copy(tracks = found.filterNotNull().distinctBy { it.id }, songs = songs.zip(found))
+            }
             val page = albumPages.getValue(album.id)
             albumPages[album.id] = page.copy(searching = false, failed = page.tracks.isEmpty())
         }
     }
 
-    /** Looks [songs] up in small groups, in order, telling what is found so far after each. */
-    private suspend fun find(songs: List<SourceTrack>, onFound: (List<Track>) -> Unit) {
-        var found = emptyList<Track>()
-        for (group in songs.chunked(GROUP)) {
-            found = (found + runCatching { matchTracks(group, search) }
-                .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
-                .getOrDefault(emptyList()).filterNotNull()).distinctBy { it.id }
-            onFound(found)
-        }
+    /**
+     * Looks [songs] up, several at once, telling after each what is found so far, in their order.
+     * What was found before (another day too) is told at once.
+     */
+    private suspend fun find(songs: List<SourceTrack>, onFound: (List<Track?>) -> Unit) = coroutineScope {
+        val found = songs.map { known[it] }.toMutableList()
+        onFound(found.toList())
+        val gate = Semaphore(PARALLEL)
+        val tell = Mutex()
+        songs.indices.filter { found[it] == null }.map { i ->
+            launch(Dispatchers.IO) {
+                val match = gate.withPermit {
+                    runCatching { matchTracks(listOf(songs[i]), search) }
+                        .onFailure { if (it is kotlinx.coroutines.CancellationException) throw it }
+                        .getOrNull()?.firstOrNull()
+                } ?: return@launch
+                known[songs[i]] = match
+                tell.withLock {
+                    found[i] = match
+                    val now = found.toList()
+                    withContext(this@Artists.scope.coroutineContext.minusKey(kotlinx.coroutines.Job)) { onFound(now) }
+                }
+            }
+        }.joinAll()
+        withContext(Dispatchers.IO) { known.save() }
     }
 
     private companion object {
-        const val GROUP = 4
+        /** Searches at once: quick, but not so many that YouTube takes us for a robot. */
+        const val PARALLEL = 6
     }
 }
 

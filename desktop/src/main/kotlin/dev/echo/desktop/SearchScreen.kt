@@ -233,6 +233,20 @@ class SearchState(
         }
     }
 
+    /** Asked for again twice: one dropped answer must not end the list for good. */
+    private suspend fun nextPage(current: SearchPage): SearchPage {
+        for (pause in listOf(1_000L, 3_000L)) {
+            try {
+                return withContext(Dispatchers.IO) { YouTube.more(current) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                kotlinx.coroutines.delay(pause)
+            }
+        }
+        return withContext(Dispatchers.IO) { YouTube.more(current) }
+    }
+
     /** The next page of results, when the list is scrolled to its end. */
     fun loadMore() {
         val current = page ?: return
@@ -240,7 +254,7 @@ class SearchState(
         loadingMore = true
         job = scope.launch {
             try {
-                val next = withContext(Dispatchers.IO) { YouTube.more(current) }
+                val next = nextPage(current)
                 page = next
                 tracks = (tracks + next.tracks).distinctBy { it.id }
                 canLoadMore = next.hasMore && next.tracks.isNotEmpty()

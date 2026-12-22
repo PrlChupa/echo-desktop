@@ -224,7 +224,7 @@ object UkStrings : Strings() {
     override val lyricsLoading = "Завантажую текст…"
     override val lyricsNotFound = "Текст не знайдено"
     override val lyricsInstrumental = "Інструментал"
-    override val lyricsSource = "Текст: LRCLIB"
+    override val lyricsSource = "Текст: LRCLIB, NetEase"
     // endregion lyrics
     // region backdrop
     override val backdropTitle = "Тло"

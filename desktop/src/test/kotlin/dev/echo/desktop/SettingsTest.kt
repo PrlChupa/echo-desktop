@@ -1,7 +1,9 @@
 package dev.echo.desktop
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import androidx.compose.ui.graphics.luminance
 import java.io.File
 
 class SettingsTest {
@@ -29,6 +31,22 @@ class SettingsTest {
             assertEquals(dev.echo.player.data.QualityMode.Economy, Settings(file).audioQuality)
         } finally {
             file.delete()
+        }
+    }
+
+    /** Every colour theme has its name, and text on it reads: 7:1 on the ground, 4.5:1 on the accent and in small print. */
+    @Test
+    fun colourThemesRead() {
+        fun contrast(a: androidx.compose.ui.graphics.Color, b: androidx.compose.ui.graphics.Color): Float {
+            val (x, y) = listOf(a.luminance(), b.luminance()).sortedDescending()
+            return (x + 0.05f) / (y + 0.05f)
+        }
+        for (mode in ThemeMode.entries.filter { it >= ThemeMode.Forest }) {
+            val p = Ink.paletteOf(mode)
+            assertTrue("$mode: текст", contrast(p.text, p.background) >= 7f)
+            assertTrue("$mode: кнопка", contrast(p.accent, p.background) >= 4.5f)
+            assertTrue("$mode: подписи", contrast(p.muted, p.background) >= 4.5f)
+            Language.entries.forEach { assertTrue(themeName(mode, it.code).isNotBlank()) }
         }
     }
 

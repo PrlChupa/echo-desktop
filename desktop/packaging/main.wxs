@@ -59,7 +59,7 @@
       Languages="$(var.JpProductLanguage)" SummaryCodepage="1251"
     />
 
-    <Media Id="1" Cabinet="Data.cab" EmbedCab="yes" />
+    <Media Id="1" Cabinet="Data.cab" EmbedCab="yes" CompressionLevel="high" />
 
     <!-- Echo: IncludeMaximum="yes" on the first entry, so a build of the same version replaces the installed one. -->
     <Upgrade Id="$(var.JpProductUpgradeCode)">

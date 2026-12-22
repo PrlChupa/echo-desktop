@@ -33,9 +33,9 @@ class Settings(private val file: File) {
             save()
         }
 
-    /** The full player's look: the cover as it is until the record is picked. */
+    /** The full player's look: the record, until the plain cover is picked. */
     var playerStyle: PlayerStyle
-        get() = PlayerStyle.entries.find { it.name == props.getProperty("playerStyle") } ?: PlayerStyle.Classic
+        get() = PlayerStyle.entries.find { it.name == props.getProperty("playerStyle") } ?: PlayerStyle.Vinyl
         set(value) {
             props.setProperty("playerStyle", value.name)
             save()

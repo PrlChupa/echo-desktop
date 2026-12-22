@@ -15,7 +15,7 @@ kotlin {
 }
 
 /** The version of the app: the installer's and the one shown in settings. */
-val echoVersion = "1.0.43"
+val echoVersion = "1.0.44"
 
 // The app reads its version from a resource written here, so it is the same in tests and in the installer.
 val writeVersion by tasks.registering {
@@ -132,6 +132,17 @@ compose.desktop {
         // the default one, which packageExe builds, through the plugin's internal getter.
         val defaultBuildType = buildTypes.javaClass.getMethod("getDefault\$compose").invoke(buildTypes) as JvmApplicationBuildType
         defaultBuildType.aot { mode = AotMode.AppCdsAuto }
+        // The installer is built from the release build (packageReleaseExe): ProGuard leaves out the
+        // library code Echo never calls. Names stay as they are, so error reports stay readable,
+        // and nothing is rewritten: only whole unused classes and methods go.
+        buildTypes.release {
+            aot { mode = AotMode.AppCdsAuto }
+            proguard {
+                obfuscate = false
+                optimize = false
+                configurationFiles.from(file("packaging/echo.pro"))
+            }
+        }
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Exe)
             // VLC goes inside the installer (see bundleVlc): one setup, nothing else to install.
@@ -160,6 +171,15 @@ compose.desktop {
             }
         }
     }
+}
+
+// The bundled Java's classes are kept zipped: 28 MB less on the listener's disk. They are unzipped
+// once: later starts take them from the archive of loaded classes (see AppCDS above). The plugin's
+// setting for it is internal, hence the reflection.
+tasks.withType<org.jetbrains.compose.desktop.application.tasks.AbstractJLinkTask>().configureEach {
+    val zip = Class.forName("org.jetbrains.compose.desktop.application.internal.RuntimeCompressionLevel").enumConstants.first { "$it" == "ZIP" }
+    @Suppress("UNCHECKED_CAST")
+    (javaClass.getMethod("getCompressionLevel\$compose").invoke(this) as Property<Any>).set(zip)
 }
 
 // The installer's own dialogs (in Russian, packaging/echo-ru.wxl, dark, pictures in packaging/art) and the closing of a running
@@ -221,9 +241,12 @@ tasks.matching { it.name == "prepareAppResources" }.configureEach { dependsOn(bu
 
 // The JDK's archive comes twice (see aot above): classes_nocoops.jsa is for heaps over 32 GB,
 // which -Xmx768m never is. 12 MB less to install.
-tasks.matching { it.name == "createRuntimeImage" }.configureEach {
-    doLast {
-        fileTree(layout.buildDirectory.dir("compose/tmp/main/runtime")) { include("bin/server/classes_nocoops.jsa") }
-            .forEach { it.delete() }
+// jvm.lib is only for compiling against Java.
+for ((task, build) in listOf("createRuntimeImage" to "main", "createReleaseRuntimeImage" to "main-release")) {
+    tasks.matching { it.name == task }.configureEach {
+        doLast {
+            fileTree(layout.buildDirectory.dir("compose/tmp/$build/runtime")) { include("bin/server/classes_nocoops.jsa", "lib/jvm.lib") }
+                .forEach { it.delete() }
+        }
     }
 }

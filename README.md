@@ -45,7 +45,8 @@ The three bars on the current track move only while music is playing. On the "My
 - Search: YouTube Music first, and regular YouTube if it is not available in your region. Clicking a track plays it, and the rest of the results become the queue.
 - Player at the bottom of the window: pause, next/previous, seek, shuffle (⇄), repeat the queue or the track (↻). Playlists, favorites and mixes loop by default, and the repeat mode you choose is remembered.
 - "Island", a mini player at the top of the screen, like Dynamic Island: while Echo is minimized or another window is in front, it stays as a black pill with the cover and sound bars, shows the title for a couple of seconds when a new track starts, and expands under the mouse with a seek bar and buttons. It doesn't take focus, you can drag it, and it hides when another app is full screen (a video or a game). You can turn it off in the settings.
-- Lyrics: the "Lyrics" button in the full-screen player shows the words instead of the cover. The current line is highlighted and moves to the middle by itself, and clicking a line jumps to it. The lyrics line also appears in the expanded Island. Lyrics come from the open [LRCLIB](https://lrclib.net) database.
+- Themes: dark, light, like Windows, and seven with a colour of their own (Forest, Night, Aurora, Amber, Ocean, Latte, Sakura). Covers and the smoke behind the record take the colour of the theme.
+- Lyrics: the "Lyrics" button in the full-screen player shows the words instead of the cover. The current line is highlighted and moves to the middle by itself, and clicking a line jumps to it. The lyrics line also appears in the expanded Island. Lyrics come from the open [LRCLIB](https://lrclib.net) database, and from NetEase Cloud Music for songs LRCLIB does not have.
 - Two looks of the full-screen player: the cover, or vinyl. On vinyl the cover is a spinning record at the left edge, the track time is an arc around it that you can drag, the lyrics run on the right, and gray smoke drifts behind. Switch with the button in the top right corner of the player or in the settings.
 - Sleep timer (the moon in the player): stops the music after 15, 30 or 60 minutes, fading out over the last seconds, or at the end of the track.
 - Artist page: a large photo, popular songs, albums and singles. Open it by clicking the artist's name in the player, or with "Go to artist" in the track menu. The list of songs and albums comes from Deezer's public catalog (only the artist's name is sent), and the songs themselves are found on YouTube.
@@ -119,7 +120,7 @@ You need JDK 21 and VLC 3 (64-bit), for example `winget install VideoLAN.VLC`.
 ```powershell
 .\gradlew.bat :desktop:run                       # run
 .\gradlew.bat :shared:test :desktop:test          # tests
-.\gradlew.bat :desktop:packageExe                 # installer in desktop/build/compose/binaries/main/exe/
+.\gradlew.bat :desktop:packageReleaseExe                 # installer in desktop/build/compose/binaries/main-release/exe/
 ```
 
 The build takes VLC from the installed copy (`VLC_HOME` or `C:\Program Files\VideoLAN\VLC`) and puts all of it into the installer; its license is in `app\resources\vlc\COPYING.txt`. The tests click through the window, check the queue and the cache without a network, and check search, playback and the wave on live YouTube. `ScreenshotTest` saves screenshots of the screens to `desktop/build/screenshots`.

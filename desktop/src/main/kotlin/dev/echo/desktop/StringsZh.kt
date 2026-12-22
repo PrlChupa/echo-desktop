@@ -224,7 +224,7 @@ object ZhStrings : Strings() {
     override val lyricsLoading = "正在加载歌词…"
     override val lyricsNotFound = "未找到歌词"
     override val lyricsInstrumental = "纯音乐"
-    override val lyricsSource = "歌词：LRCLIB"
+    override val lyricsSource = "歌词：LRCLIB, NetEase"
     // endregion lyrics
     // region backdrop
     override val backdropTitle = "背景"

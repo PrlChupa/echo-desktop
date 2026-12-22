@@ -40,6 +40,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.drop
 import androidx.compose.runtime.snapshotFlow
 import java.io.File
+import okio.Path.Companion.toOkioPath
 import java.util.concurrent.Executors
 import javax.swing.SwingUtilities
 import java.util.concurrent.TimeUnit
@@ -213,7 +214,25 @@ private fun start() {
         ErrorLog.add("Slow connection: $id switches to light audio")
         if (player != null) player.reopen(id) { cache.switchToLight(id) } else cache.switchToLight(id)
     }
-    // Song words from LRCLIB, remembered beside the audio.
+    // Covers: several at once from one server, giving up on a stuck connection soon (Artwork asks
+    // again), and no more than 100 MB of them on disk.
+    coil3.SingletonImageLoader.setSafe { context ->
+        val client = http.newBuilder()
+            .dispatcher(okhttp3.Dispatcher().apply { maxRequestsPerHost = 12 })
+            .connectTimeout(6, TimeUnit.SECONDS).readTimeout(12, TimeUnit.SECONDS)
+            .build()
+        coil3.ImageLoader.Builder(context)
+            .components { add(coil3.network.okhttp.OkHttpNetworkFetcherFactory(callFactory = { client })) }
+            .diskCache {
+                coil3.disk.DiskCache.Builder()
+                    .directory(File(dataDir(), "cache/covers").toOkioPath())
+                    .maxSizeBytes(100L * 1024 * 1024)
+                    .build()
+            }
+            .build()
+    }
+    val matches = MatchCache(File(dataDir(), "cache/matches.json"))
+    // Song words from LRCLIB and NetEase, remembered beside the audio.
     val lyrics = LyricsSource.create(File(dataDir(), "cache/lyrics"), http).also { LyricsSource.store = it }
     Ink.mode = settings.theme
     Ink.systemLight = windowsAppsAreLight()
@@ -466,7 +485,7 @@ private fun start() {
                 }
             } else {
                 androidx.compose.runtime.CompositionLocalProvider(LocalOnScreen provides (visible && !windowState.isMinimized)) {
-                    App(library, player, wave, File(dataDir(), "search-history.txt"), shortcuts, showWaveHint, cloud, login)
+                    App(library, player, wave, File(dataDir(), "search-history.txt"), shortcuts, showWaveHint, cloud, login, matches = matches)
                 }
                 LaunchedEffect(Unit) { systemMediaControls(window, player) }
                 LaunchedEffect(Unit) { discordStatus(player) }

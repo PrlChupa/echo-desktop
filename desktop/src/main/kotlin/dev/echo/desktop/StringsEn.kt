@@ -225,7 +225,7 @@ object EnStrings : Strings() {
     override val lyricsLoading = "Loading lyrics…"
     override val lyricsNotFound = "No lyrics found"
     override val lyricsInstrumental = "Instrumental"
-    override val lyricsSource = "Lyrics: LRCLIB"
+    override val lyricsSource = "Lyrics: LRCLIB, NetEase"
     // endregion lyrics
     // region backdrop
     override val backdropTitle = "Background"

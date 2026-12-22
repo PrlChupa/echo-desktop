@@ -224,7 +224,7 @@ object DeStrings : Strings() {
     override val lyricsLoading = "Songtext wird geladen…"
     override val lyricsNotFound = "Kein Songtext gefunden"
     override val lyricsInstrumental = "Instrumental"
-    override val lyricsSource = "Songtext: LRCLIB"
+    override val lyricsSource = "Songtext: LRCLIB, NetEase"
     // endregion lyrics
     // region backdrop
     override val backdropTitle = "Hintergrund"

@@ -23,7 +23,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -33,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -175,7 +179,7 @@ private fun AlbumRow(title: String, albums: List<CatalogAlbum>, tag: String, onA
 private fun AlbumTile(album: CatalogAlbum, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     Column(Modifier.width(168.dp).tappable(pressed = 0.97f, source = source, onClick = onClick).testTag("album")) {
-        Artwork(album.cover, 168.dp, corner = 12.dp)
+        Artwork(if (LocalDensity.current.density > 1.5f) album.cover else album.thumb, 168.dp, corner = 12.dp)
         Spacer(Modifier.height(10.dp))
         Text(
             album.title,
@@ -209,13 +213,32 @@ fun AlbumScreen(
         page.tracks.size < page.total -> S.importFound(page.tracks.size, page.total)
         else -> tracksLabel(page.tracks.size)
     }
+    // While songs are being found the whole album is already listed; a click on one still being
+    // looked for plays it as soon as it's there.
+    val rows = remember(page) {
+        if (!page.searching) page.tracks
+        else page.songs.mapIndexed { i, (song, track) ->
+            track ?: Track(WAITING + i, song.title, song.artists.joinToString(", "), song.durationSec, album.thumb)
+        }.distinctBy { it.id }
+    }
+    var wanted by remember(album.id) { mutableStateOf<Int?>(null) }
+    LaunchedEffect(page, wanted) {
+        val i = wanted ?: return@LaunchedEffect
+        val track = page.songs.getOrNull(i)?.second
+        if (track != null) onPlay(track, page.tracks)
+        if (track != null || !page.searching) wanted = null
+    }
     CollectionScreen(
         title = album.title,
-        tracks = page.tracks,
+        tracks = rows,
+        waiting = { it.id.startsWith(WAITING) },
         playingId = playingId,
         soundOn = soundOn,
         onBack = onBack,
-        onPlay = onPlay,
+        onPlay = { track, list ->
+            if (track.id.startsWith(WAITING)) wanted = track.id.removePrefix(WAITING).toInt()
+            else onPlay(track, list.filterNot { it.id.startsWith(WAITING) })
+        },
         menu = menu,
         bottomInset = bottomInset,
         subtitle = listOfNotNull(artist, album.year, count).joinToString(" · "),
@@ -223,3 +246,6 @@ fun AlbumScreen(
         emptyNote = if (page.searching) "" else S.nothingFound,
     )
 }
+
+/** The id of a row whose song is still being looked for: this and its place in the album. */
+private const val WAITING = "waiting:"

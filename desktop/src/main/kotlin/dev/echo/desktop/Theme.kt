@@ -23,14 +23,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import kotlin.math.PI
 import kotlin.math.pow
 
-/** Dark (true black, as on Android), light, or whatever Windows uses for apps. */
-enum class ThemeMode { Dark, Light, System }
+/** Dark (true black, as on Android), light, whatever Windows uses for apps, or one with a colour of its own. */
+enum class ThemeMode { Dark, Light, System, Forest, Night, Aurora, Ember, Ocean, Latte, Sakura }
 
 /** One neutral ramp. The only "accent" is the far end of it: white on dark, black on light. */
 class Palette(
@@ -53,7 +55,16 @@ class Palette(
     val glassSolid: Color,
     /** The light catching the top edge of glass. */
     val rim: Color,
+    /** The one colour of a colour theme: what plays, the main button, the time. Without one, the text's own. */
+    val accent: Color = text,
+    /** The darkest and the brightest shade of covers; without them covers are black and white. */
+    private val shades: Pair<Color, Color>? = null,
 ) {
+    val colored: Boolean get() = accent != text
+
+    /** What covers are shown through. Made when first drawn: the settings are read before there is a window. */
+    val cover: ColorFilter by lazy { shades?.let { duotone(it.first, it.second) } ?: PlainGray }
+
     companion object {
         val Dark = Palette(
             light = false,
@@ -96,6 +107,48 @@ class Palette(
             glassSolid = Color(0xF2F0F0F4),
             rim = Color.White,
         )
+
+        val Forest by lazy { tinted(Color(0xFF0E1710), Color(0xFFEAF6E6), Color(0xFF8AD46A)) }
+        val Night by lazy { tinted(Color(0xFF0A0E24), Color(0xFFE8ECFF), Color(0xFFAFC0FF)) }
+        val Aurora by lazy { tinted(Color(0xFF04121A), Color(0xFFDDF7EE), Color(0xFF5CF2B0)) }
+        val Ember by lazy { tinted(Color(0xFF140B06), Color(0xFFFBF4EC), Color(0xFFE8A862)) }
+        val Ocean by lazy { tinted(Color(0xFFEAF2FB), Color(0xFF0C2F55), Color(0xFF1760B8)) }
+        val Latte by lazy { tinted(Color(0xFFF5EEE2), Color(0xFF402C1F), Color(0xFF875330)) }
+        val Sakura by lazy { tinted(Color(0xFFFCF0F4), Color(0xFF4F2435), Color(0xFFB02E58)) }
+
+        /** A whole ramp from three colours: the steps are the text's colour laid thinner on the ground. */
+        private fun tinted(ground: Color, text: Color, accent: Color): Palette {
+            val light = ground.luminance() > 0.5f
+            fun step(share: Float) = lerp(ground, text, share)
+            return Palette(
+                light = light,
+                background = ground,
+                raised = step(0.035f),
+                surface = step(0.06f),
+                surfaceHigh = step(0.10f),
+                surfaceHighest = step(0.16f),
+                hairline = text.copy(alpha = if (light) 0.14f else 0.10f),
+                hover = text.copy(alpha = if (light) 0.05f else 0.06f),
+                text = text,
+                muted = step(0.72f),
+                faint = step(0.48f),
+                error = if (light) Color(0xFFC5322A) else Color(0xFFF0837C),
+                bright = if (light) lerp(text, Color.Black, 0.5f) else Color.White,
+                glassTint = step(0.04f).copy(alpha = if (light) 0.66f else 0.64f),
+                glassSolid = step(0.06f).copy(alpha = 0.94f),
+                rim = Color.White,
+                accent = accent,
+                shades = if (light) text to ground else ground to text,
+            )
+        }
+
+        /** Maps black to [dark] and white to [bright], and every grey in between. */
+        private fun duotone(dark: Color, bright: Color): ColorFilter {
+            fun row(d: Float, b: Float) = floatArrayOf(0.213f * (b - d), 0.715f * (b - d), 0.072f * (b - d), 0f, d * 255f)
+            return ColorFilter.colorMatrix(
+                ColorMatrix(row(dark.red, bright.red) + row(dark.green, bright.green) + row(dark.blue, bright.blue) + floatArrayOf(0f, 0f, 0f, 1f, 0f)),
+            )
+        }
     }
 }
 
@@ -110,10 +163,19 @@ object Ink {
     var systemLight by mutableStateOf(false)
 
     val palette: Palette
-        get() = when (mode) {
+        get() = paletteOf(mode)
+
+    fun paletteOf(mode: ThemeMode): Palette = when (mode) {
             ThemeMode.Dark -> Palette.Dark
             ThemeMode.Light -> Palette.Light
             ThemeMode.System -> if (systemLight) Palette.Light else Palette.Dark
+            ThemeMode.Forest -> Palette.Forest
+            ThemeMode.Night -> Palette.Night
+            ThemeMode.Aurora -> Palette.Aurora
+            ThemeMode.Ember -> Palette.Ember
+            ThemeMode.Ocean -> Palette.Ocean
+            ThemeMode.Latte -> Palette.Latte
+            ThemeMode.Sakura -> Palette.Sakura
         }
 
     val Background get() = palette.background
@@ -129,12 +191,13 @@ object Ink {
     val Muted get() = palette.muted
     val Faint get() = palette.faint
     val Bright get() = palette.bright
+    val Accent get() = palette.accent
 
     val Error get() = palette.error
 }
 
 private fun colorsOf(p: Palette) = (if (p.light) lightColorScheme() else darkColorScheme()).copy(
-    primary = p.text,
+    primary = p.accent,
     onPrimary = p.background,
     primaryContainer = p.surfaceHigh,
     onPrimaryContainer = p.text,
@@ -239,10 +302,37 @@ fun Modifier.tappable(
 @Composable
 fun MutableInteractionSource.hovered(): Boolean = collectIsHoveredAsState().value
 
-/** Covers are shown in black and white, like everything else. */
-val Grayscale = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
+/** Black and white, whatever the theme: for the black island. */
+val PlainGray: ColorFilter by lazy { ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) }) }
+
+/** Covers are shown in the theme's own shades: black and white, or its colour from dark to light. */
+val Grayscale: ColorFilter get() = Ink.palette.cover
 
 fun formatTime(sec: Long): String = "%d:%02d".format(sec / 60, sec % 60)
 
 /** "3 трека" or "3 tracks", in the language of the moment. */
 fun tracksLabel(n: Int): String = S.tracks(n)
+
+private val ThemeNames = mapOf(
+    "ru" to "Лес Ночь Сияние Янтарь Океан Латте Сакура",
+    "en" to "Forest Night Aurora Amber Ocean Latte Sakura",
+    "uk" to "Ліс Ніч Сяйво Бурштин Океан Лате Сакура",
+    "de" to "Wald Nacht Polarlicht Bernstein Ozean Latte Sakura",
+    "fr" to "Forêt Nuit Aurore Ambre Océan Latte Sakura",
+    "es" to "Bosque Noche Aurora Ámbar Océano Latte Sakura",
+    "pt" to "Floresta Noite Aurora Âmbar Oceano Latte Sakura",
+    "it" to "Foresta Notte Aurora Ambra Oceano Latte Sakura",
+    "pl" to "Las Noc Zorza Bursztyn Ocean Latte Sakura",
+    "tr" to "Orman Gece Aurora Kehribar Okyanus Latte Sakura",
+    "ja" to "森 夜 オーロラ 琥珀 海 ラテ 桜",
+    "ko" to "숲 밤 오로라 호박 바다 라떼 벚꽃",
+    "zh" to "森林 夜晚 极光 琥珀 海洋 拿铁 樱花",
+).mapValues { it.value.split(" ") }
+
+/** The theme's name in the language of the moment. */
+fun themeName(mode: ThemeMode, language: String = Lang.current.code): String = when (mode) {
+    ThemeMode.Dark -> S.themeDark
+    ThemeMode.Light -> S.themeLight
+    ThemeMode.System -> S.themeSystem
+    else -> (ThemeNames[language] ?: ThemeNames.getValue("en"))[mode.ordinal - ThemeMode.Forest.ordinal]
+}

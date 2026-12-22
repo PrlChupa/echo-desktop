@@ -68,6 +68,31 @@ class ArtistsTest {
         assertEquals(listOf("yt1"), artists.album(11L)!!.tracks.map { it.id })
     }
 
+    /** The album is listed before its songs are found; opened after a restart, nothing is searched again. */
+    @Test
+    fun albumIsListedAtOnceAndRemembered() {
+        val file = java.io.File.createTempFile("matches", ".json").apply { delete() }
+        try {
+            val gate = java.util.concurrent.CountDownLatch(1)
+            val album = CatalogAlbum(11, "Звезда", "1989", null, false)
+            val first = Artists(scope, Catalog(::answer), { gate.await(); search(it) }, MatchCache(file))
+            first.openAlbum(album)
+            until { first.album(11L)?.songs?.size == 1 }
+            assertEquals("Группа крови", first.album(11L)!!.songs.single().first.title)
+            assertNull(first.album(11L)!!.songs.single().second)
+            gate.countDown()
+            until { first.album(11L)?.searching == false }
+            assertEquals("yt1", first.album(11L)!!.songs.single().second?.id)
+
+            val again = Artists(scope, Catalog(::answer), { error("искать незачем") }, MatchCache(file))
+            again.openAlbum(album)
+            until { again.album(11L)?.searching == false }
+            assertEquals(listOf(blood), again.album(11L)!!.tracks)
+        } finally {
+            file.delete()
+        }
+    }
+
     @Test
     fun withoutCatalogTheSearchAnswers() {
         val artists = Artists(scope, Catalog { throw java.io.IOException("offline") }, ::search)
