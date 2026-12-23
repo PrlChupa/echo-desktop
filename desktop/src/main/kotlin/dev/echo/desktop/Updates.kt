@@ -143,7 +143,8 @@ class Updater(
         if (manual) _status.value = UpdateStatus.Checking
         val result = runCatching { fetchLatest() }.getOrNull()
         val next = when {
-            result == null -> if (manual || busy !is UpdateStatus.Available) UpdateStatus.CheckFailed else busy
+            // A known release stays on offer, also after its download failed.
+            result == null -> if (manual || (busy !is UpdateStatus.Available && busy !is UpdateStatus.Failed)) UpdateStatus.CheckFailed else busy
             current != null && result.version > current -> UpdateStatus.Available(result)
             else -> UpdateStatus.UpToDate
         }

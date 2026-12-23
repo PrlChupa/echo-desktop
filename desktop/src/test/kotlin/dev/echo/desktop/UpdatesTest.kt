@@ -468,4 +468,15 @@ class UpdatesTest {
         javaClass.classLoader.getResourceAsStream(path)!!.use { it.readBytes().decodeToString() }
 
     private fun sha256(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+    @Test
+    fun aFailedDownloadStaysOnOfferWhenTheNextCheckFailsToo() = runBlocking {
+        digest = null
+        val u = updater()
+        u.install((u.check() as UpdateStatus.Available).release)
+        assertTrue(u.status.value is UpdateStatus.Failed)
+        apiCode = 500
+        assertTrue(u.check() is UpdateStatus.Failed)
+        assertEquals(UpdateStatus.CheckFailed, u.check(manual = true))
+    }
 }

@@ -154,11 +154,10 @@ class TrackMatchTest {
         // The hanging searches are interrupted, so cancelling doesn't wait them out.
         val outcome = withTimeout(30_000) { runCatching { job.await() }.exceptionOrNull() }
         assertTrue("$outcome", outcome is CancellationException)
-        // While the cancel goes round the 40, a freed slot may still let one more begin; it is
-        // interrupted at once too. None is left running, and none starts once it's over.
+        // A slot freed by the cancel lets none of the rest begin, and none is left running.
         val atCancel = started.get()
         assertEquals("все начатые поиски прерваны", atCancel, interrupted.get())
-        assertTrue("начато $atCancel из 40", atCancel < 40)
+        assertEquals("начато из 40", 4, atCancel)
         delay(300)
         assertEquals("ни одного поиска после отмены", atCancel, started.get())
     }

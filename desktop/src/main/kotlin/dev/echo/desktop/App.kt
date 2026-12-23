@@ -212,10 +212,12 @@ fun App(
             }
             waveLoading = true
             scope.launch {
-                wave.start()
+                val number = wave.start()
                 val fetched = runCatching { withContext(Dispatchers.IO) { wave.nextBatch() } }
                 val batch = fetched.getOrDefault(emptyList())
                 waveLoading = false
+                // Something else was picked while it loaded: that stays, and nothing went wrong.
+                if (!wave.isCurrent(number)) return@launch
                 if (batch.isEmpty()) {
                     wave.stop()
                     waveMessage = if (fetched.exceptionOrNull() is ReCaptchaException) S.youtubeLimited else S.waveFailed
@@ -226,13 +228,13 @@ fun App(
         }
         fun startTrackWave(track: Track) {
             waveMessage = null
-            wave.start(from = track)
+            val number = wave.start(from = track)
             var first = true
             player.play(track, listOf(track), source = {
                 val fetched = runCatching { wave.nextBatch() }
                 if (first) {
                     first = false
-                    if (fetched.getOrNull().isNullOrEmpty()) {
+                    if (fetched.getOrNull().isNullOrEmpty() && wave.isCurrent(number)) {
                         toast = if (fetched.exceptionOrNull() is ReCaptchaException) S.youtubeLimited else S.waveFailed
                     }
                 }

@@ -102,4 +102,14 @@ class SuggestionsTest {
         assertEquals("blinding", s.query)
         assertTrue(s.suggestions.isEmpty())
     }
+
+    @Test
+    fun aPastSearchIsNotRepeatedInAnotherCase() {
+        file.parentFile.mkdirs()
+        file.writeText("Billie Eilish")
+        val s = state()
+        s.type("bi")
+        waitFor { asked.isNotEmpty() && !s.waiting }
+        assertEquals(listOf(Suggestion("Billie Eilish", mine = true)), s.suggestions)
+    }
 }

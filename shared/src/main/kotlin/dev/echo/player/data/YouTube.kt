@@ -43,6 +43,9 @@ class SearchPage internal constructor(
  * All calls block on the network, so run them off the main thread.
  */
 object YouTube {
+
+    /** Between the artist and the title, as people type it: "-", "--", "–", "—". */
+    val TITLE_DASH = Regex("""\s(?:-{1,3}|–|—)\s""")
     private const val FALLBACK_TTL_MS = 3 * 60 * 60 * 1000L
     private const val EXPIRY_MARGIN_MS = 10 * 60 * 1000L
 
@@ -339,7 +342,7 @@ object YouTube {
         var artist = uploader.removeSuffix(" - Topic")
         // Regular videos are usually titled "Artist - Title"; "Artist - Topic" channels are already clean.
         if (!uploader.endsWith(" - Topic")) {
-            val parts = title.split(" - ", " – ", " — ", limit = 2)
+            val parts = title.split(TITLE_DASH, limit = 2)
             if (parts.size == 2 && parts[0].isNotBlank() && parts[1].isNotBlank()) {
                 artist = parts[0].trim()
                 title = parts[1].trim()

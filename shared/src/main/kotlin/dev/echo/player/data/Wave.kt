@@ -7,6 +7,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.random.Random
 import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
 
@@ -33,6 +34,8 @@ class Wave(
     val from: StateFlow<Track?> = _from.asStateFlow()
 
     private val lock = Any()
+    /** Counts the starts: a fetch still running for an earlier wave is not for this one. */
+    private val generation = AtomicInteger()
     private val served = HashSet<String>()
     private val servedTitles = HashSet<String>()
     private val sessionLiked = ArrayDeque<Track>()
@@ -44,9 +47,12 @@ class Wave(
     fun hasSeeds(): Boolean =
         library.favorites.value.isNotEmpty() || library.stats.value.values.any { it.plays > it.skips }
 
-    /** Starts "My wave", or with [from] the wave of that one track (which plays first, so it counts as served). */
-    fun start(from: Track? = null) {
-        synchronized(lock) {
+    /**
+     * Starts "My wave", or with [from] the wave of that one track (which plays first, so it counts as served).
+     * Returns its number, for [isCurrent].
+     */
+    fun start(from: Track? = null): Int {
+        val number = synchronized(lock) {
             served.clear()
             servedTitles.clear()
             sessionLiked.clear()
@@ -57,10 +63,15 @@ class Wave(
                 served += from.id
                 servedTitles += titleKey(from)
             }
+            _from.value = from
+            generation.incrementAndGet()
         }
-        _from.value = from
         _active.value = true
+        return number
     }
+
+    /** Whether the wave [start] gave this number to still plays: neither stopped nor replaced by another. */
+    fun isCurrent(number: Int): Boolean = _active.value && generation.get() == number
 
     fun stop() {
         _active.value = false
@@ -86,9 +97,10 @@ class Wave(
      * Builds the next stretch of the wave. Network-bound: several mixes are fetched in parallel.
      * One mix failing is fine, the others fill in; when every one fails, the first failure is
      * thrown, so the caller can tell "YouTube is limiting us" from "no internet".
+     * Empty if another wave was started meanwhile: what came was not for it.
      */
     suspend fun nextBatch(size: Int = 20): List<Track> {
-        val from = _from.value
+        val (from, started) = synchronized(lock) { _from.value to generation.get() }
         // What was prepared is "My wave"'s: a track's wave leaves it for later.
         val (seeds, fetched) = (if (from == null) takePrepared() else null) ?: fetchMixes(from) ?: return emptyList()
         if (fetched.all { it.isFailure }) {
@@ -107,6 +119,7 @@ class Wave(
         val disliked = dislikedIds()
         val batch = mutableListOf<Track>()
         synchronized(lock) {
+            if (generation.get() != started) return emptyList()
             val iterators = mixes.map { it.iterator() }
             while (batch.size < size && iterators.any { it.hasNext() }) {
                 for (it in iterators) {

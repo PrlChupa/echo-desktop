@@ -25,12 +25,17 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URI
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 @OptIn(ExperimentalTestApi::class)
 class LoginTest {
@@ -131,5 +136,56 @@ class LoginTest {
 
         onNodeWithTag("account-signout").performClick()
         waitUntil(timeoutMillis = 20_000) { onAllNodesWithTag("login-github").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    /** Any page can open Echo's address, whatever it writes in it. */
+    @Test
+    fun aBrokenReturnAddressIsTakenAsItIs() {
+        val sync = CloudSync(library(), FakeCloud(), MemoryStore(), scope)
+        val login = Login(sync, supabase, scope, port = 47994, browse = {})
+        login.withGitHub()
+        waitFor { login.step.value == Login.Step.InBrowser }
+        // Raw, as a page would open it: the usual client refuses to send such an address.
+        val answer = java.net.Socket("127.0.0.1", 47994).use {
+            it.getOutputStream().write("GET /auth/callback?error=%zz HTTP/1.1\r\n\r\n".toByteArray())
+            it.getInputStream().bufferedReader().readText()
+        }
+        assertTrue(answer, "%zz" in answer)
+        waitFor { login.step.value == Login.Step.Failed("%zz") }
+    }
+
+    /** The mail's answer comes after another way to sign in was picked: good or bad, it no longer matters. */
+    @Test
+    fun aLateMailAnswerLeavesTheNewerSignInAlone() {
+        for (code in listOf(200, 500)) {
+            val asked = CountDownLatch(1)
+            val go = CountDownLatch(1)
+            val answered = CountDownLatch(1)
+            val slow = OkHttpClient.Builder().addInterceptor { chain ->
+                asked.countDown()
+                go.await()
+                answered.countDown()
+                Response.Builder().request(chain.request()).protocol(Protocol.HTTP_1_1).code(code).message("-").body("{}".toResponseBody()).build()
+            }.build()
+            val server = Supabase(slow, url = "https://example.supabase.co", key = "public")
+            val login = Login(CloudSync(library(), FakeCloud(), MemoryStore(), scope), server, scope, port = 47995, browse = {})
+            login.withEmail("me@example.com")
+            assertTrue(asked.await(10, TimeUnit.SECONDS))
+            // The port is free for the new sign-in although the old request still hangs.
+            login.withGitHub()
+            waitFor { login.step.value != Login.Step.Idle }
+            assertEquals(Login.Step.InBrowser, login.step.value)
+            go.countDown()
+            assertTrue(answered.await(10, TimeUnit.SECONDS))
+            Thread.sleep(200)
+            assertEquals(Login.Step.InBrowser, login.step.value)
+            login.cancel()
+        }
+    }
+
+    private fun waitFor(check: () -> Boolean) {
+        val until = System.currentTimeMillis() + 20_000
+        while (!check() && System.currentTimeMillis() < until) Thread.sleep(20)
+        assertTrue(check())
     }
 }

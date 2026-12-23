@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -254,6 +255,9 @@ suspend fun matchTracks(
     val results = source.map { track ->
         async(Dispatchers.IO) {
             gate.withPermit {
+                // Cancelling reaches the searches one by one, and each frees its place for the next: without
+                // asking the whole import, a few more would start only to be stopped.
+                this@coroutineScope.ensureActive()
                 val candidates = try {
                     runInterruptible { searchWithRetry(search, TrackMatch.query(track)) }
                 } catch (e: CancellationException) {

@@ -47,6 +47,8 @@ class Login(
     private val _step = MutableStateFlow<Step>(Step.Idle)
     val step: StateFlow<Step> = _step.asStateFlow()
     private var job: Job? = null
+    /** Where the browser comes back to. Only one sign-in can listen there, so a new one closes the old. */
+    private var callback: Callback? = null
 
     private val redirect get() = "http://127.0.0.1:$port/auth/callback"
 
@@ -61,19 +63,36 @@ class Login(
     }
 
     fun cancel() {
-        job?.cancel()
-        job = null
+        drop()
         _step.value = Step.Idle
     }
 
-    private fun begin(first: (challenge: String) -> Step) {
+    /** Ends the sign-in under way and frees its port at once, even while its request still hangs. */
+    @Synchronized
+    private fun drop() {
         job?.cancel()
+        job = null
+        callback?.close()
+        callback = null
+    }
+
+    @Synchronized
+    private fun listen(scope: CoroutineScope): Callback {
+        scope.ensureActive()
+        return Callback(port).also { callback = it }
+    }
+
+    private fun begin(first: (challenge: String) -> Step) {
+        drop()
         job = scope.launch(Dispatchers.IO) {
             try {
                 val verifier = Pkce.verifier()
                 // Listening before the browser opens, so the answer can't come back to nobody.
-                Callback(port).use { callback ->
-                    _step.value = first(Pkce.challenge(verifier))
+                listen(this).use { callback ->
+                    val next = first(Pkce.challenge(verifier))
+                    // The request can't be interrupted: another sign-in may have started while it was running.
+                    coroutineContext.ensureActive()
+                    _step.value = next
                     val answer = callback.await()
                     answer["error_description"]?.let { throw LoginRefused(it) }
                     val code = answer["code"] ?: throw LoginRefused(answer["error"] ?: "no code")
@@ -85,6 +104,8 @@ class Login(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                // Failed after it was cancelled: what is on screen belongs to the next sign-in.
+                ensureActive()
                 ErrorLog.add("Login: $e")
                 _step.value = Step.Failed(
                     when (e) {
@@ -139,8 +160,11 @@ class Login(
 
         private fun query(target: String): Map<String, String> =
             target.substringAfter('?', "").split('&').filter { '=' in it }.associate {
-                URLDecoder.decode(it.substringBefore('='), Charsets.UTF_8) to URLDecoder.decode(it.substringAfter('='), Charsets.UTF_8)
+                decode(it.substringBefore('=')) to decode(it.substringAfter('='))
             }
+
+        /** Any page can open this address, so a broken "%" in it is taken as it is instead of failing. */
+        private fun decode(s: String): String = runCatching { URLDecoder.decode(s, Charsets.UTF_8) }.getOrDefault(s)
 
         private fun page(title: String, text: String): String {
             fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
