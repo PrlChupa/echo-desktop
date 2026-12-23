@@ -104,6 +104,7 @@ internal fun VinylPlayer(
         val turning = state.playing && !state.loading
         val clock = rememberSpin(turning)
         Smoke(track.id, clock::smoke, Modifier.fillMaxSize())
+        Scene(Modifier.fillMaxSize())
 
         BoxWithConstraints(Modifier.fillMaxSize()) {
             val radius = minOf(maxHeight * 0.56f, maxWidth * 0.36f)
@@ -377,6 +378,8 @@ private fun Smoke(seed: String, seconds: () -> Float, modifier: Modifier) {
     val shade = remember(palette) {
         if (palette.colored) androidx.compose.ui.graphics.ColorFilter.tint(palette.accent) else if (light) SmokeShade else null
     }
+    // Thinner when a living scene shares the place: stars shouldn't drown in it.
+    val thick by animateFloatAsState(if (Scenery.shows()) 0.5f else 1f, Motion.smooth(), label = "smokeOverScene")
     Canvas(modifier) {
         drawRect(Ink.Background)
         if (image == null) return@Canvas
@@ -393,7 +396,7 @@ private fun Smoke(seed: String, seconds: () -> Float, modifier: Modifier) {
                 drawImage(
                     image,
                     dstSize = IntSize(image.width, image.height),
-                    alpha = alpha * appear,
+                    alpha = alpha * appear * thick,
                     colorFilter = shade,
                     filterQuality = FilterQuality.Low,
                 )

@@ -45,7 +45,7 @@ The three bars on the current track move only while music is playing. On the "My
 - Search: YouTube Music first, and regular YouTube if it is not available in your region. Clicking a track plays it, and the rest of the results become the queue.
 - Player at the bottom of the window: pause, next/previous, seek, shuffle (⇄), repeat the queue or the track (↻). Playlists, favorites and mixes loop by default, and the repeat mode you choose is remembered.
 - "Island", a mini player at the top of the screen, like Dynamic Island: while Echo is minimized or another window is in front, it stays as a black pill with the cover and sound bars, shows the title for a couple of seconds when a new track starts, and expands under the mouse with a seek bar and buttons. It doesn't take focus, you can drag it, and it hides when another app is full screen (a video or a game). You can turn it off in the settings.
-- Themes: dark, light, like Windows, and seven with a colour of their own (Forest, Night, Aurora, Amber, Ocean, Latte, Sakura). Covers and the smoke behind the record take the colour of the theme.
+- Themes: dark, light, like Windows, and seven with a colour of their own (Forest, Night, Aurora, Amber, Ocean, Latte, Sakura). Covers and the smoke behind the record take the colour of the theme. The colour themes have a living background: fireflies over a forest, stars, northern lights, sparks, waves, steam, petals. It rests while the window isn't in focus and can be turned off in the settings.
 - Lyrics: the "Lyrics" button in the full-screen player shows the words instead of the cover. The current line is highlighted and moves to the middle by itself, and clicking a line jumps to it. The lyrics line also appears in the expanded Island. Lyrics come from the open [LRCLIB](https://lrclib.net) database, and from NetEase Cloud Music for songs LRCLIB does not have. For "sped up" and "slowed" versions Echo finds the original, compares the two by sound and moves the lines to where they are sung, without the parts that were cut out.
 - Two looks of the full-screen player: the cover, or vinyl. On vinyl the cover is a spinning record at the left edge, the track time is an arc around it that you can drag, the lyrics run on the right, and gray smoke drifts behind. Switch with the button in the top right corner of the player or in the settings.
 - Sleep timer (the moon in the player): stops the music after 15, 30 or 60 minutes, fading out over the last seconds, or at the end of the track.
@@ -102,7 +102,7 @@ desktop/src/main/kotlin/dev/echo/desktop/
     Strings.kt and Strings*.kt: interface texts, one file per language;
     AudioOutputs.kt: watches audio output devices (Core Audio through JNA), pauses when headphones disconnect;
     WaveScreen.kt, SearchScreen.kt, MineScreen.kt, QueueScreen.kt, PlayerBar.kt, FullPlayer.kt, TrackRow.kt, Dialogs.kt
-    Theme.kt: palette, fonts, springs; Components.kt, Glass.kt, Icons.kt: shared parts; Graphics.kt: light graphics and pausing off-screen animations
+    Theme.kt: palette, fonts, springs; Components.kt, Glass.kt, Icons.kt: shared parts; Scenery.kt: living backgrounds; Graphics.kt: light graphics and pausing off-screen animations
     Scrolling.kt: dragging rows with the mouse and glass scroll bars
     Reorder.kt: reordering tracks in favorites and playlists
     Login.kt: sign-in through the browser, returning to 127.0.0.1:47823

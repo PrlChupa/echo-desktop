@@ -14,6 +14,8 @@ object TrStrings : Strings() {
     override val graphicsHint = "Hafif, saydam cam yerine düz paneller kullanır ve daha az kare çizer; yavaş bilgisayarlar için"
     override val graphicsFull = "Tam"
     override val graphicsLite = "Hafif"
+    override val liveBackground = "Canlı arka plan"
+    override val liveBackgroundHint = "Yıldızlar, ateş böcekleri, yapraklar: renkli temalarda. Pencere odakta değilken durur"
     override val island = "Ada"
     override val islandOff = "Kapalı"
     override val islandOn = "Açık"

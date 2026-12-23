@@ -39,6 +39,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -317,7 +318,9 @@ fun App(
 
         CompositionLocalProvider(LocalScrub provides scrub) {
             Box(Modifier.fillMaxSize().background(Ink.Background)) {
-                Backdrop(frost)
+                SceneClock()
+                val covered by remember(sheet) { derivedStateOf { sheet.visible && sheet.offset.value <= 0f } }
+                Backdrop(frost, covered)
                 Row(Modifier.fillMaxSize().scrubFocus().then(if (frost != null) Modifier.hazeSource(frost) else Modifier)) {
                     Sidebar(
                         screen = screen,
@@ -575,7 +578,7 @@ private fun Sidebar(
         Modifier
             .width(RailWidth)
             .fillMaxHeight()
-            .background(if (BackdropImage.showing) Ink.Raised.copy(alpha = 0.55f) else Ink.Raised)
+            .background(if (BackdropImage.showing || Scenery.shows()) Ink.Raised.copy(alpha = 0.55f) else Ink.Raised)
             .padding(top = 20.dp, bottom = bottomInset + 14.dp)
             .testTag("rail"),
         horizontalAlignment = Alignment.CenterHorizontally,

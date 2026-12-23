@@ -240,6 +240,17 @@ fun SettingsScreen(bottomInset: Dp = 0.dp, player: Player? = null) {
                     }
                     ColorThemes()
                     Hairline()
+                    SettingRow(S.liveBackground, S.liveBackgroundHint) {
+                        SegmentedControl(
+                            options = listOf(false, true),
+                            selected = Scenery.on,
+                            label = { if (it) S.islandOn else S.islandOff },
+                            onSelect = { Scenery.on = it },
+                            modifier = Modifier.width(240.dp),
+                            tag = "live-background",
+                        )
+                    }
+                    Hairline()
                     SettingRow(S.graphics, S.graphicsHint) {
                         SegmentedControl(
                             options = listOf(false, true),

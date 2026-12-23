@@ -49,7 +49,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -99,7 +98,7 @@ fun PlayerBar(
             .fillMaxWidth()
             .padding(BarMargin)
             .height(BarHeight)
-            .shadow(24.dp, BarShape, ambientColor = Color.Black.copy(alpha = if (Ink.palette.light) 0.3f else 0.5f), spotColor = Color.Black.copy(alpha = if (Ink.palette.light) 0.3f else 0.5f))
+            .softShadow(24.dp, if (Ink.palette.light) 0.16f else 0.4f)
             .glass(BarShape, frost = frost)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,

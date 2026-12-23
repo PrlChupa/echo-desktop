@@ -192,6 +192,7 @@ private fun ClassicPlayer(
                 .fillMaxSize()
                 .background(Brush.verticalGradient(listOf(Ink.Background.copy(alpha = 0.3f), Ink.Background.copy(alpha = 0.85f)))),
         )
+        Scene(Modifier.fillMaxSize())
 
         BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 64.dp, vertical = 72.dp), contentAlignment = Alignment.Center) {
             val art = minOf(maxHeight, maxWidth * 0.45f, 560.dp)

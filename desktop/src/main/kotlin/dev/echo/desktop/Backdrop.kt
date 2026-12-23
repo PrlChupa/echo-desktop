@@ -161,15 +161,19 @@ private fun backdropBitmap(): State<ImageBitmap?> {
     }
 }
 
-/** Your own picture behind the whole app, if you chose one in Settings; nothing otherwise. */
+/**
+ * Behind the whole app: your own picture, if you chose one in Settings, or the living scene of a colour
+ * theme; nothing otherwise. While the player covers the page ([covered]) the scene isn't drawn twice.
+ */
 @Composable
-fun Backdrop(frost: dev.chrisbanes.haze.HazeState? = null) {
+fun Backdrop(frost: dev.chrisbanes.haze.HazeState? = null, covered: Boolean = false) {
     val bitmap by backdropBitmap()
     val showing = bitmap != null
     SideEffect { BackdropImage.showing = showing }
     val light = Ink.palette.light
     // Under the player bar the picture blurs too: a source of its own, below the pages.
-    Box(Modifier.fillMaxSize().then(if (frost != null && showing) Modifier.hazeSource(frost, zIndex = -1f) else Modifier)) {
+    Box(Modifier.fillMaxSize().then(if (frost != null && (showing || Scenery.shows())) Modifier.hazeSource(frost, zIndex = -1f) else Modifier)) {
+        if (!covered) Scene(Modifier.fillMaxSize())
         Crossfade(bitmap, animationSpec = tween(450), label = "backdrop") { picture ->
             if (picture != null) {
                 Box(Modifier.fillMaxSize().testTag("backdrop")) {

@@ -57,6 +57,14 @@ class Settings(private val file: File) {
             save()
         }
 
+    /** The moving scenes of the colour themes (see [Scenery]); until picked, on except on weak computers. */
+    var liveBackground: Boolean
+        get() = props.getProperty("liveBackground")?.toBooleanStrictOrNull() ?: !Graphics.weakMachine
+        set(value) {
+            props.setProperty("liveBackground", value.toString())
+            save()
+        }
+
     /**
      * The small player outside the window (see Island.kt): the island until picked. Before there
      * was a choice it was the island on or off, which still counts.

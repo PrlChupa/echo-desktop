@@ -14,6 +14,8 @@ object PtStrings : Strings() {
     override val graphicsHint = "Leve usa painéis opacos em vez de vidro transparente e desenha menos quadros, para computadores mais lentos"
     override val graphicsFull = "Completo"
     override val graphicsLite = "Leve"
+    override val liveBackground = "Fundo vivo"
+    override val liveBackgroundHint = "Estrelas, vaga-lumes, pétalas: nos temas de cor. Pausa quando a janela não está em foco"
     override val island = "Ilha"
     override val islandOff = "Não"
     override val islandOn = "Sim"

@@ -8,6 +8,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.asComposePaint
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
@@ -100,4 +110,23 @@ fun Modifier.glass(shape: Shape = RectangleShape, rim: Boolean = true, frost: Ha
  */
 fun Modifier.solidToPointer(): Modifier = pointerInput(Unit) {
     awaitPointerEventScope { while (true) awaitPointerEvent() }
+}
+
+/**
+ * A shadow under a see-through pane with rounded [corner]s: only outside of it, all the way around.
+ * The system's own expects something solid on top and leaves a box without shadow showing at the corners.
+ */
+fun Modifier.softShadow(corner: Dp, alpha: Float): Modifier = drawWithCache {
+    val r = CornerRadius(corner.toPx())
+    val pane = Path().apply { addRoundRect(RoundRect(Rect(Offset.Zero, size), r)) }
+    val drop = 5.dp.toPx()
+    val paint = org.jetbrains.skia.Paint().apply {
+        isAntiAlias = true
+        maskFilter = org.jetbrains.skia.MaskFilter.makeBlur(org.jetbrains.skia.FilterBlurMode.NORMAL, 9.dp.toPx())
+    }.asComposePaint().apply { color = Color.Black.copy(alpha = alpha) }
+    onDrawBehind {
+        clipPath(pane, ClipOp.Difference) {
+            drawIntoCanvas { it.drawRoundRect(0f, drop, size.width, size.height + drop, r.x, r.y, paint) }
+        }
+    }
 }

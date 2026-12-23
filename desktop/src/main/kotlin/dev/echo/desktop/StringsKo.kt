@@ -14,6 +14,8 @@ object KoStrings : Strings() {
     override val graphicsHint = "가벼움은 투명한 유리 대신 불투명한 패널을 쓰고 프레임을 줄입니다. 느린 컴퓨터용"
     override val graphicsFull = "전체"
     override val graphicsLite = "가벼움"
+    override val liveBackground = "움직이는 배경"
+    override val liveBackgroundHint = "컬러 테마에 별, 반딧불이, 꽃잎을. 창이 활성 상태가 아니면 멈춥니다"
     override val island = "아일랜드"
     override val islandOff = "끔"
     override val islandOn = "켬"
