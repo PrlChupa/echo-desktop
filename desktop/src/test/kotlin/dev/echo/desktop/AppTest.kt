@@ -44,10 +44,14 @@ class AppTest {
         try {
             setContent { App(library, player, Wave(library)) }
             onNode(hasTestTag("nav-settings")).performClick()
-            onNode(hasTestTag("graphics-1")).performClick()
+            onNode(hasTestTag("settings-Look")).performClick()
+            onNode(hasTestTag("preview-look")).assertExists()
+            onNode(hasTestTag("graphics-1")).performScrollTo().performClick()
             assertEquals(true, Graphics.lite)
             onNode(hasTestTag("graphics-0")).performClick()
             assertEquals(false, Graphics.lite)
+            onNode(hasTestTag("nav-settings")).performClick()
+            onNode(hasTestTag("settings-Mini")).performClick()
             onNode(hasTestTag("island-2")).performScrollTo().performClick()
             assertEquals(MiniPlayer.Off, Island.mode)
             onNode(hasTestTag("taskbar-side-0")).assertDoesNotExist()
@@ -58,13 +62,16 @@ class AppTest {
             onNode(hasTestTag("island-0")).performScrollTo().performClick()
             assertEquals(MiniPlayer.Island, Island.mode)
 
+            onNode(hasTestTag("nav-settings")).performClick()
             onNodeWithText("Версия ${AppVersion.name}").performScrollTo().assertIsDisplayed()
             assertEquals("версия читается из сборки", true, AppVersion.name.matches(Regex("""\d+\.\d+\.\d+""")))
 
+            onNode(hasTestTag("settings-Look")).performClick()
             onNode(hasTestTag("theme-1")).performScrollTo().performClick()
             assertEquals(ThemeMode.Light, Ink.mode)
             assertEquals(Palette.Light.background, Ink.Background)
 
+            onNode(hasTestTag("nav-settings")).performClick()
             onNode(hasTestTag("language")).performClick()
             onNode(hasTestTag("language-en")).performClick()
             onNodeWithTag("nav-settings").assertContentDescriptionEquals("Settings")

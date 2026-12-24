@@ -32,13 +32,21 @@ class VinylTest {
         return (bright + 0.05f) / (dark + 0.05f)
     }
 
+    /** The picture is what one looks at: the vinyl around it is dark in every theme, and every theme has its own. */
     @Test
-    fun theLabelStandsOutInEveryTheme() {
-        for (m in ThemeMode.entries) {
-            val c = RecordColors(Ink.paletteOf(m))
-            assertTrue("$m: label on the disc", contrast(c.label, c.disc) > 4.5f)
-            assertTrue("$m: sign on the label", contrast(c.mark, c.label) > 4.5f)
+    fun everyThemeHasItsOwnPictureOnDarkVinyl() {
+        val pictures = ThemeMode.entries.filter { it != ThemeMode.System }.map { mode ->
+            assertTrue("$mode", contrast(vinylOf(Ink.paletteOf(mode)), Color.White) > 12f)
+            val bitmap = androidx.compose.ui.graphics.ImageBitmap(64, 64)
+            androidx.compose.ui.graphics.drawscope.CanvasDrawScope().draw(
+                androidx.compose.ui.unit.Density(1f), androidx.compose.ui.unit.LayoutDirection.Ltr,
+                androidx.compose.ui.graphics.Canvas(bitmap), androidx.compose.ui.geometry.Size(64f, 64f),
+            ) { recordArt(mode, 32f) }
+            bitmap.toPixelMap().buffer.toList()
         }
+        assertTrue(pictures.toSet().size == pictures.size)
+        assertTrue(recordOf(ThemeMode.System, systemLight = true) == ThemeMode.Light)
+        assertTrue(recordOf(ThemeMode.System, systemLight = false) == ThemeMode.Dark)
     }
 
     /** The waves of Ocean used to run under the arc and end at the record. */

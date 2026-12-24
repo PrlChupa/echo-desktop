@@ -1,5 +1,7 @@
 package dev.echo.desktop
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
@@ -134,6 +136,14 @@ class ScreenshotTest {
             onNodeWithTag("nav-settings").performClick()
             mainClock.advanceTimeBy(800)
             shot("12-settings-dark")
+            for (section in SettingsSection.entries) {
+                onNodeWithTag("settings-${section.name}").performClick()
+                mainClock.advanceTimeBy(1200)
+                shot("12-settings-${section.name}")
+                onNodeWithContentDescription("Назад").performClick()
+                mainClock.advanceTimeBy(800)
+            }
+            onNodeWithTag("settings-Look").performClick()
             onNodeWithTag("theme-Ocean").performClick()
             mainClock.advanceTimeBy(800)
             org.junit.Assert.assertEquals(ThemeMode.Ocean, Ink.mode)
@@ -159,7 +169,7 @@ class ScreenshotTest {
             onNodeWithTag("nav-settings").performClick()
             onNodeWithTag("language").performClick()
             onNodeWithTag("language-en").performClick()
-            onNodeWithTag("theme-0").performClick()
+            runOnIdle { Ink.mode = ThemeMode.Dark }
             mainClock.advanceTimeBy(800)
             shot("18-settings-english")
             onNodeWithTag("nav-wave").performClick()
@@ -173,6 +183,7 @@ class ScreenshotTest {
             }
             runOnIdle { Lang.current = Language.Ru }
             onNodeWithTag("nav-settings").performClick()
+            onNodeWithTag("settings-Report").performClick()
             onNodeWithTag("report-text").performTextInput("После перемотки пропал звук")
             onNodeWithText("Что ещё попадёт в отчёт").performClick()
             mainClock.advanceTimeBy(800)
@@ -180,6 +191,43 @@ class ScreenshotTest {
         } finally {
             Ink.mode = ThemeMode.Dark
             Lang.current = Language.Ru
+        }
+    }
+
+    /** The pictures beside the settings follow what is picked, also above the controls of a narrow window. */
+    @Test
+    fun settingsPreviews() = runDesktopComposeUiTest(1400, 760) {
+        var section by androidx.compose.runtime.mutableStateOf(SettingsSection.Player)
+        var width by androidx.compose.runtime.mutableStateOf(1400)
+        try {
+            setContent {
+                EchoTheme {
+                    androidx.compose.foundation.layout.Box(
+                        androidx.compose.ui.Modifier.background(Ink.Background).width(width.dp).fillMaxHeight(),
+                    ) { SettingsSectionScreen(section, PlayerState(), null, onBack = {}) }
+                }
+            }
+            fun pick(name: String, change: () -> Unit) {
+                runOnIdle(change)
+                mainClock.advanceTimeBy(1500)
+                shot("22-preview-$name")
+            }
+            pick("vinyl") { PlayerLook.style = PlayerStyle.Vinyl; Ink.mode = ThemeMode.Ocean }
+            pick("look") { section = SettingsSection.Look; Ink.mode = ThemeMode.Forest; Scenery.on = true }
+            pick("taskbar-left") { section = SettingsSection.Mini; Island.mode = MiniPlayer.Taskbar; Island.taskbarSide = TaskbarSide.Left }
+            pick("taskbar-right") { Island.taskbarSide = TaskbarSide.Right }
+            pick("island") { Island.mode = MiniPlayer.Island }
+            onNodeWithTag("preview-mini").performMouseInput { moveTo(center) }
+            pick("island-open") {}
+            pick("fade") { section = SettingsSection.Sound; TrackFade.seconds = 10 }
+            pick("narrow") { section = SettingsSection.Player; width = 700 }
+        } finally {
+            Ink.mode = ThemeMode.Dark
+            PlayerLook.style = PlayerStyle.Classic
+            Island.mode = MiniPlayer.Island
+            Island.taskbarSide = TaskbarSide.Left
+            Scenery.on = false
+            TrackFade.seconds = 0
         }
     }
 

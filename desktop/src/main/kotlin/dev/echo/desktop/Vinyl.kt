@@ -37,14 +37,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.center
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -55,6 +59,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import dev.echo.player.data.Track
@@ -68,6 +73,7 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.hypot
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /** How the full player looks: the cover as a square, or as a record that spins. */
@@ -150,7 +156,7 @@ internal fun VinylPlayer(
 }
 
 /** A square bigger than the room it's given, laid from its own corner: the record runs off the window's edge. */
-private fun Modifier.oversized(side: Dp): Modifier = layout { measurable, _ ->
+internal fun Modifier.oversized(side: Dp): Modifier = layout { measurable, _ ->
     val px = side.roundToPx()
     val placeable = measurable.measure(Constraints.fixed(px, px))
     layout(0, 0) { placeable.place(0, 0) }
@@ -176,7 +182,7 @@ internal class Spin {
 
 /** The clock of the record: runs only while something moves and the window can be seen. */
 @Composable
-private fun rememberSpin(turning: Boolean): Spin {
+internal fun rememberSpin(turning: Boolean): Spin {
     val spin = remember { Spin() }
     val onScreen = LocalOnScreen.current
     val lite = Graphics.lite
@@ -204,12 +210,12 @@ private const val SPIN_FRAME_MS = 9L
  * don't run across that line.
  */
 @Composable
-private fun Clearing(centerX: Dp, centerY: Dp, arcRadius: Dp) {
+internal fun Clearing(centerX: Dp, centerY: Dp, arcRadius: Dp, reach: Dp = 136.dp) {
     val color = Ink.Background
     Box(
         Modifier.fillMaxSize().drawWithCache {
             val inner = (arcRadius + 14.dp).toPx()
-            val outer = (arcRadius + 150.dp).toPx()
+            val outer = inner + reach.toPx()
             val stops = Array(7) { k ->
                 val f = k / 6f
                 (inner + (outer - inner) * f) / outer to color.copy(alpha = 1f - f * f * (3 - 2 * f))
@@ -221,91 +227,79 @@ private fun Clearing(centerX: Dp, centerY: Dp, arcRadius: Dp) {
     )
 }
 
-/** The colours of the record: black in the plain themes, in a colour theme a deep shade of it; the label stands out on both. */
-internal class RecordColors(palette: Palette) {
-    val disc = when {
-        !palette.colored -> VinylBlack
-        palette.light -> lerp(palette.text, Color.Black, 0.15f)
-        else -> lerp(palette.background, palette.accent, 0.16f)
-    }
-    val label = when {
-        palette.light && !palette.colored -> palette.background
-        palette.light -> lerp(palette.accent, Color.White, 0.55f)
-        else -> palette.accent
-    }
-    val mark = if (palette.colored) lerp(disc, Color.Black, 0.3f) else VinylBlack
+/** The vinyl around the picture: black in the plain themes, in a colour theme a very deep shade of it. */
+internal fun vinylOf(palette: Palette): Color = when {
+    !palette.colored -> VinylBlack
+    palette.light -> lerp(palette.text, Color.Black, 0.62f)
+    else -> lerp(palette.background, palette.accent, 0.07f)
 }
 
 /**
- * The disc: grooves with light resting on them, and a label with Echo's sign, whose dot is the
- * spindle. No cover: YouTube's are too small to be shown this big.
+ * The disc, as on Android: the picture of the theme (RecordArt.kt) pressed into the vinyl, the grooves
+ * and the light resting on them. No cover: YouTube's are too small to be shown this big.
  */
 @Composable
-private fun Record(angle: () -> Float, modifier: Modifier) {
+internal fun Record(angle: () -> Float, modifier: Modifier, shadow: Dp = 48.dp) {
     val palette = Ink.palette
-    val colors = remember(palette) { RecordColors(palette) }
-    Box(modifier.shadow(48.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black).clip(CircleShape).background(colors.disc)) {
+    val mode = recordOf(Ink.mode, Ink.systemLight)
+    Box(modifier.shadow(shadow, CircleShape, ambientColor = Color.Black, spotColor = Color.Black).clip(CircleShape).background(vinylOf(palette))) {
+        // The picture is painted once; only that bitmap is turned, whatever the drawing costs.
+        Box(
+            Modifier.fillMaxSize().graphicsLayer { rotationZ = angle() }.drawWithCache {
+                val side = (size.minDimension * PICTURE).roundToInt().coerceIn(1, MAX_PICTURE)
+                val picture = ImageBitmap(side, side)
+                CanvasDrawScope().draw(this, layoutDirection, androidx.compose.ui.graphics.Canvas(picture), Size(side.toFloat(), side.toFloat())) {
+                    clipPath(Path().apply { addOval(Rect(Offset.Zero, size)) }) { recordArt(mode, side / 2f) }
+                }
+                val shown = (size.minDimension * PICTURE).roundToInt()
+                val at = IntOffset(((size.width - shown) / 2).roundToInt(), ((size.height - shown) / 2).roundToInt())
+                onDrawBehind { drawImage(picture, dstOffset = at, dstSize = IntSize(shown, shown), filterQuality = FilterQuality.Medium) }
+            },
+        )
         // What doesn't turn: the grooves look the same all around, and light stays where the lamp is.
         Box(
             Modifier.fillMaxSize().drawWithCache {
                 val r = size.minDimension / 2
-                val middle = Offset(size.width / 2, size.height / 2)
-                val label = r * LABEL
-                val line = 1.dp.toPx()
-                val groove = Brush.radialGradient(
-                    0f to Color.Transparent, 0.45f to Color.Black.copy(alpha = 0.30f), 0.9f to Color.Transparent, 1f to Color.Transparent,
-                    center = middle, radius = 4.dp.toPx(), tileMode = TileMode.Repeated,
-                )
+                val middle = size.center
+                val edge = r * PICTURE
+                // The phone's lines at the phone's size of a record, and as much larger as this one is.
+                val line = (r / PHONE_RADIUS).coerceAtLeast(0.5.dp.toPx())
+                fun light(alpha: Float) = Color.White.copy(alpha = alpha)
                 val sheen = Brush.sweepGradient(
-                    0f to Color.White.copy(alpha = 0.10f),
-                    0.05f to Color.White.copy(alpha = 0.03f),
-                    0.13f to Color.White.copy(alpha = 0.02f),
-                    0.40f to Color.White.copy(alpha = 0.02f),
-                    0.47f to Color.White.copy(alpha = 0.10f),
-                    0.53f to Color.White.copy(alpha = 0.10f),
-                    0.60f to Color.White.copy(alpha = 0.02f),
-                    0.80f to Color.White.copy(alpha = 0.02f),
-                    0.90f to Color.White.copy(alpha = 0.17f),
-                    1f to Color.White.copy(alpha = 0.10f),
+                    0f to light(0.08f), 0.05f to light(0.03f), 0.13f to light(0f), 0.40f to light(0f), 0.47f to light(0.08f),
+                    0.53f to light(0.08f), 0.60f to light(0f), 0.80f to light(0f), 0.90f to light(0.15f), 1f to light(0.08f),
                     center = middle,
                 )
                 onDrawBehind {
-                    drawCircle(sheen)
-                    drawCircle(groove, radius = (r + label) / 2, style = Stroke(r - label - 10.dp.toPx()))
-                    // Wider gaps, as between songs.
-                    for (at in SONG_GAPS) drawCircle(Color.Black.copy(alpha = 0.35f), radius = label + (r - label) * at, style = Stroke(2.5f * line))
-                    drawCircle(Color.White.copy(alpha = 0.14f), radius = r - line / 2, style = Stroke(line))
-                }
-            },
-        )
-        Box(
-            Modifier.fillMaxSize().graphicsLayer { rotationZ = angle() }.drawWithCache {
-                val label = size.minDimension / 2 * LABEL
-                val stroke = Stroke(label * 0.085f, cap = StrokeCap.Round)
-                onDrawBehind {
-                    drawCircle(colors.label, label)
-                    drawCircle(colors.mark.copy(alpha = 0.18f), label * 0.93f, style = Stroke(1.dp.toPx()))
-                    // Echo's sign, as on the icon: a dot and three rings going out from it.
-                    drawCircle(colors.mark, label * 0.115f)
-                    for ((k, alpha) in RINGS.withIndex()) {
-                        val ring = label * (0.28f + 0.2f * k)
-                        drawArc(
-                            colors.mark.copy(alpha = alpha), -50f, 100f, false,
-                            Offset(center.x - ring, center.y - ring), Size(ring * 2, ring * 2), style = stroke,
-                        )
+                    // Faint over the picture, clear on the bare vinyl.
+                    var at = edge * 0.10f
+                    while (at < edge) {
+                        drawCircle(Color.Black.copy(alpha = 0.055f), at, style = Stroke(line))
+                        at += 3 * line
                     }
-                    drawCircle(Color(0xFFD8D8DC), 4.dp.toPx())
+                    while (at < r - 2 * line) {
+                        drawCircle(Color.Black.copy(alpha = 0.45f), at, style = Stroke(line))
+                        at += 2.5f * line
+                    }
+                    drawCircle(sheen)
+                    drawCircle(Color.Black.copy(alpha = 0.45f), edge, style = Stroke(1.5f * line))
+                    drawCircle(light(0.14f), r - line / 2, style = Stroke(line))
+                    // The spindle.
+                    drawCircle(VinylBlack, 6 * line)
+                    drawCircle(Color(0xFFD8D8DC), 3.5f * line)
                 }
             },
         )
     }
 }
 
-/** The label's part of the record: as much as is seen whole beside the window's edge. */
-private const val LABEL = 0.29f
-private val SONG_GAPS = floatArrayOf(0.17f, 0.38f, 0.56f, 0.79f)
-private val RINGS = floatArrayOf(1f, 0.6f, 0.3f)
-private val VinylBlack = Color(0xFF111113)
+/** The picture's part of the record; the rest is the rim. */
+private const val PICTURE = 0.87f
+/** Larger than this a bitmap gains nothing but memory. */
+private const val MAX_PICTURE = 1800
+/** The radius of the record on a phone, in its dp: line widths are counted from it. */
+private const val PHONE_RADIUS = 200f
+private val VinylBlack = Color(0xFF0B0B0D)
 
 /** 0..1 along the arc for an angle in degrees (0: straight right, positive: down); the track starts at the bottom. */
 internal fun arcProgress(degrees: Float): Float = ((ARC_HALF_DEG - degrees) / (2 * ARC_HALF_DEG)).coerceIn(0f, 1f)
@@ -412,7 +406,7 @@ private fun TimeArc(state: PlayerState, player: Player, centerX: Dp, centerY: Dp
  * starts from its own place in it.
  */
 @Composable
-private fun Smoke(seed: String, seconds: () -> Float, modifier: Modifier) {
+internal fun Smoke(seed: String, seconds: () -> Float, modifier: Modifier) {
     val picture by produceState(SmokeTexture.ready) {
         if (value == null) value = withContext(Dispatchers.Default) { SmokeTexture.get() }
     }

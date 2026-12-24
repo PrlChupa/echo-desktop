@@ -4,6 +4,7 @@ package dev.echo.desktop
 object JaStrings : Strings() {
     override val settings = "設定"
     override val appearance = "外観"
+    override val preview = "プレビュー"
     override val theme = "テーマ"
     override val themeHint = "「Windows と同じ」はシステムに合わせます"
     override val themeDark = "ダーク"

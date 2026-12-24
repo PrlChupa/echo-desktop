@@ -4,6 +4,7 @@ package dev.echo.desktop
 object KoStrings : Strings() {
     override val settings = "설정"
     override val appearance = "모양"
+    override val preview = "미리보기"
     override val theme = "테마"
     override val themeHint = "‘Windows 설정’은 시스템을 따릅니다"
     override val themeDark = "다크"

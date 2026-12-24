@@ -4,6 +4,7 @@ package dev.echo.desktop
 object TrStrings : Strings() {
     override val settings = "Ayarlar"
     override val appearance = "Görünüm"
+    override val preview = "Önizleme"
     override val theme = "Tema"
     override val themeHint = "“Windows gibi” sistemi izler"
     override val themeDark = "Koyu"

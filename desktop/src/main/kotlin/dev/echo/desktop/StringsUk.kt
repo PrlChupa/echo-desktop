@@ -4,6 +4,7 @@ package dev.echo.desktop
 object UkStrings : Strings() {
     override val settings = "Налаштування"
     override val appearance = "Вигляд"
+    override val preview = "Попередній перегляд"
     override val theme = "Тема"
     override val themeHint = "«Як у Windows» стежить за системою"
     override val themeDark = "Темна"

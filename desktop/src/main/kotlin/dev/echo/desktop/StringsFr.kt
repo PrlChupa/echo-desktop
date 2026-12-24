@@ -4,6 +4,7 @@ package dev.echo.desktop
 object FrStrings : Strings() {
     override val settings = "Réglages"
     override val appearance = "Apparence"
+    override val preview = "Aperçu"
     override val theme = "Thème"
     override val themeHint = "« Comme Windows » suit le système"
     override val themeDark = "Sombre"

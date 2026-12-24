@@ -46,6 +46,8 @@ val S: Strings get() = Lang.current.strings
 abstract class Strings {
     abstract val settings: String
     abstract val appearance: String
+    /** Over the picture beside the settings that shows what they change. */
+    abstract val preview: String
     abstract val theme: String
     abstract val themeHint: String
     abstract val themeDark: String

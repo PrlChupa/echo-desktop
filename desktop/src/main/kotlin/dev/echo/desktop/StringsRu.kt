@@ -4,6 +4,7 @@ package dev.echo.desktop
 object RuStrings : Strings() {
     override val settings = "Настройки"
     override val appearance = "Оформление"
+    override val preview = "Предпросмотр"
     override val theme = "Тема"
     override val themeHint = "«Как в Windows» следует за системой"
     override val themeDark = "Тёмная"

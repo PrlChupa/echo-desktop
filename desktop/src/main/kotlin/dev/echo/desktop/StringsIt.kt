@@ -4,6 +4,7 @@ package dev.echo.desktop
 object ItStrings : Strings() {
     override val settings = "Impostazioni"
     override val appearance = "Aspetto"
+    override val preview = "Anteprima"
     override val theme = "Tema"
     override val themeHint = "«Come Windows» segue il sistema"
     override val themeDark = "Scuro"

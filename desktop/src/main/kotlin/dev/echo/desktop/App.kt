@@ -78,7 +78,7 @@ class Shortcuts {
 private const val LEVELS_AHEAD_DELAY_MS = 8_000L
 sealed interface Screen {
     /** Opened from another page, with a way back to it. */
-    val nested: Boolean get() = this is Artist || this is Album || this is Recap
+    val nested: Boolean get() = this is Artist || this is Album || this is Recap || this is SettingsPart
 
     data object Wave : Screen
     data object Search : Screen
@@ -90,6 +90,7 @@ sealed interface Screen {
     data class Artist(val name: String) : Screen
     data class Album(val album: CatalogAlbum, val artist: String) : Screen
     data object Recap : Screen
+    data class SettingsPart(val section: SettingsSection) : Screen
 }
 @Composable
 fun App(
@@ -362,7 +363,8 @@ fun App(
                                 showHint = showWaveHint,
                                 mixes = { MixesRow(library, onOpen = { screen = Screen.Mix(it) }) },
                             )
-                            Screen.Settings -> SettingsScreen(bottomInset, player)
+                            Screen.Settings -> SettingsScreen(bottomInset, onOpen = { openNested(Screen.SettingsPart(it)) })
+                            is Screen.SettingsPart -> SettingsSectionScreen(s.section, state, player, onBack = ::goBack, bottomInset = bottomInset)
                             Screen.Profile -> ProfileScreen(
                                 library, bottomInset, cloud, login,
                                 onRecap = { openNested(Screen.Recap) },
@@ -574,6 +576,7 @@ private fun Sidebar(
 ) {
     val place = when (screen) {
         Screen.Wave, Screen.Search, Screen.Settings, Screen.Profile -> screen
+        is Screen.SettingsPart -> Screen.Settings
         else -> null
     }
     Column(

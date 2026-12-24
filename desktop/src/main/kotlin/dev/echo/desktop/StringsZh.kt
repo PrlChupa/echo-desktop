@@ -4,6 +4,7 @@ package dev.echo.desktop
 object ZhStrings : Strings() {
     override val settings = "设置"
     override val appearance = "外观"
+    override val preview = "预览"
     override val theme = "主题"
     override val themeHint = "“跟随 Windows”与系统保持一致"
     override val themeDark = "深色"

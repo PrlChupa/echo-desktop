@@ -36,17 +36,20 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.nativeKeyCode
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 /**
  * Settings for the global hotkeys: on or off, each action with its combination (a click, then the
  * new keys), and below, the window's own keys, so they can be found too.
  */
 @Composable
-fun HotkeySettings() {
+fun HotkeySettings(onLook: (HotkeyAction) -> Unit = {}) {
     var picking by remember { mutableStateOf<HotkeyAction?>(null) }
     var note by remember { mutableStateOf<String?>(null) }
     // While a combination is picked, the registered hotkeys step aside so the page can see it.
@@ -60,7 +63,7 @@ fun HotkeySettings() {
                 selected = GlobalKeys.on,
                 label = { if (it) S.islandOn else S.islandOff },
                 onSelect = { GlobalKeys.on = it },
-                modifier = Modifier.width(240.dp),
+                modifier = Modifier.width(180.dp),
                 tag = "hotkeys-on",
             )
         }
@@ -71,13 +74,14 @@ fun HotkeySettings() {
                 GlobalKeys.on && action in GlobalKeys.busy -> S.hotkeyBusy
                 else -> null
             }
-            SettingRow(action.title, hint) {
+            SettingRow(action.title, hint, Modifier.onPointerEvent(PointerEventType.Enter) { onLook(action) }) {
                 ComboChip(
                     action = action,
                     picking = picking == action,
                     onPick = {
                         picking = action
                         note = null
+                        onLook(action)
                     },
                     onDone = { picking = null },
                     onNote = { note = it },

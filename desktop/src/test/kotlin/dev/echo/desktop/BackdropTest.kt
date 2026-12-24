@@ -164,6 +164,7 @@ class BackdropTest {
             onNodeWithTag("backdrop").assertExists()
             shot("30-backdrop-wave-dark")
             onNodeWithTag("nav-settings").performClick()
+            onNodeWithTag("settings-Look").performClick()
             mainClock.advanceTimeBy(800)
             onNodeWithTag("backdrop-thumb").assertExists()
             onNodeWithTag("backdrop-remove").assertExists()
@@ -176,6 +177,7 @@ class BackdropTest {
             shot("33-backdrop-wave-light")
             runOnIdle { Ink.mode = ThemeMode.Dark }
             onNodeWithTag("nav-settings").performClick()
+            onNodeWithTag("settings-Look").performClick()
             mainClock.advanceTimeBy(800)
             // "Убрать" without touching the real data folder: just the state.
             runOnIdle { BackdropImage.path = null }

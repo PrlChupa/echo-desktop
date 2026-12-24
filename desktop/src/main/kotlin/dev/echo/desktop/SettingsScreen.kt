@@ -177,21 +177,21 @@ fun <T> SegmentedControl(
 /** The themes with a colour of their own, each as a small player: its ground, its text and its accent. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun ColorThemes() {
+internal fun ColorThemes() {
     androidx.compose.foundation.layout.FlowRow(
         Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         ThemeMode.entries.filter { it >= ThemeMode.Forest }.forEach { mode ->
             val p = Ink.paletteOf(mode)
             val chosen = Ink.mode == mode
             Column(
-                Modifier.width(76.dp).testTag("theme-${mode.name}").tappable(pressed = 0.95f) { Ink.mode = mode },
+                Modifier.width(68.dp).testTag("theme-${mode.name}").tappable(pressed = 0.95f) { Ink.mode = mode },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Canvas(
-                    Modifier.size(76.dp, 52.dp).clip(RoundedCornerShape(10.dp)).background(p.background)
+                    Modifier.size(68.dp, 48.dp).clip(RoundedCornerShape(10.dp)).background(p.background)
                         .border(if (chosen) 2.dp else 1.dp, if (chosen) Ink.Accent else Ink.Hairline, RoundedCornerShape(10.dp)),
                 ) {
                     // The record at the left edge, two lines of text, the time.
@@ -212,178 +212,10 @@ private fun ColorThemes() {
     }
 }
 
-/** Settings: the account, the theme, the language, and which Echo this is. */
-@Composable
-fun SettingsScreen(bottomInset: Dp = 0.dp, player: Player? = null) {
-    val scroll = rememberScrollState()
-    Box(Modifier.fillMaxSize()) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .smoothWheel(scroll)
-                .verticalScroll(scroll)
-                .padding(start = PagePadding, end = PagePadding, bottom = bottomInset + 32.dp),
-        ) {
-            Column(Modifier.widthIn(max = 640.dp)) {
-                LargeTitle(S.settings)
-
-                Group(S.appearance) {
-                    SettingRow(S.theme, S.themeHint) {
-                        SegmentedControl(
-                            options = listOf(ThemeMode.Dark, ThemeMode.Light, ThemeMode.System),
-                            selected = Ink.mode,
-                            label = { themeName(it) },
-                            onSelect = { Ink.mode = it },
-                            modifier = Modifier.width(360.dp),
-                            tag = "theme",
-                        )
-                    }
-                    ColorThemes()
-                    Hairline()
-                    SettingRow(S.liveBackground, S.liveBackgroundHint) {
-                        SegmentedControl(
-                            options = listOf(false, true),
-                            selected = Scenery.on,
-                            label = { if (it) S.islandOn else S.islandOff },
-                            onSelect = { Scenery.on = it },
-                            modifier = Modifier.width(240.dp),
-                            tag = "live-background",
-                        )
-                    }
-                    Hairline()
-                    SettingRow(S.graphics, S.graphicsHint) {
-                        SegmentedControl(
-                            options = listOf(false, true),
-                            selected = Graphics.lite,
-                            label = { if (it) S.graphicsLite else S.graphicsFull },
-                            onSelect = { Graphics.lite = it },
-                            modifier = Modifier.width(240.dp),
-                            tag = "graphics",
-                        )
-                    }
-                    Hairline()
-                    SettingRow(S.playerStyle, S.playerStyleHint) {
-                        SegmentedControl(
-                            options = PlayerStyle.entries,
-                            selected = PlayerLook.style,
-                            label = { if (it == PlayerStyle.Vinyl) S.playerVinyl else S.playerClassic },
-                            onSelect = { PlayerLook.style = it },
-                            modifier = Modifier.width(240.dp),
-                            tag = "player-style",
-                        )
-                    }
-                    Hairline()
-                    SettingRow(S.miniPlayer, S.miniPlayerHint) {
-                        SegmentedControl(
-                            options = MiniPlayer.entries,
-                            selected = Island.mode,
-                            label = {
-                                when (it) {
-                                    MiniPlayer.Island -> S.island
-                                    MiniPlayer.Taskbar -> S.miniPlayerTaskbar
-                                    MiniPlayer.Off -> S.islandOff
-                                }
-                            },
-                            onSelect = { Island.mode = it },
-                            modifier = Modifier.width(400.dp),
-                            tag = "island",
-                        )
-                    }
-                    Hairline()
-                    if (Island.mode == MiniPlayer.Taskbar) {
-                        SettingRow(S.taskbarSide, S.taskbarSideHint) {
-                            SegmentedControl(
-                                options = TaskbarSide.entries,
-                                selected = Island.taskbarSide,
-                                label = { if (it == TaskbarSide.Left) S.taskbarLeft else S.taskbarRight },
-                                onSelect = { Island.taskbarSide = it },
-                                modifier = Modifier.width(240.dp),
-                                tag = "taskbar-side",
-                            )
-                        }
-                        Hairline()
-                        SettingRow(S.otherMedia, S.otherMediaHint) {
-                            SegmentedControl(
-                                options = listOf(false, true),
-                                selected = Island.otherMedia,
-                                label = { if (it) S.islandOn else S.islandOff },
-                                onSelect = { Island.otherMedia = it },
-                                modifier = Modifier.width(240.dp),
-                                tag = "other-media",
-                            )
-                        }
-                        Hairline()
-                    }
-                    if (DISCORD_APP_ID.isNotBlank()) {
-                        SettingRow(S.discord, S.discordHint) {
-                            SegmentedControl(
-                                options = listOf(false, true),
-                                selected = DiscordStatus.on,
-                                label = { if (it) S.islandOn else S.islandOff },
-                                onSelect = { DiscordStatus.on = it },
-                                modifier = Modifier.width(240.dp),
-                                tag = "discord",
-                            )
-                        }
-                        Hairline()
-                    }
-                    SettingRow(S.language, null) { LanguagePicker() }
-                    Hairline()
-                    BackdropRow()
-                }
-
-                Spacer(Modifier.height(28.dp))
-                Group(S.playback) {
-                    SettingRow(S.crossfade, S.crossfadeHint) {
-                        SegmentedControl(
-                            options = TrackFade.choices,
-                            selected = TrackFade.seconds,
-                            label = { if (it == 0) S.crossfadeOff else S.crossfadeSeconds(it) },
-                            onSelect = { TrackFade.seconds = it },
-                            modifier = Modifier.width(320.dp),
-                            tag = "crossfade",
-                        )
-                    }
-                    Hairline()
-                    SettingRow(S.audioQuality, S.audioQualityHint) {
-                        SegmentedControl(
-                            options = QualityMode.entries,
-                            selected = SoundQuality.mode,
-                            label = {
-                                when (it) {
-                                    QualityMode.Auto -> S.qualityAuto
-                                    QualityMode.High -> S.qualityHigh
-                                    QualityMode.Economy -> S.qualityEconomy
-                                }
-                            },
-                            onSelect = { SoundQuality.mode = it },
-                            modifier = Modifier.width(320.dp),
-                            tag = "audioQuality",
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(28.dp))
-                HotkeySettings()
-
-                Spacer(Modifier.height(28.dp))
-                Group(S.help) { ReportProblem(player) }
-
-                Spacer(Modifier.height(28.dp))
-                Group(S.about) {
-                    About()
-                    UpdateRows()
-                }
-            }
-        }
-        PageScrollbar(rememberScrollbarAdapter(scroll), bottomInset)
-    }
-}
-
 /** A titled card of rows, like a grouped list on Apple platforms. */
 @Composable
-internal fun Group(title: String, content: @Composable () -> Unit) {
-    Text(
+internal fun Group(title: String?, content: @Composable () -> Unit) {
+    if (title != null) Text(
         title,
         style = MaterialTheme.typography.titleSmall,
         color = Ink.Muted,
@@ -398,9 +230,9 @@ internal fun Group(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-internal fun SettingRow(title: String, hint: String?, control: @Composable () -> Unit) {
+internal fun SettingRow(title: String, hint: String?, modifier: Modifier = Modifier, control: @Composable () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
+        modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).padding(end = 16.dp)) {
@@ -421,7 +253,7 @@ internal fun Hairline() {
 
 /** The mark, the name and the version; a quiet link to every release. */
 @Composable
-private fun About() {
+internal fun About() {
     Row(Modifier.fillMaxWidth().padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(
             Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)).background(Ink.Bright),
@@ -449,7 +281,7 @@ private fun About() {
 
 /** The current language; a click lists all of them, each named in itself. */
 @Composable
-private fun LanguagePicker() {
+internal fun LanguagePicker() {
     var open by remember { mutableStateOf(false) }
     Box {
         Row(
@@ -487,7 +319,7 @@ private fun LanguagePicker() {
  * the clipboard, to be pasted there with Ctrl+V. Or the whole report is copied, to send anywhere.
  */
 @Composable
-private fun ReportProblem(player: Player?) {
+internal fun ReportProblem(player: Player?) {
     var text by remember { mutableStateOf("") }
     var shot by remember { mutableStateOf<BufferedImage?>(null) }
     var showDetails by remember { mutableStateOf(false) }

@@ -4,6 +4,7 @@ package dev.echo.desktop
 object EnStrings : Strings() {
     override val settings = "Settings"
     override val appearance = "Appearance"
+    override val preview = "Preview"
     override val theme = "Theme"
     override val themeHint = "“Like Windows” follows the system"
     override val themeDark = "Dark"

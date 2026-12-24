@@ -153,7 +153,7 @@ internal object BackdropDecoder {
 
 /** The decoded picture for the current choice; null while decoding, when plain, or if the file is gone. */
 @Composable
-private fun backdropBitmap(): State<ImageBitmap?> {
+internal fun backdropBitmap(): State<ImageBitmap?> {
     val path = BackdropImage.path
     val revision = BackdropImage.revision
     return produceState(BackdropDecoder.peek(path), path, revision) {

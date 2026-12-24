@@ -102,6 +102,7 @@ class SceneryTest {
         onNodeWithContentDescription("Свернуть").performClick()
         mainClock.advanceTimeBy(1500)
         onNodeWithTag("nav-settings").performClick()
+        onNodeWithTag("settings-Look").performClick()
         mainClock.advanceTimeBy(1500)
         shot("62-settings")
         onNodeWithTag("live-background-0").performClick()
