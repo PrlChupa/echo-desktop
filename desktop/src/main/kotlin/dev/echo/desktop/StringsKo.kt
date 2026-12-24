@@ -15,7 +15,7 @@ object KoStrings : Strings() {
     override val graphicsFull = "전체"
     override val graphicsLite = "가벼움"
     override val liveBackground = "움직이는 배경"
-    override val liveBackgroundHint = "컬러 테마에 별, 반딧불이, 꽃잎을. 창이 활성 상태가 아니면 멈춥니다"
+    override val liveBackgroundHint = "컬러 테마에 별, 반딧불이, 꽃잎을. 창이 활성 상태가 아니면 멈추고, 배터리 20% 이하에서는 절약합니다"
     override val island = "아일랜드"
     override val islandOff = "끔"
     override val islandOn = "켬"

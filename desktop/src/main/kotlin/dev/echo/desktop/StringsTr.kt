@@ -15,7 +15,7 @@ object TrStrings : Strings() {
     override val graphicsFull = "Tam"
     override val graphicsLite = "Hafif"
     override val liveBackground = "Canlı arka plan"
-    override val liveBackgroundHint = "Yıldızlar, ateş böcekleri, yapraklar: renkli temalarda. Pencere odakta değilken durur"
+    override val liveBackgroundHint = "Yıldızlar, ateş böcekleri, yapraklar: renkli temalarda. Pencere odakta değilken durur, pil %20’ye inince daha tutumlu çalışır"
     override val island = "Ada"
     override val islandOff = "Kapalı"
     override val islandOn = "Açık"

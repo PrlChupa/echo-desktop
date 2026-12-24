@@ -15,7 +15,7 @@ object UkStrings : Strings() {
     override val graphicsFull = "Повна"
     override val graphicsLite = "Легка"
     override val liveBackground = "Живий фон"
-    override val liveBackgroundHint = "Зорі, світлячки, пелюстки — у кольорових тем. Завмирає, коли вікно не у фокусі"
+    override val liveBackgroundHint = "Зорі, світлячки, пелюстки — у кольорових тем. Завмирає, коли вікно не у фокусі, від 20% заряду рухається ощадливіше"
     override val island = "Острів"
     override val islandOff = "Вимк"
     override val islandOn = "Увімк"

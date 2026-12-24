@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toAwtImage
+import androidx.compose.ui.test.DesktopComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.captureToImage
@@ -74,9 +75,43 @@ class SceneryTest {
         }
     }
 
-    /** The whole app in each theme: the page, then the player over it. */
+    /** The whole app in each theme. Apart from the players: drawn without a video card, both together brush the minute a test is given. */
     @Test
-    fun pagesAndPlayers() {
+    fun pages() = inTheApp {
+        for (mode in scenes) {
+            runOnIdle { Ink.mode = mode }
+            mainClock.advanceTimeBy(1500)
+            shot("61-page-${mode.name}")
+        }
+    }
+
+    /** The player over the page in each theme, then the switch in the settings. */
+    @Test
+    fun players() = inTheApp {
+        runOnIdle { Lang.current = Language.Ru }
+        SmokeTexture.get()
+        onNodeWithContentDescription("Открыть плеер").performClick()
+        for (mode in scenes) {
+            runOnIdle { Ink.mode = mode }
+            mainClock.advanceTimeBy(1500)
+            waitForIdle()
+            shot("63-player-${mode.name}")
+            // Under the player the page doesn't draw its own: one scene, not two.
+            assertEquals(1, onAllNodesWithTag("scene").fetchSemanticsNodes().size)
+        }
+        onNodeWithContentDescription("Свернуть").performClick()
+        mainClock.advanceTimeBy(1500)
+        onNodeWithTag("nav-settings").performClick()
+        mainClock.advanceTimeBy(1500)
+        shot("62-settings")
+        onNodeWithTag("live-background-0").performClick()
+        mainClock.advanceTimeBy(1500)
+        assertFalse(Scenery.on)
+        onAllNodesWithTag("scene").fetchSemanticsNodes().let { assertEquals(0, it.size) }
+    }
+
+    /** The app with a song playing and living backgrounds on. */
+    private fun inTheApp(check: DesktopComposeUiTest.() -> Unit) {
         val library = Library(File(dir, "library.json"))
         val tracks = listOf(
             Track("1", "Midnight City", "M83", 243, null),
@@ -92,31 +127,7 @@ class SceneryTest {
                 Ink.mode = ThemeMode.Forest
                 setContent { App(library, player, Wave(library)) }
                 runOnIdle { player.play(tracks[1], tracks) }
-                for (mode in scenes) {
-                    runOnIdle { Ink.mode = mode }
-                    mainClock.advanceTimeBy(1500)
-                    shot("61-page-${mode.name}")
-                }
-                runOnIdle { Lang.current = Language.Ru }
-                SmokeTexture.get()
-                onNodeWithContentDescription("Открыть плеер").performClick()
-                for (mode in scenes) {
-                    runOnIdle { Ink.mode = mode }
-                    mainClock.advanceTimeBy(1500)
-                    waitForIdle()
-                    shot("63-player-${mode.name}")
-                    // Under the player the page doesn't draw its own: one scene, not two.
-                    assertEquals(1, onAllNodesWithTag("scene").fetchSemanticsNodes().size)
-                }
-                onNodeWithContentDescription("Свернуть").performClick()
-                mainClock.advanceTimeBy(1500)
-                onNodeWithTag("nav-settings").performClick()
-                mainClock.advanceTimeBy(1500)
-                shot("62-settings")
-                onNodeWithTag("live-background-0").performClick()
-                mainClock.advanceTimeBy(1500)
-                assertFalse(Scenery.on)
-                onAllNodesWithTag("scene").fetchSemanticsNodes().let { assertEquals(0, it.size) }
+                check()
             }
         } finally {
             player.release()
@@ -148,5 +159,102 @@ class SceneryTest {
         assertEquals(0f, breath(0f), 1e-4f)
         assertEquals(1f, breath(0.5f), 1e-4f)
         assertEquals(0f, breath(1f), 1e-4f)
+    }
+
+    /** Runs [pace] over frames that come [gaps] apart, for [seconds]; the gaps between those it draws. */
+    private fun drawn(pace: FramePace, seconds: Int, from: Long = 1L, gaps: (Int) -> Double): List<Double> {
+        val out = mutableListOf<Double>()
+        var now = from
+        var last = from
+        var i = 0
+        while (now < from + seconds * 1_000_000_000L) {
+            if (pace.due(now)) {
+                if (now != last) out += (now - last) / 1e6
+                last = now
+            }
+            now += (gaps(i++) * 1e6).toLong()
+        }
+        return out
+    }
+
+    @Test
+    fun everyEvenFrameIsDrawnWhateverTheRate() {
+        for (gap in listOf(1000 / 165.0, 1000 / 144.0, 1000 / 120.0, 1000 / 60.0, 1000 / 30.0)) {
+            val pace = FramePace()
+            val all = drawn(pace, 10) { gap }
+            assertEquals(1, pace.every)
+            assertEquals(10_000 / gap, all.size.toDouble(), 2.0)
+        }
+    }
+
+    /** One late frame in ten, and a page that opens slowly, are no reason to slow down. */
+    @Test
+    fun aFewLateFramesChangeNothing() {
+        val pace = FramePace()
+        drawn(pace, 20) { i -> if (i % 10 == 0 || i in 600..700) 25.0 else 1000 / 120.0 }
+        assertEquals(1, pace.every)
+    }
+
+    @Test
+    fun aComputerThatCannotKeepUpGetsFewerButEvenFrames() {
+        val beat = 1000 / 120.0
+        val pace = FramePace()
+        // Drawing every frame is too much: every other one is late. Every second one is fine.
+        val late = drawn(pace, 10) { i -> if (pace.every == 1 && i % 2 == 0) 2 * beat else beat }
+        assertEquals(2, pace.every)
+        assertTrue(late.takeLast(300).all { it > 1.9 * beat && it < 2.1 * beat })
+        // Later it looks whether the computer has got its breath back.
+        drawn(pace, 40, from = 10_000_000_001L) { beat }
+        assertEquals(1, pace.every)
+    }
+
+    @Test
+    fun neverFewerThanThirtyASecond() {
+        val pace = FramePace()
+        drawn(pace, 20) { i -> if (i % 2 == 0) 1000 / 30.0 else 1000 / 60.0 }
+        assertTrue(pace.every <= 2)
+    }
+
+    /** Every second frame of a 240 Hz screen, and the clock doesn't even ask for the others. */
+    @Test
+    fun aVeryFastScreenGetsEverySecondFrame() {
+        val pace = FramePace()
+        assertEquals(0L, pace.restNanos)
+        drawn(pace, 60) { 1000 / 240.0 }
+        assertEquals(2, pace.every)
+        // Wakes between the frame left out and the one to draw.
+        assertTrue(pace.restNanos / 1e6 in 4.2..8.3)
+    }
+
+    @Test
+    fun aLowBatteryAndTheEnergySaverSpareTheComputer() {
+        assertFalse(Power.spares(plugged = 0, percent = 21, saver = 0))
+        assertTrue(Power.spares(plugged = 0, percent = 20, saver = 0))
+        assertFalse("charging", Power.spares(plugged = 1, percent = 5, saver = 0))
+        assertTrue("turned on by hand", Power.spares(plugged = 1, percent = 90, saver = 1))
+        assertFalse("no battery", Power.spares(plugged = 1, percent = 255, saver = 0))
+        assertFalse("unknown", Power.spares(plugged = 255, percent = 255, saver = 0))
+        Power.read() // asks this very computer: must not fail
+    }
+
+    /** Every triangle is made of points of its own sheet, and the alpha never spills into the colour. */
+    @Test
+    fun clothIsSewnRight() {
+        val cloth = Cloth(sheets = 3, cols = 5, rows = 4)
+        assertEquals(3 * 4 * 3 * 6, cloth.indices.size)
+        cloth.indices.toList().chunked(3).forEachIndexed { i, corners ->
+            val sheet = i / (4 * 3 * 2)
+            assertTrue(corners.all { it / 20 == sheet })
+            assertEquals(3, corners.toSet().size)
+        }
+        cloth.set(1, 2, 3, 7f, 9f, 0x123456, 0.5f)
+        val at = 20 + 3 * 5 + 2
+        assertEquals(7f, cloth.points[at * 2], 0f)
+        assertEquals(9f, cloth.points[at * 2 + 1], 0f)
+        assertEquals(0x80123456.toInt(), cloth.colors[at])
+        cloth.set(0, 0, 0, 0f, 0f, 0xFFFFFF, 3f)
+        assertEquals(-1, cloth.colors[0])
+        cloth.set(0, 0, 0, 0f, 0f, 0xFFFFFF, -1f)
+        assertEquals(0xFFFFFF, cloth.colors[0])
     }
 }

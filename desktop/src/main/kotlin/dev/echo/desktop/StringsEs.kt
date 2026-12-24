@@ -15,7 +15,7 @@ object EsStrings : Strings() {
     override val graphicsFull = "Completo"
     override val graphicsLite = "Ligero"
     override val liveBackground = "Fondo vivo"
-    override val liveBackgroundHint = "Estrellas, luciérnagas, pétalos: en los temas de color. Se detiene cuando la ventana no está activa"
+    override val liveBackgroundHint = "Estrellas, luciérnagas, pétalos: en los temas de color. Se detiene cuando la ventana no está activa y gasta menos desde el 20 % de batería"
     override val island = "Isla"
     override val islandOff = "No"
     override val islandOn = "Sí"

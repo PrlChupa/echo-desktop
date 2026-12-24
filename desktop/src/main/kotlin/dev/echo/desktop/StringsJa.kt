@@ -15,7 +15,7 @@ object JaStrings : Strings() {
     override val graphicsFull = "標準"
     override val graphicsLite = "軽量"
     override val liveBackground = "動く背景"
-    override val liveBackgroundHint = "カラーテーマに星、ホタル、花びらを。ウィンドウが非アクティブの間は止まります"
+    override val liveBackgroundHint = "カラーテーマに星、ホタル、花びらを。ウィンドウが非アクティブの間は止まり、電池残量20%以下で控えめになります"
     override val island = "アイランド"
     override val islandOff = "オフ"
     override val islandOn = "オン"

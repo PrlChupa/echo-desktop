@@ -15,7 +15,7 @@ object ZhStrings : Strings() {
     override val graphicsFull = "完整"
     override val graphicsLite = "轻量"
     override val liveBackground = "动态背景"
-    override val liveBackgroundHint = "彩色主题中的星星、萤火虫和花瓣。窗口失去焦点时暂停"
+    override val liveBackgroundHint = "彩色主题中的星星、萤火虫和花瓣。窗口失去焦点时暂停，电量降至 20% 时更省电"
     override val island = "灵动岛"
     override val islandOff = "关"
     override val islandOn = "开"

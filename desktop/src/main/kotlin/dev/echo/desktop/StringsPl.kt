@@ -15,7 +15,7 @@ object PlStrings : Strings() {
     override val graphicsFull = "Pełna"
     override val graphicsLite = "Lekka"
     override val liveBackground = "Żywe tło"
-    override val liveBackgroundHint = "Gwiazdy, świetliki, płatki — w kolorowych motywach. Zatrzymuje się, gdy okno nie jest aktywne"
+    override val liveBackgroundHint = "Gwiazdy, świetliki, płatki — w kolorowych motywach. Zatrzymuje się, gdy okno nie jest aktywne, a od 20% baterii działa oszczędniej"
     override val island = "Wyspa"
     override val islandOff = "Wył."
     override val islandOn = "Wł."

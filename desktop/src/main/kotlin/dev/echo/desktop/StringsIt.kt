@@ -15,7 +15,7 @@ object ItStrings : Strings() {
     override val graphicsFull = "Completa"
     override val graphicsLite = "Leggera"
     override val liveBackground = "Sfondo vivo"
-    override val liveBackgroundHint = "Stelle, lucciole, petali: per i temi colorati. Si ferma quando la finestra non è attiva"
+    override val liveBackgroundHint = "Stelle, lucciole, petali: per i temi colorati. Si ferma quando la finestra non è attiva e consuma meno dal 20% di batteria"
     override val island = "Isola"
     override val islandOff = "No"
     override val islandOn = "Sì"

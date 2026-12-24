@@ -15,7 +15,7 @@ object PtStrings : Strings() {
     override val graphicsFull = "Completo"
     override val graphicsLite = "Leve"
     override val liveBackground = "Fundo vivo"
-    override val liveBackgroundHint = "Estrelas, vaga-lumes, pétalas: nos temas de cor. Pausa quando a janela não está em foco"
+    override val liveBackgroundHint = "Estrelas, vaga-lumes, pétalas: nos temas de cor. Pausa quando a janela não está em foco e gasta menos a partir de 20% de bateria"
     override val island = "Ilha"
     override val islandOff = "Não"
     override val islandOn = "Sim"
