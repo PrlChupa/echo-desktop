@@ -64,6 +64,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -131,6 +132,8 @@ fun <T> SegmentedControl(
 ) {
     val index = options.indexOf(selected).coerceAtLeast(0)
     val position by animateFloatAsState(index.toFloat(), Motion.smooth(), label = "segment")
+    // A colour theme is none of dark, light and system: then no segment is raised.
+    val raised by animateFloatAsState(if (selected in options) 1f else 0f, Motion.smooth(), label = "thumb")
     val light = Ink.palette.light
     BoxWithConstraints(
         modifier
@@ -145,6 +148,7 @@ fun <T> SegmentedControl(
                 .offset(x = segment * position)
                 .width(segment)
                 .fillMaxHeight()
+                .graphicsLayer { alpha = raised }
                 .shadow(if (light) 2.dp else 0.dp, RoundedCornerShape(7.dp))
                 .clip(RoundedCornerShape(7.dp))
                 .background(if (light) Ink.Background else Ink.SurfaceHighest),

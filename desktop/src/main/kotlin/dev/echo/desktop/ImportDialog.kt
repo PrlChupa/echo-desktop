@@ -48,7 +48,7 @@ import org.schabi.newpipe.extractor.exceptions.ReCaptchaException
 private sealed interface ImportStep {
     data object Input : ImportStep
     data object Opening : ImportStep
-    data class Matching(val name: String, val total: Int, val done: Int, val found: Int) : ImportStep
+    data class Matching(val name: String, val total: Int) : ImportStep
     data class Finished(
         val playlistId: String,
         val name: String,
@@ -83,6 +83,8 @@ fun ImportDialog(
     var link by remember { mutableStateOf(initialLink) }
     var error by remember { mutableStateOf<String?>(null) }
     var step by remember { mutableStateOf<ImportStep>(ImportStep.Input) }
+    // Songs looked for and found: apart from the step, so that a late report can't bring a finished import back.
+    var progress by remember { mutableStateOf(0 to 0) }
     var job by remember { mutableStateOf<Job?>(null) }
     val focus = remember { FocusRequester() }
 
@@ -99,10 +101,11 @@ fun ImportDialog(
             try {
                 val source = withContext(Dispatchers.IO) { runInterruptible { load(parsed) } }
                 val name = source.name.ifBlank { S.importTitle }
-                step = ImportStep.Matching(name, source.tracks.size, 0, 0)
+                progress = 0 to 0
+                step = ImportStep.Matching(name, source.tracks.size)
                 val matches = matchTracks(source.tracks, search) { done, found ->
                     // Progress comes from the search threads; the state is read on the main one.
-                    scope.launch { (step as? ImportStep.Matching)?.let { if (done > it.done) step = it.copy(done = done, found = found) } }
+                    scope.launch { if (done > progress.first) progress = done to found }
                 }
                 val tracks = matches.filterNotNull()
                 if (tracks.isEmpty()) {
@@ -194,13 +197,13 @@ fun ImportDialog(
                 Text(current.name, style = MaterialTheme.typography.titleMedium, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    S.importFound(current.found, current.total),
+                    S.importFound(progress.second, current.total),
                     style = MaterialTheme.typography.bodyMedium,
                     color = Ink.Muted,
                     modifier = Modifier.testTag("import-progress"),
                 )
                 Spacer(Modifier.height(14.dp))
-                ProgressLine(if (current.total == 0) 0f else current.done.toFloat() / current.total)
+                ProgressLine(if (current.total == 0) 0f else progress.first.toFloat() / current.total)
             }
             is ImportStep.Finished -> Column(Modifier.testTag("import-summary")) {
                 Text(current.name, style = MaterialTheme.typography.titleMedium, color = Ink.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)

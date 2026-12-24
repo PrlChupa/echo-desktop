@@ -10,7 +10,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RadialGradientShader
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.lerp
@@ -197,18 +196,20 @@ private class ForestScene(p: Palette, kit: SceneKit) : SceneArt(p, kit) {
     private val farTone = lerp(p.background, p.accent, 0.075f)
     private val nearTone = lerp(p.background, Color.Black, 0.35f)
     private val body = lerp(p.accent, Color.White, 0.45f)
-    private val path = Path()
+    /** The trees in triangles, not in one large shape that is new in every frame (see [OceanScene]). By how many are seen. */
+    private var farWood = wood(far.size)
+    private var nearWood = wood(near.size)
 
     override fun DrawScope.paint(t: Float) {
         glow(glow, size.width * 0.72f, size.height * 1.05f, reach * 0.5f, 0.14f)
-        pines(far, 0.30f, 0.115f, farTone, t)
+        farWood = pines(far, 0.30f, 0.115f, farTone, t, farWood)
         // Two banks of mist, each coming in from one side and leaving by the other.
         for (i in 0 until 2) {
             val way = wrap(t * (0.022f + 0.007f * i) + i * 0.5f)
             val x = (way * 1.8f - 0.4f) * size.width
             glow(mist, x, size.height * (0.81f + 0.07f * i), reach * 0.38f, 0.15f * breath(way, 0.25f), flat = 0.18f)
         }
-        pines(near, 0.19f, 0.2f, nearTone, t)
+        nearWood = pines(near, 0.19f, 0.2f, nearTone, t, nearWood)
         for (i in 0 until crowd(flies.size)) {
             val f = flies[i]
             val a = t * (0.24f + 0.26f * f.pace) + f.phase * TAU
@@ -225,10 +226,11 @@ private class ForestScene(p: Palette, kit: SceneKit) : SceneArt(p, kit) {
     }
 
     /** [apart]: from one tree to the next, in heights of a tree, so the wood is as dense on any screen. */
-    private fun DrawScope.pines(trees: List<Mote>, tall: Float, apart: Float, tone: Color, t: Float) {
-        path.rewind()
+    private fun DrawScope.pines(trees: List<Mote>, tall: Float, apart: Float, tone: Color, t: Float, last: Cloth): Cloth {
         val floor = size.height
         val count = (size.width / (size.height * tall * apart)).roundToInt().coerceIn(4, trees.size)
+        val cloth = if (last.sheets == count * TIERS) last else wood(count)
+        val rgb = tone.rgb
         for (i in 0 until count) {
             val tree = trees[i]
             val x = (i + 0.5f + (tree.x - 0.5f) * 0.9f) / count * size.width
@@ -238,21 +240,34 @@ private class ForestScene(p: Palette, kit: SceneKit) : SceneArt(p, kit) {
             // A gust goes through the wood from one side to the other.
             val gust = 0.6f + 0.4f * sin(t * 0.5f - x / whole * 6f)
             val lean = h * 0.034f * gust * sin(t * 1.25f + tree.phase * 1.6f - x / whole * 5f)
-            path.moveTo(x + lean, floor - h)
-            for (step in 1..4) {
-                val down = step / 4f
-                path.lineTo(x + w * down + lean * (1 - down), floor - h * (1 - down))
-                if (step < 4) path.lineTo(x + w * down * 0.55f + lean * (1 - down), floor - h * (1 - down) - h * 0.01f)
+            for (tier in 0 until TIERS) {
+                // Each tier starts a little above the end of the one over it, and narrower.
+                val up = tier / TIERS.toFloat()
+                val down = (tier + 1f) / TIERS
+                val top = if (tier == 0) floor - h else floor - h * (1 - up) - h * 0.01f
+                edge(cloth, i * TIERS + tier, 0, x + lean * (1 - up), w * up * 0.55f, top, rgb)
+                edge(cloth, i * TIERS + tier, 1, x + lean * (1 - down), w * down, floor - h * (1 - down), rgb)
             }
-            path.lineTo(x - w, floor)
-            for (step in 3 downTo 1) {
-                val down = step / 4f
-                path.lineTo(x - w * down * 0.55f + lean * (1 - down), floor - h * (1 - down) - h * 0.01f)
-                path.lineTo(x - w * down + lean * (1 - down), floor - h * (1 - down))
-            }
-            path.close()
         }
-        drawPath(path, tone)
+        drawIntoCanvas { kit.draw(it, cloth, size) }
+        return cloth
+    }
+
+    /** One level of a tree, [half] wide to each side, its sides softened over a pixel. */
+    private fun edge(cloth: Cloth, sheet: Int, row: Int, x: Float, half: Float, y: Float, rgb: Int) {
+        val inner = (half - SOFT).coerceAtLeast(0f)
+        val solid = ((half + SOFT) / (2 * SOFT)).coerceAtMost(1f)
+        cloth.set(sheet, 0, row, x - half - SOFT, y, rgb, 0f)
+        cloth.set(sheet, 1, row, x - inner, y, rgb, solid)
+        cloth.set(sheet, 2, row, x + inner, y, rgb, solid)
+        cloth.set(sheet, 3, row, x + half + SOFT, y, rgb, 0f)
+    }
+
+    private fun wood(trees: Int) = Cloth(sheets = trees * TIERS, cols = 4, rows = 2)
+
+    private companion object {
+        const val TIERS = 4
+        const val SOFT = 0.6f
     }
 }
 
@@ -388,8 +403,8 @@ private class OceanScene(p: Palette, kit: SceneKit) : SceneArt(p, kit) {
     private val sun = Light(Color.White, kit)
     // Solid tones, not veils over veils: those add up to stripes. None is dark enough to trouble the grey text.
     private val tones = List(5) { lerp(p.background, Color(0xFFC6E8FA), 0.34f + 0.165f * it) }
-    private val path = Path()
-    private val crest = Path()
+    /** The waves in triangles: a shape as large as the window and new in every frame costs the graphics card's driver hundreds of megabytes. */
+    private val cloth = Cloth(sheets = tones.size, cols = STEPS + 1, rows = 7)
     private val glints = motes(80, 71)
 
     override fun DrawScope.paint(t: Float) {
@@ -398,21 +413,26 @@ private class OceanScene(p: Palette, kit: SceneKit) : SceneArt(p, kit) {
         for (i in tones.indices) {
             val top = 0.50f + 0.095f * i
             val dir = if (i % 2 == 0) 1f else -1f
-            path.rewind()
-            crest.rewind()
-            path.moveTo(0f, size.height)
+            val tone = tones[i].rgb
+            val lit = lerp(tones[i], Color.White, FOAM).rgb
+            val white = Color.White.rgb
+            // Half the crest's line, and half a pixel to soften an edge by.
+            val half = 0.8f * density
+            val soft = 0.6f
             for (c in 0..STEPS) {
                 val along = c / STEPS.toFloat()
                 val x = along * size.width
                 val y = (top + swell(along * seen, t * dir, i)) * size.height
-                path.lineTo(x, y)
-                if (c == 0) crest.moveTo(x, y) else crest.lineTo(x, y)
+                cloth.set(i, c, 0, x, y - half - soft, white, 0f)
+                cloth.set(i, c, 1, x, y - half + soft, white, FOAM)
+                cloth.set(i, c, 2, x, y - soft, white, FOAM)
+                cloth.set(i, c, 3, x, y + soft, lit, 1f)
+                cloth.set(i, c, 4, x, y + half - soft, lit, 1f)
+                cloth.set(i, c, 5, x, y + half + soft, tone, 1f)
+                cloth.set(i, c, 6, x, size.height, tone, 1f)
             }
-            path.lineTo(size.width, size.height)
-            path.close()
-            drawPath(path, tones[i])
-            drawPath(crest, Color.White, alpha = 0.55f, style = foam ?: Stroke(1.6f * density).also { foam = it })
         }
+        drawIntoCanvas { kit.draw(it, cloth, size) }
         // Flashes of the sun, each riding the swell it lies on and lit for a moment.
         for (g in 0 until crowd(glints.size)) {
             val m = glints[g]
@@ -432,10 +452,10 @@ private class OceanScene(p: Palette, kit: SceneKit) : SceneArt(p, kit) {
     private fun swell(u: Float, t: Float, i: Int): Float =
         0.026f * sin(u * (5f + i * 0.9f) + t * (0.85f + 0.12f * i) + i * 1.9f) + 0.011f * sin(u * (12f - i) - t * 1.25f + i)
 
-    private var foam: Stroke? = null
-
     private companion object {
-        const val STEPS = 48
+        const val STEPS = 64
+        /** How white the line along a crest is. */
+        const val FOAM = 0.55f
     }
 }
 

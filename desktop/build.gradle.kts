@@ -118,11 +118,18 @@ compose.desktop {
         // when idle; the default collector (G1) stays, it keeps pauses short for smooth motion.
         // Pictures live outside this heap (in Skia), so the cap leaves plenty of room.
         jvmArgs += listOf(
-            "-Xms64m",
+            "-Xms32m",
             "-Xmx768m",
             "-XX:MinHeapFreeRatio=10",
             "-XX:MaxHeapFreeRatio=30",
             "-XX:G1PeriodicGCInterval=60000",
+            // What Java keeps for itself beside the heap: it sizes that by the number of cores (20
+            // threads' worth of collector on a big laptop), far more than a heap this small needs.
+            "-XX:ReservedCodeCacheSize=64m",
+            "-XX:ParallelGCThreads=4",
+            "-XX:ConcGCThreads=1",
+            // Skia keeps textures and shapes it might need again: no more than this many bytes of them.
+            "-Dskiko.gpu.resourceCacheLimit=67108864",
         )
         // Faster start (AppCDS): on its first run the app writes the classes it loaded, already
         // parsed and checked, to app/app.jsa (the install folder is the user's own, so writable);

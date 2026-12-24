@@ -223,6 +223,8 @@ private fun start() {
             .build()
         coil3.ImageLoader.Builder(context)
             .components { add(coil3.network.okhttp.OkHttpNetworkFetcherFactory(callFactory = { client })) }
+            // What isn't on screen any more comes back from the disk quickly enough.
+            .memoryCache { coil3.memory.MemoryCache.Builder().maxSizeBytes(24L * 1024 * 1024).build() }
             .diskCache {
                 coil3.disk.DiskCache.Builder()
                     .directory(File(dataDir(), "cache/covers").toOkioPath())

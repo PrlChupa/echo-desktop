@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asSkiaBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
@@ -251,6 +252,8 @@ internal fun Record(angle: () -> Float, modifier: Modifier, shadow: Dp = 48.dp) 
                 CanvasDrawScope().draw(this, layoutDirection, androidx.compose.ui.graphics.Canvas(picture), Size(side.toFloat(), side.toFloat())) {
                     clipPath(Path().apply { addOval(Rect(Offset.Zero, size)) }) { recordArt(mode, side / 2f) }
                 }
+                // Finished: Skia then draws from these pixels and doesn't make a copy of them first.
+                picture.asSkiaBitmap().setImmutable()
                 val shown = (size.minDimension * PICTURE).roundToInt()
                 val at = IntOffset(((size.width - shown) / 2).roundToInt(), ((size.height - shown) / 2).roundToInt())
                 onDrawBehind { drawImage(picture, dstOffset = at, dstSize = IntSize(shown, shown), filterQuality = FilterQuality.Medium) }
