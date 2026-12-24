@@ -30,7 +30,7 @@ const val DISCORD_APP_ID = "1582793673630941297"
  * https link as readily as the key of an uploaded art asset, so the app icon is linked from the
  * repository rather than uploaded. Empty: no logo.
  */
-const val DISCORD_LOGO = "https://raw.githubusercontent.com/PrlChupa/echo-desktop/main/desktop/src/main/resources/icon.png"
+const val DISCORD_LOGO = "https://raw.githubusercontent.com/TomiRoba/echo-desktop/main/desktop/src/main/resources/icon.png"
 
 /** "Listening to …" on the listener's Discord profile (Rich Presence). See [DiscordPresence]. */
 object DiscordStatus {

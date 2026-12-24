@@ -434,7 +434,7 @@ class LrcLib(
     }
 
     companion object {
-        const val USER_AGENT = "Echo/1.0 (+https://github.com/PrlChupa/echo-desktop)"
+        const val USER_AGENT = "Echo/1.0 (+https://github.com/TomiRoba/echo-desktop)"
 
         /** Searches for one track, at most: each is a request to a free server. */
         private const val MAX_SEARCHES = 6

@@ -3,6 +3,7 @@ package dev.echo.desktop
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,6 +15,7 @@ import okhttp3.Request
 import org.json.JSONObject
 import java.io.File
 import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
 
 /** "1.0.10" as numbers, so 1.0.9 < 1.0.10. */
 data class AppVersionNumber(val parts: List<Int>) : Comparable<AppVersionNumber> {
@@ -152,14 +154,14 @@ class Updater(
         next
     }
 
-    private fun fetchLatest(): Release? {
+    private fun fetchLatest(client: OkHttpClient = http): Release? {
         val request = Request.Builder().url(apiUrl)
             .header("User-Agent", userAgent)
             .header("Accept", "application/vnd.github+json")
             .header("X-GitHub-Api-Version", "2022-11-28")
             .apply { etag?.let { header("If-None-Match", it) } }
             .build()
-        http.newCall(request).execute().use { response ->
+        client.newCall(request).execute().use { response ->
             if (response.code == 304) return lastRelease
             if (response.code == 403 || response.code == 429) {
                 val reset = response.header("X-RateLimit-Reset")?.toLongOrNull()?.times(1000)
@@ -169,10 +171,28 @@ class Updater(
             }
             if (!response.isSuccessful) return null
             val release = ReleaseJson.parse(response.body.string()) ?: return null
-            etag = response.header("ETag")
             lastRelease = release
+            etag = response.header("ETag")
             return release
         }
+    }
+
+    /**
+     * "Update" was pressed on [offered]. The notice may be hours old and a newer version out since:
+     * GitHub is asked once more, and the newest is installed at once, never one version after
+     * another. If GitHub doesn't answer soon, or the newest can't be installed yet (its file is
+     * still being uploaded), it's [offered].
+     */
+    suspend fun installLatest(offered: Release) = withContext(Dispatchers.IO) {
+        if (!canInstall) return@withContext
+        // Shows that the press was taken, and keeps a check from changing the offer meanwhile.
+        _status.value = UpdateStatus.Downloading(offered, 0, offered.installer?.size ?: -1)
+        val newest = if (now() < quietUntil) null else runCatching {
+            fetchLatest(http.newBuilder().callTimeout(ASK_AGAIN_MS, TimeUnit.MILLISECONDS).build())
+        }.getOrNull()?.takeIf { it.version > offered.version && it.installer?.sha256 != null }
+        if (!isActive) _status.value = UpdateStatus.Available(newest ?: offered)
+        ensureActive()
+        install(newest ?: offered)
     }
 
     /**
@@ -300,8 +320,11 @@ class Updater(
     }
 
     companion object {
-        const val LATEST_RELEASE_API = "https://api.github.com/repos/PrlChupa/echo-desktop/releases/latest"
-        const val TRUSTED_DOWNLOADS = "https://github.com/PrlChupa/echo-desktop/releases/download/"
+        /** How long a press on "Update" may wait for GitHub's word on a newer version. */
+        private const val ASK_AGAIN_MS = 4_000L
+        /** echo-desktop by its number, not its name: a freed account name can be taken by anyone, the number can't. */
+        const val LATEST_RELEASE_API = "https://api.github.com/repositories/1492895748/releases/latest"
+        const val TRUSTED_DOWNLOADS = "https://github.com/TomiRoba/echo-desktop/releases/download/"
         /** How often a running Echo asks again. */
         const val CHECK_EVERY_MS = 6 * 60 * 60 * 1000L
         /** "Later" hides the notice this long (or until a newer version). */

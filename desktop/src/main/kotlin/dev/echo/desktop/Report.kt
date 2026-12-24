@@ -14,7 +14,7 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 /** Where problem reports go: a new issue in the public repository, filled in by Echo. */
-const val ISSUES_URL = "https://github.com/PrlChupa/echo-desktop/issues/new"
+const val ISSUES_URL = "https://github.com/TomiRoba/echo-desktop/issues/new"
 
 /** The developer's Telegram: reports can go straight to a chat with him. */
 const val TELEGRAM_USER = "TomiRoba"

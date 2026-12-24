@@ -73,7 +73,7 @@ object Updates {
         val u = updater ?: return
         if (job?.isActive == true) return
         job = scope.launch {
-            u.install(release)
+            u.installLatest(release)
             if (u.status.value is UpdateStatus.Installing && !InstalledEcho.dryRun) {
                 // Give the installer a moment to show its window before Echo's goes.
                 delay(800)

@@ -59,10 +59,10 @@ class UpdatesTest {
                         ex.sendResponseHeaders(403, -1)
                     }
                     apiCode != 200 -> ex.sendResponseHeaders(apiCode, -1)
-                    ex.requestHeaders.getFirst("If-None-Match") == "\"tag-1\"" -> ex.sendResponseHeaders(304, -1)
+                    ex.requestHeaders.getFirst("If-None-Match") == "\"$tag\"" -> ex.sendResponseHeaders(304, -1)
                     else -> {
                         val body = releaseJson().toByteArray()
-                        ex.responseHeaders.add("ETag", "\"tag-1\"")
+                        ex.responseHeaders.add("ETag", "\"$tag\"")
                         ex.sendResponseHeaders(200, body.size.toLong())
                         ex.responseBody.write(body)
                     }
@@ -150,10 +150,10 @@ class UpdatesTest {
     fun readsTheReallyShapedAnswer() {
         val r = ReleaseJson.parse(resource("updates/latest-release.json"))!!
         assertEquals("1.0.39", r.version.toString())
-        assertEquals("https://github.com/PrlChupa/echo-desktop/releases/tag/v1.0.39", r.page)
+        assertEquals("https://github.com/TomiRoba/echo-desktop/releases/tag/v1.0.39", r.page)
         val a = r.installer!!
         assertEquals("Echo-1.0.39.exe", a.name)
-        assertEquals("https://github.com/PrlChupa/echo-desktop/releases/download/v1.0.39/Echo-1.0.39.exe", a.url)
+        assertEquals("https://github.com/TomiRoba/echo-desktop/releases/download/v1.0.39/Echo-1.0.39.exe", a.url)
         assertEquals(85291008L, a.size)
         assertEquals("b3a23ed0006c157a24f62d5290da71cabde9b6c6e379374dc687e9e61c9fd0eb", a.sha256)
     }
@@ -235,7 +235,7 @@ class UpdatesTest {
         val u = updater()
         u.check()
         val again = u.check()
-        assertEquals("\"tag-1\"", headers.last()["if-none-match"])
+        assertEquals("\"$tag\"", headers.last()["if-none-match"])
         assertTrue(again is UpdateStatus.Available)
     }
 
@@ -296,6 +296,33 @@ class UpdatesTest {
         assertEquals("Echo-1.0.40.exe", file.name)
         assertArrayEquals(installer, file.readBytes())
         assertFalse(File(dir, "Echo-1.0.40.exe.part").exists())
+    }
+
+    /** Offered a while ago, and several newer ones are out by now: the last of them is installed at once. */
+    @Test
+    fun theNewestIsInstalledWhateverWasOffered() = runBlocking {
+        val u = updater(current = "1.0.27")
+        val offered = (u.check() as UpdateStatus.Available).release
+        tag = "v1.0.43"
+        u.installLatest(offered)
+        assertEquals("Echo-1.0.43.exe", launched.single().name)
+        assertEquals("1.0.43", (u.status.value as UpdateStatus.Installing).release.version.toString())
+    }
+
+    /** GitHub silent, asking to wait, or the newer release still without its file: what was offered installs. */
+    @Test
+    fun whatWasOfferedInstallsWhenNothingNewerCan() = runBlocking {
+        for (trouble in listOf({ apiCode = 500 }, { apiCode = 403 }, { digest = null; tag = "v1.0.41" })) {
+            tag = "v1.0.40"
+            digest = "sha256:$sha"
+            apiCode = 200
+            launched.clear()
+            val u = updater()
+            val offered = (u.check() as UpdateStatus.Available).release
+            trouble()
+            u.installLatest(offered)
+            assertEquals("Echo-1.0.40.exe", launched.single().name)
+        }
     }
 
     @Test

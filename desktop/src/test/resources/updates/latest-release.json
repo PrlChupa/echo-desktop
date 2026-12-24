@@ -1,14 +1,14 @@
 {
-  "url": "https://api.github.com/repos/PrlChupa/echo-desktop/releases/488302371",
-  "assets_url": "https://api.github.com/repos/PrlChupa/echo-desktop/releases/488302371/assets",
-  "upload_url": "https://uploads.github.com/repos/PrlChupa/echo-desktop/releases/488302371/assets{?name,label}",
-  "html_url": "https://github.com/PrlChupa/echo-desktop/releases/tag/v1.0.39",
+  "url": "https://api.github.com/repos/TomiRoba/echo-desktop/releases/488302371",
+  "assets_url": "https://api.github.com/repos/TomiRoba/echo-desktop/releases/488302371/assets",
+  "upload_url": "https://uploads.github.com/repos/TomiRoba/echo-desktop/releases/488302371/assets{?name,label}",
+  "html_url": "https://github.com/TomiRoba/echo-desktop/releases/tag/v1.0.39",
   "id": 488302371,
   "author": {
-    "login": "PrlChupa",
+    "login": "TomiRoba",
     "id": 367265104,
     "type": "User",
-    "html_url": "https://github.com/PrlChupa"
+    "html_url": "https://github.com/TomiRoba"
   },
   "node_id": "RE_kwDOWPvIBM4dGucj",
   "tag_name": "v1.0.39",
@@ -22,16 +22,16 @@
   "published_at": "2026-12-18T18:21:22Z",
   "assets": [
     {
-      "url": "https://api.github.com/repos/PrlChupa/echo-desktop/releases/assets/902419532",
+      "url": "https://api.github.com/repos/TomiRoba/echo-desktop/releases/assets/902419532",
       "id": 902419532,
       "node_id": "RA_kwDOWPvIBM41ydRM",
       "name": "Echo-1.0.39.exe",
       "label": "",
       "uploader": {
-        "login": "PrlChupa",
+        "login": "TomiRoba",
         "id": 367265104,
         "type": "User",
-        "html_url": "https://github.com/PrlChupa"
+        "html_url": "https://github.com/TomiRoba"
       },
       "content_type": "application/octet-stream",
       "state": "uploaded",
@@ -40,10 +40,10 @@
       "download_count": 1,
       "created_at": "2026-12-18T18:21:02Z",
       "updated_at": "2026-12-18T18:21:21Z",
-      "browser_download_url": "https://github.com/PrlChupa/echo-desktop/releases/download/v1.0.39/Echo-1.0.39.exe"
+      "browser_download_url": "https://github.com/TomiRoba/echo-desktop/releases/download/v1.0.39/Echo-1.0.39.exe"
     }
   ],
-  "tarball_url": "https://api.github.com/repos/PrlChupa/echo-desktop/tarball/v1.0.39",
-  "zipball_url": "https://api.github.com/repos/PrlChupa/echo-desktop/zipball/v1.0.39",
+  "tarball_url": "https://api.github.com/repos/TomiRoba/echo-desktop/tarball/v1.0.39",
+  "zipball_url": "https://api.github.com/repos/TomiRoba/echo-desktop/zipball/v1.0.39",
   "body": "Echo 1.0.39 for Windows.\n\n## How to install\n\n1. Download **Echo-1.0.39.exe** below."
 }

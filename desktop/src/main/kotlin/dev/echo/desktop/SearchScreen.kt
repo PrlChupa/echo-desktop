@@ -82,6 +82,8 @@ import java.io.IOException
 class SearchState(
     private val scope: CoroutineScope,
     private val historyFile: File? = null,
+    private val find: (String) -> SearchPage = { YouTube.search(it) },
+    private val more: (SearchPage) -> SearchPage = { YouTube.more(it) },
     /** What people search for that starts like the text; YouTube's own suggestions by default. */
     private val suggest: (String) -> List<String> = YouTube::suggestions,
 ) {
@@ -117,6 +119,12 @@ class SearchState(
     var loadingMore by mutableStateOf(false)
         private set
     var canLoadMore by mutableStateOf(false)
+        private set
+    /** Why the next page didn't come, until it does. The results so far stay. */
+    var moreError by mutableStateOf<String?>(null)
+        private set
+    /** The next page didn't come because of the connection: worth asking again once it may be back. */
+    var moreOffline by mutableStateOf(false)
         private set
     var error by mutableStateOf<String?>(null)
         private set
@@ -209,11 +217,13 @@ class SearchState(
         page = null
         tracks = emptyList()
         error = null
+        moreError = null
+        moreOffline = false
         canLoadMore = false
         loading = true
         job = scope.launch {
             try {
-                val result = withContext(Dispatchers.IO) { YouTube.search(q) }
+                val result = withContext(Dispatchers.IO) { find(q) }
                 page = result
                 tracks = result.tracks.distinctBy { it.id }
                 // The top results are the likeliest to be played: their audio links get looked
@@ -237,14 +247,14 @@ class SearchState(
     private suspend fun nextPage(current: SearchPage): SearchPage {
         for (pause in listOf(1_000L, 3_000L)) {
             try {
-                return withContext(Dispatchers.IO) { YouTube.more(current) }
+                return withContext(Dispatchers.IO) { more(current) }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
                 kotlinx.coroutines.delay(pause)
             }
         }
-        return withContext(Dispatchers.IO) { YouTube.more(current) }
+        return withContext(Dispatchers.IO) { more(current) }
     }
 
     /** The next page of results, when the list is scrolled to its end. */
@@ -258,10 +268,14 @@ class SearchState(
                 page = next
                 tracks = (tracks + next.tracks).distinctBy { it.id }
                 canLoadMore = next.hasMore && next.tracks.isNotEmpty()
+                moreError = null
+                moreOffline = false
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                canLoadMore = false
+                // There is still more: it is asked for again, not given up until a new search.
+                moreError = describe(e)
+                moreOffline = e is IOException
             } finally {
                 loadingMore = false
             }
@@ -282,6 +296,8 @@ class SearchState(
         error = null
         loading = false
         loadingMore = false
+        moreError = null
+        moreOffline = false
         canLoadMore = false
     }
 
@@ -343,6 +359,13 @@ fun SearchScreen(
         }
     }
     LaunchedEffect(nearEnd, state.tracks.size) { if (nearEnd && state.tracks.isNotEmpty()) state.loadMore() }
+    // The connection was lost: while the end of the list is on screen, the next page comes by itself once it is back.
+    LaunchedEffect(nearEnd, state.moreOffline, state.loadingMore) {
+        if (nearEnd && state.moreOffline && !state.loadingMore) {
+            kotlinx.coroutines.delay(OFFLINE_RETRY_MS)
+            state.loadMore()
+        }
+    }
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
@@ -390,10 +413,13 @@ fun SearchScreen(
                         }
                     }
                 }
-                if (state.loadingMore) {
+                val moreError = state.moreError
+                if (state.loadingMore || moreError != null) {
                     item(key = "more") {
                         Box(Modifier.widthIn(max = PageMaxWidth).fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Ink.Muted)
+                            // The words stay while it is asked for again: no blinking between the two.
+                            if (moreError != null) Text(moreError, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)
+                            else CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Ink.Muted)
                         }
                     }
                 }
@@ -402,6 +428,8 @@ fun SearchScreen(
         PageScrollbar(rememberScrollbarAdapter(list), bottomInset)
     }
 }
+
+private const val OFFLINE_RETRY_MS = 5_000L
 
 /** A quiet field: the hairline brightens while it has focus. */
 @Composable

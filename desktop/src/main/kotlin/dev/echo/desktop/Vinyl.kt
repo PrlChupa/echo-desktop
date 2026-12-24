@@ -43,20 +43,20 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
 import dev.echo.player.data.Track
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -78,7 +78,7 @@ object PlayerLook {
     var style by mutableStateOf(PlayerStyle.Classic)
 }
 
-/** Degrees a second at full speed: slow enough to read the cover, clearly turning. */
+/** Degrees a second at full speed: slow and calm, clearly turning. */
 private const val SPIN_SPEED = 24f
 /** How quickly the record gains and loses speed (1/s): it coasts to a stop on pause. */
 private const val SPIN_EASE = 2.2f
@@ -86,7 +86,7 @@ private const val SPIN_EASE = 2.2f
 internal const val ARC_HALF_DEG = 38f
 
 /**
- * The record as the full player: a big disc with the cover on it, partly off the left edge, the
+ * The record as the full player: a big disc in the theme's colours, partly off the left edge, the
  * track's time as an arc around it, grey smoke behind, and the words and the buttons on the right.
  */
 @Composable
@@ -113,9 +113,9 @@ internal fun VinylPlayer(
             val arcRadius = radius + 28.dp
             val textStart = centerX + arcRadius + 60.dp
 
+            Clearing(centerX, centerY, arcRadius)
             Box(Modifier.width(centerX + radius).fillMaxHeight()) {
                 Record(
-                    track,
                     angle = clock::angle,
                     modifier = Modifier
                         .absoluteOffset(centerX - radius, centerY - radius)
@@ -199,66 +199,113 @@ private fun rememberSpin(turning: Boolean): Spin {
 private const val SPIN_FRAME_LITE_MS = 50L
 private const val SPIN_FRAME_MS = 9L
 
-/** The disc: black grooves around the cover, light resting on them, the spindle in the middle. */
+/**
+ * Room around the record: the scene fades out before the time arc, so its waves, branches and rays
+ * don't run across that line.
+ */
 @Composable
-private fun Record(track: Track, angle: () -> Float, modifier: Modifier) {
-    Box(modifier.shadow(48.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black).clip(CircleShape).background(VinylBlack)) {
-        AsyncImage(
-            model = largeCover(track.thumbnail),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            colorFilter = Grayscale,
-            filterQuality = FilterQuality.Medium,
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer { rotationZ = angle() }
-                .padding(RecordRim)
-                .clip(CircleShape)
-                .background(Color(0xFF1C1C1E)),
-        )
+private fun Clearing(centerX: Dp, centerY: Dp, arcRadius: Dp) {
+    val color = Ink.Background
+    Box(
+        Modifier.fillMaxSize().drawWithCache {
+            val inner = (arcRadius + 14.dp).toPx()
+            val outer = (arcRadius + 150.dp).toPx()
+            val stops = Array(7) { k ->
+                val f = k / 6f
+                (inner + (outer - inner) * f) / outer to color.copy(alpha = 1f - f * f * (3 - 2 * f))
+            }
+            val center = Offset(centerX.toPx(), centerY.toPx())
+            val fade = Brush.radialGradient(0f to color, *stops, center = center, radius = outer)
+            onDrawBehind { drawCircle(fade, outer, center) }
+        },
+    )
+}
+
+/** The colours of the record: black in the plain themes, in a colour theme a deep shade of it; the label stands out on both. */
+internal class RecordColors(palette: Palette) {
+    val disc = when {
+        !palette.colored -> VinylBlack
+        palette.light -> lerp(palette.text, Color.Black, 0.15f)
+        else -> lerp(palette.background, palette.accent, 0.16f)
+    }
+    val label = when {
+        palette.light && !palette.colored -> palette.background
+        palette.light -> lerp(palette.accent, Color.White, 0.55f)
+        else -> palette.accent
+    }
+    val mark = if (palette.colored) lerp(disc, Color.Black, 0.3f) else VinylBlack
+}
+
+/**
+ * The disc: grooves with light resting on them, and a label with Echo's sign, whose dot is the
+ * spindle. No cover: YouTube's are too small to be shown this big.
+ */
+@Composable
+private fun Record(angle: () -> Float, modifier: Modifier) {
+    val palette = Ink.palette
+    val colors = remember(palette) { RecordColors(palette) }
+    Box(modifier.shadow(48.dp, CircleShape, ambientColor = Color.Black, spotColor = Color.Black).clip(CircleShape).background(colors.disc)) {
         // What doesn't turn: the grooves look the same all around, and light stays where the lamp is.
         Box(
             Modifier.fillMaxSize().drawWithCache {
                 val r = size.minDimension / 2
-                val rim = RecordRim.toPx()
-                val step = 3.dp.toPx()
+                val middle = Offset(size.width / 2, size.height / 2)
+                val label = r * LABEL
+                val line = 1.dp.toPx()
+                val groove = Brush.radialGradient(
+                    0f to Color.Transparent, 0.45f to Color.Black.copy(alpha = 0.30f), 0.9f to Color.Transparent, 1f to Color.Transparent,
+                    center = middle, radius = 4.dp.toPx(), tileMode = TileMode.Repeated,
+                )
                 val sheen = Brush.sweepGradient(
-                    0f to Color.White.copy(alpha = 0.02f),
-                    0.08f to Color.White.copy(alpha = 0.16f),
-                    0.17f to Color.White.copy(alpha = 0.02f),
-                    0.42f to Color.White.copy(alpha = 0.02f),
-                    0.56f to Color.White.copy(alpha = 0.12f),
-                    0.68f to Color.White.copy(alpha = 0.02f),
-                    1f to Color.White.copy(alpha = 0.02f),
+                    0f to Color.White.copy(alpha = 0.10f),
+                    0.05f to Color.White.copy(alpha = 0.03f),
+                    0.13f to Color.White.copy(alpha = 0.02f),
+                    0.40f to Color.White.copy(alpha = 0.02f),
+                    0.47f to Color.White.copy(alpha = 0.10f),
+                    0.53f to Color.White.copy(alpha = 0.10f),
+                    0.60f to Color.White.copy(alpha = 0.02f),
+                    0.80f to Color.White.copy(alpha = 0.02f),
+                    0.90f to Color.White.copy(alpha = 0.17f),
+                    1f to Color.White.copy(alpha = 0.10f),
+                    center = middle,
                 )
                 onDrawBehind {
-                    drawCircle(sheen, radius = r - rim / 2, style = Stroke(rim))
-                    var at = r - rim + step
-                    var i = 0
-                    while (at < r - 1.dp.toPx()) {
-                        // Every few grooves a wider gap, as between songs.
-                        val a = if (i % 7 == 3) 0.6f else 0.32f
-                        drawCircle(Color.Black.copy(alpha = a), radius = at, style = Stroke(1.dp.toPx()))
-                        at += step
-                        i++
+                    drawCircle(sheen)
+                    drawCircle(groove, radius = (r + label) / 2, style = Stroke(r - label - 10.dp.toPx()))
+                    // Wider gaps, as between songs.
+                    for (at in SONG_GAPS) drawCircle(Color.Black.copy(alpha = 0.35f), radius = label + (r - label) * at, style = Stroke(2.5f * line))
+                    drawCircle(Color.White.copy(alpha = 0.14f), radius = r - line / 2, style = Stroke(line))
+                }
+            },
+        )
+        Box(
+            Modifier.fillMaxSize().graphicsLayer { rotationZ = angle() }.drawWithCache {
+                val label = size.minDimension / 2 * LABEL
+                val stroke = Stroke(label * 0.085f, cap = StrokeCap.Round)
+                onDrawBehind {
+                    drawCircle(colors.label, label)
+                    drawCircle(colors.mark.copy(alpha = 0.18f), label * 0.93f, style = Stroke(1.dp.toPx()))
+                    // Echo's sign, as on the icon: a dot and three rings going out from it.
+                    drawCircle(colors.mark, label * 0.115f)
+                    for ((k, alpha) in RINGS.withIndex()) {
+                        val ring = label * (0.28f + 0.2f * k)
+                        drawArc(
+                            colors.mark.copy(alpha = alpha), -50f, 100f, false,
+                            Offset(center.x - ring, center.y - ring), Size(ring * 2, ring * 2), style = stroke,
+                        )
                     }
-                    drawCircle(Color.Black.copy(alpha = 0.55f), radius = r - rim, style = Stroke(2.dp.toPx()))
-                    drawCircle(Color.White.copy(alpha = 0.10f), radius = r - 0.5.dp.toPx(), style = Stroke(1.dp.toPx()))
-                    // The spindle.
-                    drawCircle(VinylBlack, radius = 9.dp.toPx())
-                    drawCircle(Color(0xFFD8D8DC), radius = 5.dp.toPx())
+                    drawCircle(Color(0xFFD8D8DC), 4.dp.toPx())
                 }
             },
         )
     }
 }
 
-private val RecordRim = 44.dp
-private val VinylBlack = Color(0xFF08080A)
-
-/** The cover as big as the record needs it: Google's image server gives any size asked for. */
-internal fun largeCover(url: String?): String? =
-    url?.replace(Regex("=w\\d+-h\\d+(-l\\d+)?(-rj)?$"), "=w1200-h1200-l90-rj")
+/** The label's part of the record: as much as is seen whole beside the window's edge. */
+private const val LABEL = 0.29f
+private val SONG_GAPS = floatArrayOf(0.17f, 0.38f, 0.56f, 0.79f)
+private val RINGS = floatArrayOf(1f, 0.6f, 0.3f)
+private val VinylBlack = Color(0xFF111113)
 
 /** 0..1 along the arc for an angle in degrees (0: straight right, positive: down); the track starts at the bottom. */
 internal fun arcProgress(degrees: Float): Float = ((ARC_HALF_DEG - degrees) / (2 * ARC_HALF_DEG)).coerceIn(0f, 1f)

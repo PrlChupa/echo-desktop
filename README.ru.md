@@ -8,12 +8,12 @@
 
 **Чёрно-белый музыкальный плеер для Windows: поиск по YouTube, «Моя волна», миксы, тексты песен и «Остров» поверх всех окон.**
 
-[![Release](https://img.shields.io/github/v/release/PrlChupa/echo-desktop?style=flat-square&labelColor=0b0b0b&color=f2f2f2&label=release)](https://github.com/PrlChupa/echo-desktop/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/PrlChupa/echo-desktop/total?style=flat-square&labelColor=0b0b0b&color=f2f2f2&label=downloads)](https://github.com/PrlChupa/echo-desktop/releases)
-[![Platform](https://img.shields.io/badge/platform-Windows%2010%20%C2%B7%2011-f2f2f2?style=flat-square&labelColor=0b0b0b&logo=windows&logoColor=white)](https://github.com/PrlChupa/echo-desktop/releases/latest)
-[![Android](https://img.shields.io/badge/Android-echo--player-f2f2f2?style=flat-square&labelColor=0b0b0b&logo=android&logoColor=white)](https://github.com/PrlChupa/echo-player)
+[![Release](https://img.shields.io/github/v/release/TomiRoba/echo-desktop?style=flat-square&labelColor=0b0b0b&color=f2f2f2&label=release)](https://github.com/TomiRoba/echo-desktop/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/TomiRoba/echo-desktop/total?style=flat-square&labelColor=0b0b0b&color=f2f2f2&label=downloads)](https://github.com/TomiRoba/echo-desktop/releases)
+[![Platform](https://img.shields.io/badge/platform-Windows%2010%20%C2%B7%2011-f2f2f2?style=flat-square&labelColor=0b0b0b&logo=windows&logoColor=white)](https://github.com/TomiRoba/echo-desktop/releases/latest)
+[![Android](https://img.shields.io/badge/Android-echo--player-f2f2f2?style=flat-square&labelColor=0b0b0b&logo=android&logoColor=white)](https://github.com/TomiRoba/echo-player)
 [![Kotlin](https://img.shields.io/badge/Kotlin-Compose%20Desktop-f2f2f2?style=flat-square&labelColor=0b0b0b&logo=kotlin&logoColor=white)](#как-устроено)
-[![License](https://img.shields.io/github/license/PrlChupa/echo-desktop?style=flat-square&labelColor=0b0b0b&color=f2f2f2&label=license)](LICENSE)
+[![License](https://img.shields.io/github/license/TomiRoba/echo-desktop?style=flat-square&labelColor=0b0b0b&color=f2f2f2&label=license)](LICENSE)
 [![Telegram](https://img.shields.io/badge/Telegram-%40TomiRoba-f2f2f2?style=flat-square&labelColor=0b0b0b&logo=telegram&logoColor=white)](https://t.me/TomiRoba)
 
 [Скачать](#скачать) • [Как выглядит](#как-выглядит) • [Что умеет](#что-умеет) • [Как устроено](#как-устроено) • [Для разработчиков](#для-разработчиков)
@@ -22,11 +22,11 @@
 
 ---
 
-Без рекламы, аккаунт — по желанию. Версия для Android живёт в отдельном репозитории [echo-player](https://github.com/PrlChupa/echo-player).
+Без рекламы, аккаунт — по желанию. Версия для Android живёт в отдельном репозитории [echo-player](https://github.com/TomiRoba/echo-player).
 
 ## Скачать
 
-**[Echo для Windows — последняя версия](https://github.com/PrlChupa/echo-desktop/releases/latest)**: скачай `Echo-….exe` и запусти — больше ничего ставить не нужно: Java и VLC (через него идёт звук) уже внутри. Если Windows скажет «Система Windows защитила ваш компьютер» (у установщика нет платной подписи): «Подробнее» → «Выполнить в любом случае».
+**[Echo для Windows — последняя версия](https://github.com/TomiRoba/echo-desktop/releases/latest)**: скачай `Echo-….exe` и запусти — больше ничего ставить не нужно: Java и VLC (через него идёт звук) уже внутри. Если Windows скажет «Система Windows защитила ваш компьютер» (у установщика нет платной подписи): «Подробнее» → «Выполнить в любом случае».
 
 Обновление ставится поверх старой версии: запущенную Echo установщик закроет сам, библиотека, аккаунт и настройки остаются. Если что-то сломалось — просто установи ещё раз; если Echo закрывается при запуске, причина записана в `%APPDATA%\Echo\crash.log` (её удобно приложить через «Сообщить о проблеме»).
 
@@ -41,7 +41,7 @@
 - «Остров» — мини-плеер вверху экрана, как Dynamic Island: пока Echo свёрнута или впереди другое окно, висит чёрной таблеткой с обложкой и полосками звука, на новом треке на пару секунд показывает название, под мышью раскрывается с перемоткой и кнопками. Фокус не забирает, его можно перетащить; прячется, когда другое приложение во весь экран (видео, игра). Выключается в настройках.
 - Темы: тёмная, светлая, как в Windows и семь цветных (Лес, Ночь, Сияние, Янтарь, Океан, Латте, Сакура). Обложки и дым за пластинкой окрашиваются в цвет темы. У цветных тем живой фон: светлячки над лесом, звёзды, северное сияние, искры, волны, пар, лепестки. Он замирает, когда окно не в фокусе, и выключается в настройках.
 - Текст песни: кнопка «Текст» в полноэкранном плеере показывает слова вместо обложки, текущая строка подсвечивается и сама доезжает до середины, клик по строке перематывает к ней. Строка текста идёт и в раскрытом «Острове». Тексты — из открытой базы [LRCLIB](https://lrclib.net), а чего там нет — из NetEase Cloud Music. Для версий «speed up» и «slowed» Echo находит оригинал, сравнивает их по звуку и ставит строки туда, где они поются, без вырезанных кусков.
-- Два вида полноэкранного плеера: обложка или винил. На виниле обложка — крутящаяся пластинка у левого края, время трека идёт дугой вокруг неё (её можно тянуть), справа бежит текст песни, а позади плывёт серый дым. Переключается кнопкой в правом верхнем углу плеера или в настройках.
+- Два вида полноэкранного плеера: обложка или винил. На виниле у левого края крутится пластинка в цвет темы со знаком Echo в середине, время трека идёт дугой вокруг неё (её можно тянуть), справа бежит текст песни, а позади плывёт серый дым. Переключается кнопкой в правом верхнем углу плеера или в настройках.
 - Таймер сна (луна в плеере): останавливает музыку через 15, 30 или 60 минут, плавно убавляя звук в последние секунды, либо в конце трека.
 - Страница исполнителя: большое фото, популярные песни, альбомы и синглы. Открывается щелчком по имени исполнителя в плеере или пунктом «К исполнителю» в меню трека. Список песен и альбомов — из открытого каталога Deezer (туда уходит только имя исполнителя), сами песни находятся на YouTube.
 - Итоги месяца (Профиль → «Итоги месяца»): сколько ты слушал, какие исполнители заняли больше всего времени и песни месяца. Считается на этом компьютере и никуда не отправляется; хранятся последние 13 месяцев.

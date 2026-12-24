@@ -81,7 +81,7 @@ object AppVersion {
 }
 
 /** Where every Echo for Windows is published. */
-const val RELEASES_URL = "https://github.com/PrlChupa/echo-desktop/releases"
+const val RELEASES_URL = "https://github.com/TomiRoba/echo-desktop/releases"
 
 /**
  * The settings mark: three faders of a mixing desk. Settings by shape, sound by nature. Under the

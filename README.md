@@ -8,12 +8,12 @@ English | [Русский](README.ru.md)
 
 **A black-and-white music player for Windows: YouTube search, My wave, mixes, lyrics, and an Island on top of all windows.**
 
-[![Release](https://img.shields.io/github/v/release/PrlChupa/echo-desktop?style=flat-square&labelColor=0b0b0b&color=f2f2f2&label=release)](https://github.com/PrlChupa/echo-desktop/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/PrlChupa/echo-desktop/total?style=flat-square&labelColor=0b0b0b&color=f2f2f2&label=downloads)](https://github.com/PrlChupa/echo-desktop/releases)
-[![Platform](https://img.shields.io/badge/platform-Windows%2010%20%C2%B7%2011-f2f2f2?style=flat-square&labelColor=0b0b0b&logo=windows&logoColor=white)](https://github.com/PrlChupa/echo-desktop/releases/latest)
-[![Android](https://img.shields.io/badge/Android-echo--player-f2f2f2?style=flat-square&labelColor=0b0b0b&logo=android&logoColor=white)](https://github.com/PrlChupa/echo-player)
+[![Release](https://img.shields.io/github/v/release/TomiRoba/echo-desktop?style=flat-square&labelColor=0b0b0b&color=f2f2f2&label=release)](https://github.com/TomiRoba/echo-desktop/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/TomiRoba/echo-desktop/total?style=flat-square&labelColor=0b0b0b&color=f2f2f2&label=downloads)](https://github.com/TomiRoba/echo-desktop/releases)
+[![Platform](https://img.shields.io/badge/platform-Windows%2010%20%C2%B7%2011-f2f2f2?style=flat-square&labelColor=0b0b0b&logo=windows&logoColor=white)](https://github.com/TomiRoba/echo-desktop/releases/latest)
+[![Android](https://img.shields.io/badge/Android-echo--player-f2f2f2?style=flat-square&labelColor=0b0b0b&logo=android&logoColor=white)](https://github.com/TomiRoba/echo-player)
 [![Kotlin](https://img.shields.io/badge/Kotlin-Compose%20Desktop-f2f2f2?style=flat-square&labelColor=0b0b0b&logo=kotlin&logoColor=white)](#how-it-works)
-[![License](https://img.shields.io/github/license/PrlChupa/echo-desktop?style=flat-square&labelColor=0b0b0b&color=f2f2f2&label=license)](LICENSE)
+[![License](https://img.shields.io/github/license/TomiRoba/echo-desktop?style=flat-square&labelColor=0b0b0b&color=f2f2f2&label=license)](LICENSE)
 [![Telegram](https://img.shields.io/badge/Telegram-%40TomiRoba-f2f2f2?style=flat-square&labelColor=0b0b0b&logo=telegram&logoColor=white)](https://t.me/TomiRoba)
 
 [Download](#download) • [How it looks](#how-it-looks) • [Features](#features) • [How it works](#how-it-works) • [For developers](#for-developers)
@@ -22,11 +22,11 @@ English | [Русский](README.ru.md)
 
 ---
 
-No ads, and an account is optional. The Android version lives in a separate repository, [echo-player](https://github.com/PrlChupa/echo-player).
+No ads, and an account is optional. The Android version lives in a separate repository, [echo-player](https://github.com/TomiRoba/echo-player).
 
 ## Download
 
-**[Echo for Windows, latest version](https://github.com/PrlChupa/echo-desktop/releases/latest)**: download `Echo-….exe` and run it. There is nothing else to install: Java and VLC (which plays the sound) are already inside. If Windows says "Windows protected your PC" (the installer has no paid signature), click "More info" → "Run anyway".
+**[Echo for Windows, latest version](https://github.com/TomiRoba/echo-desktop/releases/latest)**: download `Echo-….exe` and run it. There is nothing else to install: Java and VLC (which plays the sound) are already inside. If Windows says "Windows protected your PC" (the installer has no paid signature), click "More info" → "Run anyway".
 
 Updates install over the old version: the installer closes a running Echo by itself, and your library, account and settings stay. If something breaks, just install it again. If Echo closes on startup, the reason is written to `%APPDATA%\Echo\crash.log` (you can attach it through "Report a problem").
 
@@ -47,7 +47,7 @@ The three bars on the current track move only while music is playing. On the "My
 - "Island", a mini player at the top of the screen, like Dynamic Island: while Echo is minimized or another window is in front, it stays as a black pill with the cover and sound bars, shows the title for a couple of seconds when a new track starts, and expands under the mouse with a seek bar and buttons. It doesn't take focus, you can drag it, and it hides when another app is full screen (a video or a game). You can turn it off in the settings.
 - Themes: dark, light, like Windows, and seven with a colour of their own (Forest, Night, Aurora, Amber, Ocean, Latte, Sakura). Covers and the smoke behind the record take the colour of the theme. The colour themes have a living background: fireflies over a forest, stars, northern lights, sparks, waves, steam, petals. It rests while the window isn't in focus and can be turned off in the settings.
 - Lyrics: the "Lyrics" button in the full-screen player shows the words instead of the cover. The current line is highlighted and moves to the middle by itself, and clicking a line jumps to it. The lyrics line also appears in the expanded Island. Lyrics come from the open [LRCLIB](https://lrclib.net) database, and from NetEase Cloud Music for songs LRCLIB does not have. For "sped up" and "slowed" versions Echo finds the original, compares the two by sound and moves the lines to where they are sung, without the parts that were cut out.
-- Two looks of the full-screen player: the cover, or vinyl. On vinyl the cover is a spinning record at the left edge, the track time is an arc around it that you can drag, the lyrics run on the right, and gray smoke drifts behind. Switch with the button in the top right corner of the player or in the settings.
+- Two looks of the full-screen player: the cover, or vinyl. On vinyl a record in the colours of the theme spins at the left edge, with Echo's sign on its label, the track time is an arc around it that you can drag, the lyrics run on the right, and gray smoke drifts behind. Switch with the button in the top right corner of the player or in the settings.
 - Sleep timer (the moon in the player): stops the music after 15, 30 or 60 minutes, fading out over the last seconds, or at the end of the track.
 - Artist page: a large photo, popular songs, albums and singles. Open it by clicking the artist's name in the player, or with "Go to artist" in the track menu. The list of songs and albums comes from Deezer's public catalog (only the artist's name is sent), and the songs themselves are found on YouTube.
 - Month in review (Profile → "Month in review"): how long you listened, which artists took the most time, and the songs of the month. It is counted on this computer and stays there; the last 13 months are kept.
