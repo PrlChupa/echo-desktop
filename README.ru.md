@@ -18,6 +18,10 @@
 
 [Скачать](#скачать) • [Как выглядит](#как-выглядит) • [Что умеет](#что-умеет) • [Как устроено](#как-устроено) • [Для разработчиков](#для-разработчиков)
 
+[![Ролик об Echo на YouTube](docs/film.jpg)](https://www.youtube.com/watch?v=cdc_V56UAKE)
+
+**[Смотреть ролик на YouTube](https://www.youtube.com/watch?v=cdc_V56UAKE)** (1:30) • [Короткая версия](https://www.youtube.com/shorts/bb-odw6B-go) • [Echo для Android](https://www.youtube.com/watch?v=B_-e1d5Qdac) • [Канал](https://www.youtube.com/@GetEchoPlayer)
+
 </div>
 
 ---

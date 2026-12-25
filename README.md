@@ -18,6 +18,10 @@ English | [Русский](README.ru.md)
 
 [Download](#download) • [How it looks](#how-it-looks) • [Features](#features) • [How it works](#how-it-works) • [For developers](#for-developers)
 
+[![Watch the Echo film on YouTube](docs/film.jpg)](https://www.youtube.com/watch?v=cdc_V56UAKE)
+
+**[Watch the film on YouTube](https://www.youtube.com/watch?v=cdc_V56UAKE)** (1:30) • [Short version](https://www.youtube.com/shorts/bb-odw6B-go) • [Echo for Android](https://www.youtube.com/watch?v=B_-e1d5Qdac) • [Channel](https://www.youtube.com/@GetEchoPlayer)
+
 </div>
 
 ---
