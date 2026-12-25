@@ -98,7 +98,7 @@ internal object OtherMediaRule {
 /** The ids Windows may give Echo's own media entry: the exe's name ("Echo.exe", "java.exe"). */
 internal fun ownMediaApps(): Set<String> {
     val exe = ProcessHandle.current().info().command().orElse(null)?.let { File(it).name }
-    return setOfNotNull(exe, exe?.removeSuffix(".exe"), "Echo.exe", "Echo")
+    return setOfNotNull(exe, exe?.removeSuffix(".exe"), "Echo.exe", "Echo", ShellLinks.APP_ID)
 }
 
 /** "Chrome" → Chrome, "Spotify.exe" → Spotify, "Microsoft.ZuneMusic_8wekyb3d8bbwe!Microsoft.ZuneMusic" → Media Player. */

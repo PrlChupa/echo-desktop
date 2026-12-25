@@ -246,6 +246,11 @@ private fun LookSettings() = Group(null) {
     ChoiceRow(S.theme, S.themeHint, listOf(ThemeMode.Dark, ThemeMode.Light, ThemeMode.System), Ink.mode, { themeName(it) }, "theme") { Ink.mode = it }
     ColorThemes()
     Hairline()
+    SettingRow(S.appIcon, S.appIconHint) {
+        OnOff(ThemeIcon.choice == null, "app-icon-auto") { ThemeIcon.choice = if (it) null else ThemeIcon.current }
+    }
+    IconChoices()
+    Hairline()
     SettingRow(S.liveBackground, S.liveBackgroundHint) { OnOff(Scenery.on, "live-background") { Scenery.on = it } }
     Hairline()
     BackdropRow()

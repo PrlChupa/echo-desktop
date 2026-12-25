@@ -216,6 +216,31 @@ internal fun ColorThemes() {
     }
 }
 
+/** The icons of Echo, one for each theme; a click keeps that one, whatever the theme. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+internal fun IconChoices() {
+    androidx.compose.foundation.layout.FlowRow(
+        Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        ThemeIcon.all.forEach { icon ->
+            val chosen = ThemeIcon.current == icon
+            Column(
+                Modifier.width(60.dp).testTag("app-icon-${icon.name}").tappable(pressed = 0.95f) { ThemeIcon.choice = icon },
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(Modifier.border(2.dp, if (chosen) Ink.Accent else Color.Transparent, RoundedCornerShape(15.dp)).padding(4.dp)) {
+                    Image(remember(icon) { ThemeIconPainter(icon) }, null, Modifier.size(48.dp))
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(themeName(icon), style = MaterialTheme.typography.bodySmall, color = if (chosen) Ink.Text else Ink.Muted, maxLines = 1)
+            }
+        }
+    }
+}
+
 /** A titled card of rows, like a grouped list on Apple platforms. */
 @Composable
 internal fun Group(title: String?, content: @Composable () -> Unit) {

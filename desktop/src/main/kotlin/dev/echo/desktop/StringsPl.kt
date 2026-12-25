@@ -15,6 +15,8 @@ object PlStrings : Strings() {
     override val graphicsHint = "Lekka — pełne panele zamiast przezroczystego szkła i rzadsze klatki, dla słabszych komputerów"
     override val graphicsFull = "Pełna"
     override val graphicsLite = "Lekka"
+    override val appIcon = "Ikona aplikacji"
+    override val appIconHint = "Zmienia się razem z motywem"
     override val liveBackground = "Żywe tło"
     override val liveBackgroundHint = "Gwiazdy, świetliki, płatki — w kolorowych motywach. Zatrzymuje się, gdy okno nie jest aktywne, a od 20% baterii działa oszczędniej"
     override val island = "Wyspa"

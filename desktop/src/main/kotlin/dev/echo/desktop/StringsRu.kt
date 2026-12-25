@@ -15,6 +15,8 @@ object RuStrings : Strings() {
     override val graphicsHint = "Лёгкая — сплошные панели вместо прозрачного стекла и более редкие кадры, для слабых компьютеров"
     override val graphicsFull = "Полная"
     override val graphicsLite = "Лёгкая"
+    override val appIcon = "Иконка приложения"
+    override val appIconHint = "Меняется вместе с темой"
     override val liveBackground = "Живой фон"
     override val liveBackgroundHint = "Звёзды, светлячки, лепестки — у цветных тем. Замирает, когда окно не в фокусе, при заряде до 20% движется экономнее"
     override val island = "Остров"

@@ -71,6 +71,13 @@ class AppTest {
             assertEquals(ThemeMode.Light, Ink.mode)
             assertEquals(Palette.Light.background, Ink.Background)
 
+            // The icon follows the theme, until one is picked for good.
+            assertEquals(ThemeMode.Light, ThemeIcon.current)
+            onNode(hasTestTag("app-icon-Sakura")).performScrollTo().performClick()
+            assertEquals(ThemeMode.Sakura, ThemeIcon.choice)
+            onNode(hasTestTag("app-icon-auto-1")).performScrollTo().performClick()
+            assertEquals(null, ThemeIcon.choice)
+
             onNode(hasTestTag("nav-settings")).performClick()
             onNode(hasTestTag("language")).performClick()
             onNode(hasTestTag("language-en")).performClick()

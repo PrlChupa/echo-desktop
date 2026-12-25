@@ -15,6 +15,8 @@ object ZhStrings : Strings() {
     override val graphicsHint = "轻量模式用不透明面板代替透明玻璃并减少帧数，适合较慢的电脑"
     override val graphicsFull = "完整"
     override val graphicsLite = "轻量"
+    override val appIcon = "应用图标"
+    override val appIconHint = "随主题变化"
     override val liveBackground = "动态背景"
     override val liveBackgroundHint = "彩色主题中的星星、萤火虫和花瓣。窗口失去焦点时暂停，电量降至 20% 时更省电"
     override val island = "灵动岛"

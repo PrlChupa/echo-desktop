@@ -15,6 +15,8 @@ object JaStrings : Strings() {
     override val graphicsHint = "軽量は透明なガラスの代わりに不透明なパネルを使い、描画を減らします。性能の低いパソコン向け"
     override val graphicsFull = "標準"
     override val graphicsLite = "軽量"
+    override val appIcon = "アプリアイコン"
+    override val appIconHint = "テーマに合わせて変わります"
     override val liveBackground = "動く背景"
     override val liveBackgroundHint = "カラーテーマに星、ホタル、花びらを。ウィンドウが非アクティブの間は止まり、電池残量20%以下で控えめになります"
     override val island = "アイランド"

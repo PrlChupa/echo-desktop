@@ -15,6 +15,8 @@ object FrStrings : Strings() {
     override val graphicsHint = "Léger : panneaux opaques au lieu du verre transparent et moins d’images, pour les ordinateurs plus lents"
     override val graphicsFull = "Complet"
     override val graphicsLite = "Léger"
+    override val appIcon = "Icône de l’application"
+    override val appIconHint = "Change avec le thème"
     override val liveBackground = "Fond vivant"
     override val liveBackgroundHint = "Étoiles, lucioles, pétales : pour les thèmes de couleur. Se fige quand la fenêtre n’est pas active, plus économe dès 20 % de batterie"
     override val island = "Île"

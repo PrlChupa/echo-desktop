@@ -33,6 +33,14 @@ class Settings(private val file: File) {
             save()
         }
 
+    /** The icon of the window and the shortcuts; null, also until picked, follows the theme (see [ThemeIcon]). */
+    var appIcon: ThemeMode?
+        get() = ThemeIcon.load(props.getProperty("appIcon"))
+        set(value) {
+            props.setProperty("appIcon", ThemeIcon.save(value))
+            save()
+        }
+
     /** The full player's look: the record, until the plain cover is picked. */
     var playerStyle: PlayerStyle
         get() = PlayerStyle.entries.find { it.name == props.getProperty("playerStyle") } ?: PlayerStyle.Vinyl

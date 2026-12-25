@@ -15,6 +15,8 @@ object UkStrings : Strings() {
     override val graphicsHint = "Легка — суцільні панелі замість прозорого скла й рідші кадри, для слабких комп’ютерів"
     override val graphicsFull = "Повна"
     override val graphicsLite = "Легка"
+    override val appIcon = "Іконка застосунку"
+    override val appIconHint = "Змінюється разом із темою"
     override val liveBackground = "Живий фон"
     override val liveBackgroundHint = "Зорі, світлячки, пелюстки — у кольорових тем. Завмирає, коли вікно не у фокусі, від 20% заряду рухається ощадливіше"
     override val island = "Острів"

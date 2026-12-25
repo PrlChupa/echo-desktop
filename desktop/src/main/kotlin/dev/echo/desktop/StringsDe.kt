@@ -15,6 +15,8 @@ object DeStrings : Strings() {
     override val graphicsHint = "Leicht nutzt feste Flächen statt durchsichtigem Glas und zeichnet weniger Bilder – für langsamere Computer"
     override val graphicsFull = "Voll"
     override val graphicsLite = "Leicht"
+    override val appIcon = "App-Symbol"
+    override val appIconHint = "Wechselt mit dem Design"
     override val liveBackground = "Lebendiger Hintergrund"
     override val liveBackgroundHint = "Sterne, Glühwürmchen, Blütenblätter – für die Farbthemen. Ruht, wenn das Fenster nicht im Fokus ist, und ist sparsamer ab 20 % Akku"
     override val island = "Insel"

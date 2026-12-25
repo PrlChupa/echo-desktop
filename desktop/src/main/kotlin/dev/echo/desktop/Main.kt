@@ -11,9 +11,6 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.painter.BitmapPainter
-import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -173,12 +170,6 @@ fun main() {
     }
 }
 
-/** The Echo mark, the same as the Android launcher icon: for the window, the taskbar and the tray. */
-private val AppIcon: Painter by lazy {
-    val bytes = Thread.currentThread().contextClassLoader.getResourceAsStream("icon.png")!!.use { it.readBytes() }
-    BitmapPainter(org.jetbrains.skia.Image.makeFromEncoded(bytes).toComposeImageBitmap())
-}
-
 private fun start() {
     // Set by a second launch knocking; read by the window, which then comes forward.
     val showRequests = kotlinx.coroutines.flow.MutableStateFlow(0)
@@ -242,6 +233,7 @@ private fun start() {
     ).also { LyricsSource.store = it }
     Ink.mode = settings.theme
     Ink.systemLight = windowsAppsAreLight()
+    ThemeIcon.choice = settings.appIcon
     Lang.current = settings.language
     Graphics.lite = settings.liteGraphics
     Scenery.on = settings.liveBackground
@@ -370,6 +362,15 @@ private fun start() {
         }
         // The theme and the language are remembered as soon as they're picked.
         LaunchedEffect(Unit) { snapshotFlow { Ink.mode }.drop(1).collect { settings.theme = it } }
+        LaunchedEffect(Unit) { snapshotFlow { ThemeIcon.choice }.drop(1).collect { settings.appIcon = it } }
+        // The shortcuts get the icon too, once the listener has stopped trying themes on. At every
+        // start as well: an update makes them anew.
+        LaunchedEffect(Unit) {
+            snapshotFlow { ThemeIcon.current }.collectLatest {
+                delay(1500)
+                withContext(Dispatchers.IO) { ShellLinks.show(it, File(dataDir(), "icons")) }
+            }
+        }
         LaunchedEffect(Unit) { snapshotFlow { Lang.current }.drop(1).collect { settings.language = it } }
         LaunchedEffect(Unit) { snapshotFlow { Graphics.lite }.drop(1).collect { settings.liteGraphics = it } }
         LaunchedEffect(Unit) { snapshotFlow { Scenery.on }.drop(1).collect { settings.liveBackground = it } }
@@ -448,7 +449,7 @@ private fun start() {
 
         Window(
             visible = visible,
-            icon = AppIcon,
+            icon = remember { ThemeIconPainter(ThemeIcon.current) },
             onPreviewKeyEvent = { shortcuts.handle(it) },
             onCloseRequest = {
                 visible = false
@@ -463,6 +464,7 @@ private fun start() {
             LaunchedEffect(Unit) {
                 window.minimumSize = java.awt.Dimension(960, 640)
                 blankTitleBar(window)
+                withContext(Dispatchers.IO) { ShellLinks.name(window) }
             }
             androidx.compose.runtime.DisposableEffect(window) {
                 val listener = object : java.awt.event.WindowAdapter() {
@@ -473,6 +475,9 @@ private fun start() {
                 mainActive = window.isActive
                 onDispose { window.removeWindowListener(listener) }
             }
+            // Drawn for each size apart, so it is sharp on the taskbar and in Alt+Tab.
+            val icon = ThemeIcon.current
+            LaunchedEffect(icon) { window.iconImages = withContext(Dispatchers.Default) { ThemeIcon.images(icon) } }
             // The title bar and the window behind the content follow the theme.
             val palette = Ink.palette
             LaunchedEffect(palette) {

@@ -15,6 +15,8 @@ object EnStrings : Strings() {
     override val graphicsHint = "Light uses solid panels instead of see-through glass and draws fewer frames, for slower computers"
     override val graphicsFull = "Full"
     override val graphicsLite = "Light"
+    override val appIcon = "App icon"
+    override val appIconHint = "Changes with the theme"
     override val liveBackground = "Living background"
     override val liveBackgroundHint = "Stars, fireflies, petals: for the colour themes. Rests while the window isn’t in focus, thriftier from 20% battery"
     override val island = "Island"

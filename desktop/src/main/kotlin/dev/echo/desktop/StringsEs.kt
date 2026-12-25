@@ -15,6 +15,8 @@ object EsStrings : Strings() {
     override val graphicsHint = "Ligero usa paneles opacos en lugar de cristal transparente y dibuja menos fotogramas, para equipos más lentos"
     override val graphicsFull = "Completo"
     override val graphicsLite = "Ligero"
+    override val appIcon = "Icono de la aplicación"
+    override val appIconHint = "Cambia con el tema"
     override val liveBackground = "Fondo vivo"
     override val liveBackgroundHint = "Estrellas, luciérnagas, pétalos: en los temas de color. Se detiene cuando la ventana no está activa y gasta menos desde el 20 % de batería"
     override val island = "Isla"

@@ -15,6 +15,8 @@ object ItStrings : Strings() {
     override val graphicsHint = "Leggera usa pannelli pieni al posto del vetro trasparente e disegna meno fotogrammi, per computer più lenti"
     override val graphicsFull = "Completa"
     override val graphicsLite = "Leggera"
+    override val appIcon = "Icona dell’app"
+    override val appIconHint = "Cambia con il tema"
     override val liveBackground = "Sfondo vivo"
     override val liveBackgroundHint = "Stelle, lucciole, petali: per i temi colorati. Si ferma quando la finestra non è attiva e consuma meno dal 20% di batteria"
     override val island = "Isola"
